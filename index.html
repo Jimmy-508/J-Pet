@@ -606,6 +606,11 @@
   .mfx { position: absolute; width: 44px; height: 44px; pointer-events: none; }
   .mfx svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 8px rgba(10,2,34,.45)); }
   .mfx.floaty { animation: mfxfloat 2.4s ease-in-out infinite; }
+  /* 開心愛心：不常顯——在臉頰旁冒出，短距離上飄（--rise，約寵物高度 1/3 內）
+     後淡出消失，隱形一段時間再週期性冒出；ease-out 減速＋尾段微縮，
+     是心意飄散的感覺，不是氣球一路上升。base opacity:0 讓 animation-delay
+     期間也保持隱形，三顆錯開節奏輪流冒出。 */
+  .mfx.heartrise { opacity: 0; animation: mfxheartrise 3.6s ease-out infinite; }
   .mfx.pulse { animation: mfxpulse .8s ease-in-out infinite; transform-origin: 50% 50%; }
   .mfx.drip { animation: mfxdrip 2.2s ease-in infinite; }
   /* 疲累：動漫鼻涕泡泡——貼著臉側冒出，隨呼吸膨脹/縮小，脹到最大啵一聲破掉再重新冒出。
@@ -671,6 +676,13 @@
   .mfx.splat { opacity: .88; }
   .mfx.crumb { width: 16px; height: 16px; animation: mfxcrumb .7s ease-out infinite; }
   @keyframes mfxfloat { 0%,100% { transform: translateY(6px) scale(.92); opacity: .75 } 50% { transform: translateY(-14px) scale(1.08); opacity: 1 } }
+  @keyframes mfxheartrise {
+    0% { transform: translate(0, 8px) scale(.55) rotate(-4deg); opacity: 0 }
+    9% { transform: translate(0, -4px) scale(1.07) rotate(2deg); opacity: 1 }
+    20% { transform: translate(var(--sw, 4px), calc(var(--rise, -56px) * .48)) scale(1) rotate(3.5deg); opacity: 1 }
+    42% { transform: translate(calc(var(--sw, 4px) * -.6), var(--rise, -56px)) scale(.86) rotate(-2deg); opacity: 0 }
+    43%, 100% { transform: translate(calc(var(--sw, 4px) * -.6), var(--rise, -56px)) scale(.86); opacity: 0 }
+  }
   @keyframes mfxpulse { 0%,100% { transform: scale(.88) rotate(-4deg) } 50% { transform: scale(1.14) rotate(4deg) } }
   @keyframes mfxdrip { 0% { transform: translateY(-6px) scale(.8); opacity: 0 } 30% { opacity: 1 } 100% { transform: translateY(34px) scale(1); opacity: 0 } }
   @keyframes mfxsweat { 0% { transform: translate(0, 0) scale(.7); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(var(--sx, 26px), -30px) scale(1.05); opacity: 0 } }
@@ -682,6 +694,7 @@
   @keyframes mfxcrumb { 0% { transform: translateY(0) scale(.6); opacity: 0 } 35% { opacity: 1 } 100% { transform: translateY(18px) scale(1); opacity: 0 } }
   @media (prefers-reduced-motion: reduce) {
     .mfx, .snot-bubble, .snot-pop i { animation: none !important; }
+    .mfx.heartrise { opacity: .92; }
     .snot-bubble { transform: scale(.85); opacity: .95; }
     .snot-pop i { opacity: 0; }
   }
@@ -1568,7 +1581,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v12", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v13", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2320,9 +2333,10 @@
       (delay ? ";animation-delay:" + delay + "s" : "") + '">' + MFX[kind] + "</span>";
   }
   var MOOD_FX = {
-    happy: mfx("heart", "floaty", "left:16%;top:20%") +
-      mfx("heart", "floaty", "right:15%;top:14%;width:54px;height:54px", .7) +
-      mfx("heart", "floaty", "right:18%;top:36%;width:32px;height:32px", 1.3),
+    // 開心愛心上飄淡出、週期性冒出不常顯；--rise 為上飄距離（短，寵高 1/3 內）
+    happy: mfx("heart", "heartrise", "left:15%;top:36%;--rise:-56px;--sw:4px") +
+      mfx("heart", "heartrise", "right:14%;top:28%;width:52px;height:52px;--rise:-66px;--sw:-5px", 1.2) +
+      mfx("heart", "heartrise", "right:17%;top:48%;width:32px;height:32px;--rise:-44px;--sw:3px", 2.4),
     angry: mfx("anger", "pulse", "right:17%;top:13%;width:56px;height:56px") +
       mfx("anger", "pulse", "left:15%;top:26%;width:34px;height:34px", .4),
     sad: mfx("tear", "drip", "left:19%;top:32%") +
