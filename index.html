@@ -774,6 +774,26 @@
     18%{opacity:1; transform:translate(calc(var(--tx, 0px) * .22), calc(var(--ty, -76px) * .22)) scale(1.08)}
     100%{opacity:0; transform:translate(var(--tx, 0px), var(--ty, -76px)) scale(1.18) rotate(var(--rot, 10deg))}
   }
+  /* 運動星星：由寵物中央往上半圓方向散開，位移/旋轉由 JS 依角度寫入變數 */
+  .fx i.arc-star { animation: arcstar 1.35s cubic-bezier(.17,.67,.35,1) forwards; }
+  @keyframes arcstar {
+    0%{opacity:0; transform:translate(0, 0) scale(.35) rotate(0deg)}
+    16%{opacity:1}
+    72%{opacity:1}
+    100%{opacity:0; transform:translate(var(--dx, 0px), var(--dy, -140px)) scale(1) rotate(var(--rot, 24deg))}
+  }
+  /* 清潔泡泡：玻璃感緩升，左右輕晃、不旋轉，高光位置才穩得住 */
+  .fx i.bubble { animation: bubblerise var(--bubble-dur, 2.8s) ease-out forwards; }
+  .fx i.bubble svg { filter: drop-shadow(0 2px 6px rgba(10,2,34,.28)); }
+  @keyframes bubblerise {
+    0%{opacity:0; transform:translate(0, 10px) scale(.72)}
+    14%{opacity:1}
+    55%{transform:translate(var(--sway, 8px), calc(var(--rise, -190px) * .55)) scale(.96)}
+    100%{opacity:0; transform:translate(calc(var(--sway, 8px) * -.6), var(--rise, -190px)) scale(1.04)}
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fx i.arc-star, .fx i.bubble { animation-duration: .01s; }
+  }
   .food { position: absolute; z-index: 3; left: 50%; bottom: 34%; transform: translateX(-50%); width: 74px; display: none;
     filter: drop-shadow(0 6px 10px rgba(20,4,55,.5)); animation: foodbob .5s ease-in-out infinite alternate; }
   @keyframes foodbob { from { margin-bottom: 0 } to { margin-bottom: 9px } }
@@ -1504,10 +1524,12 @@
       <div class="acc-body" id="acc-other" role="region" aria-labelledby="acc-head-other"><div class="acc-inner"><div class="acc-content">
         <div class="stack">
           <button class="btn ghost" id="soundBtn">音效：開</button>
+          <button class="btn ghost" id="updateBtn">檢查更新</button>
           <button class="btn danger" id="resetBtn">重新孵一顆蛋</button>
         </div>
         <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。</p>
         <p class="note" id="aboutGen"></p>
+        <p class="note" id="versionInfo"></p>
       </div></div></div>
     </section>
   </div>
@@ -1546,6 +1568,20 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
+  var APP_VERSION = "v12", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
+  // 並在啟動訊息提示已更新到最新版
+  var justUpdated = false;
+  try {
+    var bootParams = new URLSearchParams(window.location.search);
+    if (bootParams.has("_v")) {
+      justUpdated = true;
+      bootParams.delete("_v");
+      var bootQuery = bootParams.toString();
+      window.history.replaceState(null, "",
+        window.location.pathname + (bootQuery ? "?" + bootQuery : "") + window.location.hash);
+    }
+  } catch (e) { /* 清不掉參數也不影響遊玩 */ }
   var $ = function (id) { return document.getElementById(id); };
   var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
@@ -2190,6 +2226,10 @@
      第二層：使用者逐張上傳專屬圖（S.faces，平常＝主圖），有圖顯示專屬圖，
      缺圖用第一層演出補。
      判定優先序：生病 > 睡覺 > 動作暫態 > 骯髒 > 疲累 > 委屈/生氣 > 開心 > 平常。
+     正常狀態的輪播句另有同步表情（idleMood），優先序最低：只在沒有
+     需求狀態、也沒有互動暫態時才顯示，互動一發生就被蓋掉並清除。
+     輪播「秀二頭肌」借用運動圖擺姿勢，但不是在運動，不疊汗珠特效；
+     汗珠只給真正按「運動」的暫態（連同半圓星星一起演出）。
      動作暫態（吃東西、運動、開心）觸發後先播完 2–3 秒，蓋過骯髒/疲累/
      委屈/生氣，時間到才回常態判定；生病與睡覺仍最高，不被動作蓋掉。
      天使是混合式：第 11 格選填上傳專屬天使圖；沒上傳用自己的平常寵圖，
@@ -2234,6 +2274,7 @@
     return (S.faces && S.faces.angel) || null;
   }
   var transientMood = "", transientUntil = 0, transientTimer = 0;
+  var idleMood = "", idleMoodUntil = 0, lastIdleLine = -1; // 輪播句同步表情（最低優先）
   var sadUntil = 0, angryUntil = 0;
   function setTransient(mood, ms) {
     ms = Math.max(ms, 2000); // 動作圖至少播滿 2 秒，看得清楚再切回狀態
@@ -2255,6 +2296,7 @@
     if (S.energy < 14) return "tired";
     if (now < sadUntil || S.happy < 25) return "sad";
     if (now < angryUntil || (S.hunger < 18 && S.happy < 48)) return "angry";
+    if (idleMood && now < idleMoodUntil) return idleMood;
     if (S.happy >= 75) return "happy";
     return "normal";
   }
@@ -2291,6 +2333,7 @@
       mfx("fly", "fly", "right:19%;top:26%", .85),
     sick: mfx("sickWave", "floaty", "right:13%;top:16%;width:58px;height:58px") +
       mfx("sweat", "drip", "left:19%;top:28%", .5),
+    // 汗珠只給真正運動；輪播秀二頭肌（idleFlex）在 render() 擋掉這一組
     exercise: mfx("sweat", "sweat", "right:20%;top:20%;--sx:34px") +
       mfx("sweat", "sweat", "left:20%;top:26%;--sx:-34px", .3) +
       mfx("sweat", "sweat", "right:20%;top:40%;width:32px;height:32px;--sx:26px", .6),
@@ -2343,14 +2386,22 @@
     if (src !== appliedSrc) { appliedSrc = src; img.src = src; }
     img.alt = (userFace || S.custom ? S.name : "Jolly") + "（" + moodLabel(mood) + "）";
     $("screen").dataset.mood = mood;
-    var fxKey = mood + (faceSrc && mood !== "normal" ? "-face" : "");
+    // 輪播秀二頭肌只是擺姿勢、不是在運動：借用運動圖，但不疊汗珠；
+    // 真正按「運動」（transient 暫態）才有汗珠＋半圓星星。
+    var nowMs = Date.now();
+    var idleFlex = mood === "exercise" && idleMood === "exercise" && nowMs < idleMoodUntil &&
+      !(transientMood === "exercise" && nowMs < transientUntil);
+    $("screen").dataset.pose = idleFlex ? "flex" : "";
+    var fxKey = mood + (faceSrc && mood !== "normal" ? "-face" : "") + (idleFlex ? "-flex" : "");
     if (fxKey !== appliedMoodFx) {
       appliedMoodFx = fxKey;
       // 狀態特效不管有沒有上傳專屬圖都給：愛心、怒氣、淚滴、汗珠、
       // 蒼蠅污漬、食物碎屑、疲累鼻涕泡泡一律疊加在寵圖上演出；
       // 有專屬圖時容器加 .has-face，符號縮小一號不遮臉。
+      // 例外：輪播秀二頭肌（idleFlex）不給汗珠，畫面只擺姿勢。
       $("moodFx").className = "mood-fx" + (faceSrc && mood !== "normal" ? " has-face" : "");
-      $("moodFx").innerHTML = mood === "tired" ? SNOT_HTML : (MOOD_FX[mood] || "");
+      $("moodFx").innerHTML = idleFlex ? "" :
+        mood === "tired" ? SNOT_HTML : (MOOD_FX[mood] || "");
     }
     img.className = "stage-" + (st === "egg" ? "baby" : st) + (actClass ? " " + actClass : "")
       + " mood-" + mood + (faceSrc && mood !== "normal" ? " has-face" : "")
@@ -2452,7 +2503,9 @@
       return '<span class="clause">' + escapeHtml(part) + "</span>";
     }).join("");
   }
-  function say(text, sticky) {
+  function say(text, sticky, keepIdle) {
+    // 互動訊息一出現，輪播表情就退場，臉跟著當下互動走
+    if (!keepIdle && idleMood) { idleMood = ""; idleMoodUntil = 0; render(); }
     var msg = $("msg"), msgText = $("msgText");
     msg.classList.toggle("long", text.length > 46);
     setBalanced(msgText, text);
@@ -2478,12 +2531,26 @@
       S.name + " 對你比了個愛心。",
       "想摸摸 " + S.name + " 嗎？點牠，或在牠身上滑動撫摸，愛心會跟著你的手指跑。"
     ];
-    say(lines[Math.floor(Math.random() * lines.length)]);
+    // 每一句配一張表情圖同步切換（玩家表情包/預設 Jolly，缺圖由
+    // 主圖＋狀態特效演出）；不連續重複同一句，畫面才真的活躍起來
+    var moods = ["happy", "exercise", "normal", "happy", "normal"];
+    var pick = Math.floor(Math.random() * lines.length);
+    if (pick === lastIdleLine)
+      pick = (pick + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length;
+    lastIdleLine = pick;
+    // 互動暫態優先序在 idleMood 之上，播放中不會被搶臉；
+    // 暫態結束後臉就接上這一句的表情，文字與圖保持同步
+    idleMood = moods[pick];
+    idleMoodUntil = Date.now() + 6200;
+    render();
+    say(lines[pick], false, true);
   }
   var fxShapes = {
       heart: '<svg viewBox="0 0 24 24" fill="#fb7185"><path d="M12 21s-8-5.3-10-10C.5 7 3 3.5 6.6 3.5c2.2 0 4 1.2 5.4 3 1.4-1.8 3.2-3 5.4-3C21 3.5 23.5 7 22 11c-2 4.7-10 10-10 10z"/></svg>',
       star: '<svg viewBox="0 0 24 24" fill="#ffd966"><path d="M12 2l2.6 6.6L21.5 9.6l-5.2 4.6 1.6 6.8L12 17.3 6.1 21l1.6-6.8L2.5 9.6l6.9-1z"/></svg>',
-      bubble: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="rgba(165,220,255,.35)" stroke="#a5dcff" stroke-width="1.6"/><circle cx="8.5" cy="8.5" r="2.6" fill="rgba(255,255,255,.8)"/></svg>',
+      starHollow: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd966" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.6l2.4 6.1 6.5.9-4.8 4.3 1.5 6.4L12 16.9l-5.6 3.4 1.5-6.4L3.1 9.6l6.5-.9z"/></svg>',
+      // 玻璃泡泡：幾乎透明的球面、細邊、左上高光弧＋小光斑、底部折射弧
+      bubble: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="rgba(186,230,253,.10)" stroke="rgba(224,242,254,.62)" stroke-width=".7"/><path d="M5.2 8.6A7.6 7.6 0 0 1 10.4 4.7" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1" stroke-linecap="round"/><path d="M7.4 18.6A7.8 7.8 0 0 0 15.8 19.4" fill="none" stroke="rgba(165,220,255,.5)" stroke-width=".9" stroke-linecap="round"/><ellipse cx="8.6" cy="7.8" rx="1.7" ry="1.05" fill="rgba(255,255,255,.92)" transform="rotate(-32 8.6 7.8)"/><circle cx="15.9" cy="16.4" r=".75" fill="rgba(255,255,255,.55)"/></svg>',
       note: '<svg viewBox="0 0 24 24" fill="#c4b5fd"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3.2"/><circle cx="17" cy="16" r="3.2"/></svg>',
       plus: '<svg viewBox="0 0 24 24"><path d="M9 2.5h6V9h6.5v6H15v6.5H9V15H2.5V9H9z" fill="#4ade80" stroke="#ecfdf5" stroke-width="1.4" stroke-linejoin="round"/></svg>'
   };
@@ -2501,12 +2568,59 @@
       var el = document.createElement("i");
       el.dataset.kind = kind;
       el.innerHTML = fxShapes[kind] || fxShapes.star;
+      if (kind === "bubble") {
+        // 大小不一、多小泡少大泡，緩緩上升輕晃，不跟其他特效同速噴發
+        el.className = "bubble";
+        var bSize = 16 + Math.pow(Math.random(), 1.6) * 52;
+        el.style.width = bSize + "px"; el.style.height = bSize + "px";
+        el.style.left = (10 + Math.random() * 74) + "%";
+        el.style.bottom = (16 + Math.random() * 30) + "%";
+        el.style.setProperty("--sway", ((Math.random() * 2 - 1) * 13) + "px");
+        el.style.setProperty("--rise", -(150 + Math.random() * 110) + "px");
+        var bDur = 2.3 + Math.random() * 1.3, bDelay = Math.random() * 0.7;
+        el.style.setProperty("--bubble-dur", bDur + "s");
+        el.style.animationDelay = bDelay + "s";
+        box.appendChild(el);
+        setTimeout(function (e) { e.remove(); }, (bDur + bDelay) * 1000 + 120, el);
+        continue;
+      }
       fxSize(el);
       el.style.left = (14 + Math.random() * 66) + "%";
       el.style.bottom = (28 + Math.random() * 20) + "%";
       el.style.animationDelay = (Math.random() * 0.35) + "s";
       box.appendChild(el);
       setTimeout(function (e) { e.remove(); }, 2150, el);
+    }
+  }
+  /* 運動星星：從寵物中央出發，沿上半圓方向均勻散開，
+     空心/實心隨機混合，半徑、大小、旋轉各有不同 */
+  function fxArcStars(n) {
+    n = n || 12;
+    var box = $("fx"), screen = $("screen"), img = $("petImg");
+    var cx = img.clientWidth ? img.offsetLeft + img.clientWidth / 2 : screen.clientWidth / 2;
+    var cy = img.clientHeight ? img.offsetTop + img.clientHeight * 0.44 : screen.clientHeight * 0.46;
+    var maxR = Math.min(screen.clientWidth * 0.44, screen.clientHeight * 0.42, 230);
+    for (var i = 0; i < n; i++) {
+      var el = document.createElement("i");
+      var hollow = Math.random() < 0.5;
+      el.className = "at-point arc-star";
+      el.dataset.kind = "star";
+      if (hollow) el.dataset.hollow = "1";
+      el.innerHTML = hollow ? fxShapes.starHollow : fxShapes.star;
+      var size = hollow ? 26 + Math.random() * 26 : 20 + Math.random() * 30;
+      el.style.width = size + "px"; el.style.height = size + "px";
+      el.style.marginLeft = (-size / 2) + "px";
+      el.style.marginTop = (-size / 2) + "px";
+      el.style.left = cx + "px"; el.style.top = cy + "px";
+      var ang = Math.PI * (0.06 + 0.88 * (n > 1 ? i / (n - 1) : 0.5)) + (Math.random() - 0.5) * 0.22;
+      var r = maxR * (0.55 + Math.random() * 0.45);
+      el.style.setProperty("--dx", (Math.cos(ang) * r) + "px");
+      el.style.setProperty("--dy", (-Math.sin(ang) * r * 0.86) + "px");
+      el.style.setProperty("--rot", ((Math.random() * 2 - 1) * 55) + "deg");
+      var delay = Math.random() * 0.16;
+      el.style.animationDelay = delay + "s";
+      box.appendChild(el);
+      setTimeout(function (e) { e.remove(); }, 1600 + delay * 1000, el);
     }
   }
   var actClass = "", actTimer = 0;
@@ -2607,7 +2721,7 @@
       S.happy = clamp(S.happy + 6, 0, 100);
       S.health = clamp(S.health + 4, 0, 100);
       S.fitness = clamp(S.fitness + 6, 0, 100);
-      grow(4); animatePet("act-bounce"); fx("star", 9);
+      grow(4); animatePet("act-bounce"); fxArcStars(12);
       say(S.name + " 運動中！二頭肌又大了一點。體力 -14，健康 +4。");
     }
     if (key === "clean") {
@@ -2615,7 +2729,7 @@
       S.poops = 0;
       S.clean = clamp(S.clean + 45, 0, 100);
       S.happy = clamp(S.happy + 5, 0, 100);
-      grow(2); animatePet("act-spin"); fx("bubble", 11); setTransient("happy", 2000);
+      grow(2); animatePet("act-spin"); fx("bubble", 13); setTransient("happy", 2000);
       say(hadPoop ? "便便清掉了，還洗了個香香的澡。" : S.name + " 洗完澡，亮晶晶的。");
     }
     if (key === "scold") {
@@ -2940,7 +3054,7 @@
     if (game.busy) return;
     game.busy = true;
     var win = side === game.answer;
-    if (win) { game.wins++; beep(1320, 0.12); fx("star", 10); animatePet("act-bounce"); setTransient("happy", 2000); render(); }
+    if (win) { game.wins++; beep(1320, 0.12); fx("star", 4); animatePet("act-bounce"); setTransient("happy", 2000); render(); }
     else { beep(330, 0.14); animatePet("act-shake"); setMoodUntil("sad", 1400); render(); }
     setBalanced($("gameInfo"), win ? "猜中了！星星在" + (side === 0 ? "左" : "右") + "邊， " + S.name + " 好開心！" :
       "猜錯了，星星在" + (game.answer === 0 ? "左" : "右") + "邊。");
@@ -3044,6 +3158,9 @@
     $("nestRemoveBtn").disabled = !S.nest;
     $("soundBtn").textContent = "音效：" + (S.sound ? "開" : "關");
     $("aboutGen").textContent = "第" + S.generation + "代 · 狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
+    $("versionInfo").textContent = "目前版本 " + APP_VERSION + " · " + APP_UPDATED + " 更新。加到主畫面後若沒看到新版，點「檢查更新」強制重新載入。";
+    $("updateBtn").disabled = false;
+    $("updateBtn").textContent = "檢查更新";
     resetArmed = false;
     $("resetBtn").textContent = "重新孵一顆蛋";
   }
@@ -3685,6 +3802,23 @@
   $("soundBtn").addEventListener("click", function () {
     S.sound = !S.sound; syncMyPetSheet(); beep(880); saveSoon();
   });
+  // 檢查更新：先存檔，再帶時間戳參數重新載入，繞過主畫面/瀏覽器快取；
+  // 重載完成後啟動訊息會提示已是最新版（justUpdated）
+  $("updateBtn").addEventListener("click", function () {
+    var btn = $("updateBtn");
+    btn.disabled = true;
+    btn.textContent = "正在更新…";
+    beep(1175);
+    save();
+    say("正在檢查更新，重新載入最新版…", true);
+    setTimeout(function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        params.set("_v", Date.now().toString(36));
+        window.location.search = params.toString(); // 換查詢參數即重新載入，繞過快取
+      } catch (e) { window.location.reload(); }
+    }, 450);
+  });
   var resetArmed = false;
   $("resetBtn").addEventListener("click", function () {
     if (!resetArmed) {
@@ -3976,7 +4110,7 @@
     heart: "M12 21s-8-5.3-10-10C.5 7 3 3.5 6.6 3.5c2.2 0 4 1.2 5.4 3 1.4-1.8 3.2-3 5.4-3C21 3.5 23.5 7 22 11c-2 4.7-10 10-10 10z",
     star: "M12 2l2.6 6.6L21.5 9.6l-5.2 4.6 1.6 6.8L12 17.3 6.1 21l1.6-6.8L2.5 9.6l6.9-1z"
   };
-  function drawFxShape(ctx, kind, x, y, size, alpha) {
+  function drawFxShape(ctx, kind, x, y, size, alpha, hollow) {
     ctx.save();
     ctx.globalAlpha = clamp(alpha, 0, 1);
     ctx.translate(x, y);
@@ -3985,18 +4119,27 @@
       ctx.scale(s, s); ctx.translate(-12, -12);
       ctx.fillStyle = kind === "heart" ? "#fb7185" : "#ffd966";
       ctx.shadowColor = "rgba(10,2,34,.45)"; ctx.shadowBlur = 3;
-      ctx.fill(new Path2D(FX_PATHS[kind]));
+      if (hollow) {
+        ctx.strokeStyle = "#ffd966"; ctx.lineWidth = 1.7; ctx.lineJoin = "round";
+        ctx.stroke(new Path2D(FX_PATHS[kind]));
+      } else ctx.fill(new Path2D(FX_PATHS[kind]));
     } else if (kind === "plus") {
       ctx.fillStyle = "#4ade80";
       var w = size * 0.34;
       ctx.fillRect(-w / 2, -size / 2, w, size);
       ctx.fillRect(-size / 2, -w / 2, size, w);
     } else if (kind === "bubble") {
-      ctx.beginPath(); ctx.arc(0, 0, size * 0.38, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(165,220,255,.35)"; ctx.fill();
-      ctx.strokeStyle = "#a5dcff"; ctx.lineWidth = Math.max(1.5, size * 0.05); ctx.stroke();
-      ctx.beginPath(); ctx.arc(-size * 0.14, -size * 0.14, size * 0.11, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fill();
+      // 與舞台相同的玻璃泡泡：透明球面、細邊、高光弧＋光斑
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.383, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(186,230,253,.10)"; ctx.fill();
+      ctx.strokeStyle = "rgba(224,242,254,.62)";
+      ctx.lineWidth = Math.max(0.8, size * 0.028); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.317, Math.PI * 1.05, Math.PI * 1.45);
+      ctx.strokeStyle = "rgba(255,255,255,.75)";
+      ctx.lineWidth = Math.max(0.8, size * 0.04); ctx.lineCap = "round"; ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-size * 0.142, -size * 0.175, size * 0.071, size * 0.044, -0.56, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.fill();
     } else { // note
       ctx.fillStyle = "#c4b5fd";
       ctx.beginPath(); ctx.ellipse(-size * 0.14, size * 0.28, size * 0.2, size * 0.15, -0.4, 0, Math.PI * 2); ctx.fill();
@@ -4055,7 +4198,7 @@
       var cx = r.left - rect.left + r.width / 2;
       if (mirrored) cx = rect.width - cx;
       fxItems.push({
-        kind: el.dataset.kind || "heart",
+        kind: el.dataset.kind || "heart", hollow: el.dataset.hollow === "1",
         x: cx * k, y: (r.top - rect.top + r.height / 2) * k,
         size: r.width * k, alpha: parseFloat(getComputedStyle(el).opacity) || 1
       });
@@ -4080,7 +4223,7 @@
       ctx.drawImage(img, dx * k, dy * k, drawW * k, drawH * k);
       ctx.restore();
     }
-    fxItems.forEach(function (f) { drawFxShape(ctx, f.kind, f.x, f.y, f.size, f.alpha); });
+    fxItems.forEach(function (f) { drawFxShape(ctx, f.kind, f.x, f.y, f.size, f.alpha, f.hollow); });
     var blob;
     try { blob = dataUrlToBlob(canvas.toDataURL("image/jpeg", 0.92)); }
     catch (e) { say("照片合成失敗了，可能是寵物圖的來源不允許存圖。換一張上傳的圖，或再拍一次試試。"); return; }
@@ -4121,6 +4264,7 @@
     var hrs = awayMs / 3600000;
     var awayText = hrs >= 1 ? Math.round(hrs * 10) / 10 + " 小時" : Math.round(awayMs / 60000) + " 分鐘";
     if (sickOnReturn) saySickRescue("你離開了 " + awayText + "，");
+    else if (justUpdated) say("已更新到最新版 " + APP_VERSION + "（" + APP_UPDATED + "）， " + S.name + " 一直在等你。");
     else if (S.hunger < 30) say("你回來了！離開 " + awayText + "， " + S.name + " 肚子餓了。");
     else say("你回來了！離開 " + awayText + "， " + S.name + " 一直在等你。");
   } else {
@@ -4128,6 +4272,7 @@
     var sickOnOpen = ensureSickRescueWindow();
     render();
     if (sickOnOpen) saySickRescue("");
+    else if (justUpdated) say("已是最新版 " + APP_VERSION + "（" + APP_UPDATED + " 更新）。");
     else idleMessage();
   }
   save();
