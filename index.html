@@ -1530,7 +1530,7 @@
     <div class="stack">
       <button class="btn ghost" id="cutoutCancel">取消</button>
     </div>
-    <p class="note">去背在這台裝置的瀏覽器裡即時運算，不用下載任何東西，圖片也不會上傳。純色或簡單背景效果最好；背景太複雜時可以保留原圖。</p>
+    <p class="note">去背在這台裝置的瀏覽器裡運算，圖片不會上傳。第一次需要下載去背模型約 54MB，之後會快取在本機，下次就快了。</p>
   </div>
 
   <div class="hatch-flash" id="hatchFlash" aria-hidden="true"></div>
@@ -2963,7 +2963,7 @@
   /* ---------- 面板 ---------- */
   function openSheet(id) { closeSheets(); $(id).classList.add("open"); }
   function closeSheets() {
-    // 去背面板被任何路徑關掉，都作廢進行中的去背運算，不在背景偷偷完成
+    // 去背面板被任何路徑關掉，都作廢進行中的下載/推論，不在背景偷偷完成
     if ($("cutoutSheet").classList.contains("open")) cancelCutout();
     ["feedSheet", "gameSheet", "myPetSheet", "cutoutSheet"].forEach(function (id) { $(id).classList.remove("open"); });
   }
@@ -3054,23 +3054,27 @@
     say("好，從現在起牠叫「" + v + "」。"); afterAction();
   });
   /* ---------- 上傳我的Muse圖＋自動去背 ----------
-     已有透明背景的圖直接套用；有背景的圖在本機瀏覽器用輕量演算法
-     即時去背（邊界洪水＋顏色模型修正＋邊緣摳圖），不用下載模型、
-     不連任何外部主機，圖片不上傳任何伺服器。
+     已有透明背景的圖直接套用；有背景的圖在本機瀏覽器用 IS-Net
+     量化模型（@imgly/background-removal-data）＋ onnxruntime-web 去背，
+     圖片不上傳任何伺服器。模型首次下載約 42MB＋引擎約 11MB，
+     之後快取在本機（Cache Storage＋瀏覽器快取）。
      去背完成先預覽（棋盤格），確認才套用；可保留原圖或取消，
      邊緣可收縮/羽化微調。公開後每位使用者都在自己裝置運算。 */
+  var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  var CUTOUT_DATA = "https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/";
   var cutout = {
-    busy: false, gen: 0,
+    busy: false, gen: 0, abort: null, session: null, sessionPromise: null,
     target: null,      // null＝主圖；"normal"＝表情包平常格（同主圖）；其餘＝表情包狀態 key
     work: null,        // 工作畫布（長邊 ≤1280，保護手機記憶體）
     rgba: null,        // 工作圖的像素
-    mask: null,        // 去背 alpha（工作尺寸）
+    mask: null,        // 模型輸出的 alpha（工作尺寸）
     blurred: null, blurredRadius: -1,
     originalData: null // 保留原圖用的壓縮圖
   };
   function cancelCutout() {
     cutout.gen++;
     cutout.target = null;
+    if (cutout.abort) { try { cutout.abort.abort(); } catch (e) { /* 已中止 */ } cutout.abort = null; }
     cutout.busy = false;
     var btn = $("uploadBtn");
     btn.disabled = false; btn.textContent = "上傳我的Muse圖";
@@ -3160,7 +3164,7 @@
       work.width = Math.max(1, Math.round(img.width * scale));
       work.height = Math.max(1, Math.round(img.height * scale));
       work.getContext("2d").drawImage(img, 0, 0, work.width, work.height);
-      // 偵測透明比例：已有透明背景就直接套用，不用去背
+      // 偵測透明比例：已有透明背景就直接套用，不跑模型
       var sample = document.createElement("canvas");
       var ss = Math.min(1, 160 / Math.max(work.width, work.height));
       sample.width = Math.max(1, Math.round(work.width * ss));
@@ -3211,454 +3215,137 @@
       btn.disabled = false; btn.textContent = "上傳我的Muse圖";
       $("cutoutStage").classList.remove("working");
       cutoutProgress(0, false);
-      cutoutStatus("去背沒有成功，可能是這台裝置記憶體不足。可以按「保留原圖」直接使用，或取消後再試一次。");
+      cutoutStatus("去背沒有成功，可能是網路不穩，或這台裝置記憶體不足。可以按「保留原圖」直接使用，或取消後再試一次。");
       beep(330, 0.14);
     });
   }
 
-  /* 輕量演算法去背（無模型、無下載，全部在這台裝置即時運算）：
-     1) 邊界色票＋測地洪水：從圖片邊界往內淹，跨強邊緣、進入異色或中央區
-        都要付代價，淹得到的算背景，先分出主體核心與背景。
-     2) GrabCut-lite：用前景/背景顏色模型＋平滑項反覆修正標籤，
-        紋理或照片背景也能收乾淨。
-     3) 邊緣摳圖：工作尺寸下用最近前景/背景色投影解半透明 alpha，
-        並扣掉背景色成分去色邊，邊緣不留光暈。
-     純色/漸層/簡單背景效果最好；背景太複雜分不乾淨時可保留原圖。 */
-  function cutoutTick() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
-  function srgbToLab(r, g, b, out, o) {
-    var R = r / 255, G = g / 255, B = b / 255;
-    R = R > 0.04045 ? Math.pow((R + 0.055) / 1.055, 2.4) : R / 12.92;
-    G = G > 0.04045 ? Math.pow((G + 0.055) / 1.055, 2.4) : G / 12.92;
-    B = B > 0.04045 ? Math.pow((B + 0.055) / 1.055, 2.4) : B / 12.92;
-    var X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
-    var Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
-    var Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
-    X = X > 0.008856 ? Math.cbrt(X) : 7.787 * X + 16 / 116;
-    Y = Y > 0.008856 ? Math.cbrt(Y) : 7.787 * Y + 16 / 116;
-    Z = Z > 0.008856 ? Math.cbrt(Z) : 7.787 * Z + 16 / 116;
-    out[o] = 116 * Y - 16;
-    out[o + 1] = 500 * (X - Y);
-    out[o + 2] = 200 * (Y - Z);
+  function loadOrt() {
+    if (window.ort) return Promise.resolve(window.ort);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = ORT_CDN + "ort.min.js";
+      s.onload = function () { window.ort ? resolve(window.ort) : reject(new Error("ort load")); };
+      s.onerror = function () { reject(new Error("ort load")); };
+      document.head.appendChild(s);
+    });
   }
-  // Lab 空間 k-means（farthest-point 初始化，確定性不用亂數）
-  function kmeansLab(samples, n, k, iters) {
-    k = Math.min(k, n);
-    var centers = new Float32Array(k * 3);
-    var i, c, d0, d1, d2, dd;
-    centers[0] = samples[0]; centers[1] = samples[1]; centers[2] = samples[2];
-    var minD = new Float32Array(n);
-    for (i = 0; i < n; i++) {
-      d0 = samples[i * 3] - centers[0]; d1 = samples[i * 3 + 1] - centers[1]; d2 = samples[i * 3 + 2] - centers[2];
-      minD[i] = d0 * d0 + d1 * d1 + d2 * d2;
-    }
-    for (c = 1; c < k; c++) {
-      var best = 0, bestD = -1;
-      for (i = 0; i < n; i++) if (minD[i] > bestD) { bestD = minD[i]; best = i; }
-      centers[c * 3] = samples[best * 3]; centers[c * 3 + 1] = samples[best * 3 + 1]; centers[c * 3 + 2] = samples[best * 3 + 2];
-      for (i = 0; i < n; i++) {
-        d0 = samples[i * 3] - centers[c * 3]; d1 = samples[i * 3 + 1] - centers[c * 3 + 1]; d2 = samples[i * 3 + 2] - centers[c * 3 + 2];
-        dd = d0 * d0 + d1 * d1 + d2 * d2;
-        if (dd < minD[i]) minD[i] = dd;
-      }
-    }
-    for (var it = 0; it < iters; it++) {
-      var sums = new Float64Array(k * 3), counts = new Int32Array(k);
-      for (i = 0; i < n; i++) {
-        var bc = 0, bd = Infinity;
-        for (c = 0; c < k; c++) {
-          d0 = samples[i * 3] - centers[c * 3]; d1 = samples[i * 3 + 1] - centers[c * 3 + 1]; d2 = samples[i * 3 + 2] - centers[c * 3 + 2];
-          dd = d0 * d0 + d1 * d1 + d2 * d2;
-          if (dd < bd) { bd = dd; bc = c; }
+  // 下載模型分片（有進度），Cache Storage 快取，之後免重下
+  async function fetchModel(myGen) {
+    var res = await fetch(CUTOUT_DATA + "resources.json", { signal: cutout.abort.signal });
+    if (!res.ok) throw new Error("resources " + res.status);
+    var manifest = await res.json();
+    var entry = manifest["/models/isnet_quint8"];
+    if (!entry || !entry.chunks) throw new Error("model manifest");
+    var chunks = entry.chunks.slice().sort(function (a, b) { return a.offsets[0] - b.offsets[0]; });
+    var total = chunks[chunks.length - 1].offsets[1];
+    var buffer = new Uint8Array(total);
+    var cache = null;
+    try { if (window.caches) cache = await caches.open("muse-pet-cutout-v1"); } catch (e) { cache = null; }
+    var downloaded = 0, next = 0;
+    async function worker() {
+      while (next < chunks.length) {
+        if (myGen !== cutout.gen) throw new Error("cancelled");
+        var chunk = chunks[next++];
+        var chunkUrl = CUTOUT_DATA + chunk.name;
+        var bytes = null;
+        if (cache) {
+          try {
+            var hit = await cache.match(chunkUrl);
+            if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
+          } catch (e) { bytes = null; }
         }
-        counts[bc]++;
-        sums[bc * 3] += samples[i * 3]; sums[bc * 3 + 1] += samples[i * 3 + 1]; sums[bc * 3 + 2] += samples[i * 3 + 2];
-      }
-      for (c = 0; c < k; c++) if (counts[c] > 0) {
-        centers[c * 3] = sums[c * 3] / counts[c];
-        centers[c * 3 + 1] = sums[c * 3 + 1] / counts[c];
-        centers[c * 3 + 2] = sums[c * 3 + 2] / counts[c];
-      }
-    }
-    return centers;
-  }
-  // 分割主流程（seg 尺寸，長邊 ≤640）：回傳 {mask, fgFrac}，被取消回傳 null
-  async function segmentCutout(rgba, w, h, onStage) {
-    var N = w * h, p, x, y, i, c;
-    if (w < 16 || h < 16) return { mask: new Uint8Array(N).fill(1), fgFrac: 1 };
-    var lab = new Float32Array(N * 3);
-    for (p = 0; p < N; p++) srgbToLab(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3);
-    // 背景色票：邊界取樣
-    var borderIdx = [];
-    var step = Math.max(1, Math.floor(2 * (w + h) / 1600));
-    for (x = 0; x < w; x += step) { borderIdx.push(x); borderIdx.push((h - 1) * w + x); }
-    for (y = 0; y < h; y += step) { borderIdx.push(y * w); borderIdx.push(y * w + w - 1); }
-    var bs = new Float32Array(borderIdx.length * 3);
-    for (i = 0; i < borderIdx.length; i++) {
-      bs[i * 3] = lab[borderIdx[i] * 3]; bs[i * 3 + 1] = lab[borderIdx[i] * 3 + 1]; bs[i * 3 + 2] = lab[borderIdx[i] * 3 + 2];
-    }
-    var palette = kmeansLab(bs, borderIdx.length, 6, 14);
-    var K = palette.length / 3;
-    var distBG = new Float32Array(N);
-    for (p = 0; p < N; p++) {
-      var bd = Infinity;
-      for (c = 0; c < K; c++) {
-        var d0 = lab[p * 3] - palette[c * 3], d1 = lab[p * 3 + 1] - palette[c * 3 + 1], d2 = lab[p * 3 + 2] - palette[c * 3 + 2];
-        var dd = d0 * d0 + d1 * d1 + d2 * d2;
-        if (dd < bd) bd = dd;
-      }
-      distBG[p] = Math.sqrt(bd);
-    }
-    var bdist = borderIdx.map(function (idx) { return distBG[idx]; }).sort(function (a, b) { return a - b; });
-    var noise = bdist[Math.floor(bdist.length / 2)] || 0;
-    // 鄰居梯度（右、下）
-    var gradR = new Float32Array(N), gradD = new Float32Array(N);
-    var gradSum = 0, gradCnt = 0;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-      p = y * w + x;
-      if (x + 1 < w) {
-        d0 = lab[p * 3] - lab[p * 3 + 3]; d1 = lab[p * 3 + 1] - lab[p * 3 + 4]; d2 = lab[p * 3 + 2] - lab[p * 3 + 5];
-        gradR[p] = Math.sqrt(d0 * d0 + d1 * d1 + d2 * d2);
-        gradSum += gradR[p] * gradR[p]; gradCnt++;
-      }
-      if (y + 1 < h) {
-        var q = p + w;
-        d0 = lab[p * 3] - lab[q * 3]; d1 = lab[p * 3 + 1] - lab[q * 3 + 1]; d2 = lab[p * 3 + 2] - lab[q * 3 + 2];
-        gradD[p] = Math.sqrt(d0 * d0 + d1 * d1 + d2 * d2);
-        gradSum += gradD[p] * gradD[p]; gradCnt++;
-      }
-    }
-    var meanGrad2 = gradCnt ? gradSum / gradCnt : 1;
-    if (!onStage(0.22, "正在分辨主體和背景，圖片只在這台裝置處理。")) return null;
-    await cutoutTick();
-    // 測地洪水（Dijkstra）
-    var G0 = Math.min(6, Math.max(2.2, noise * 1.6));
-    var D0 = Math.max(7, noise * 3);
-    var THRESH = 0.5;
-    var cost = new Float64Array(N).fill(Infinity);
-    var heapC = [], heapI = [];
-    function heapPush(cst, idx) {
-      var i2 = heapC.length;
-      heapC.push(cst); heapI.push(idx);
-      while (i2 > 0) {
-        var par = (i2 - 1) >> 1;
-        if (heapC[par] <= heapC[i2]) break;
-        var tc = heapC[par]; heapC[par] = heapC[i2]; heapC[i2] = tc;
-        var ti = heapI[par]; heapI[par] = heapI[i2]; heapI[i2] = ti;
-        i2 = par;
-      }
-    }
-    function heapPop() {
-      var topC = heapC[0], topI = heapI[0];
-      var lastC = heapC.pop(), lastI = heapI.pop();
-      if (heapC.length > 0) {
-        heapC[0] = lastC; heapI[0] = lastI;
-        var i2 = 0;
-        for (;;) {
-          var l = i2 * 2 + 1, r = l + 1, m = i2;
-          if (l < heapC.length && heapC[l] < heapC[m]) m = l;
-          if (r < heapC.length && heapC[r] < heapC[m]) m = r;
-          if (m === i2) break;
-          var tc = heapC[m]; heapC[m] = heapC[i2]; heapC[i2] = tc;
-          var ti = heapI[m]; heapI[m] = heapI[i2]; heapI[i2] = ti;
-          i2 = m;
+        if (!bytes) {
+          var r = await fetch(chunkUrl, { signal: cutout.abort.signal });
+          if (!r.ok) throw new Error("chunk " + r.status);
+          if (cache) { try { await cache.put(chunkUrl, r.clone()); } catch (e) { /* 快取失敗不擋去背 */ } }
+          bytes = new Uint8Array(await r.arrayBuffer());
         }
-      }
-      return [topC, topI];
-    }
-    function seed(p2) { if (cost[p2] > 0) { cost[p2] = 0; heapPush(0, p2); } }
-    for (x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
-    for (y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
-    var ccx = w * 0.5, ccy = h * 0.52, crx = w * 0.40, cry = h * 0.50;
-    function nodePenalty(idx) {
-      var ex = distBG[idx] - D0;
-      var pen = ex > 0 ? 0.006 * ex * ex : 0;
-      var nx = (idx % w - ccx) / crx, ny = (((idx / w) | 0) - ccy) / cry;
-      var r2 = nx * nx + ny * ny;
-      if (r2 < 1) pen += 0.010 * (1 - r2);
-      return pen;
-    }
-    function stepCost(grad) {
-      var g = grad - G0;
-      if (g <= 0) return 0;
-      var s = g / 9;
-      s = s * s;
-      return s > 3 ? 3 : s;
-    }
-    function relax(nidx, base) {
-      var nc = base + nodePenalty(nidx);
-      if (nc < cost[nidx] - 1e-7) { cost[nidx] = nc; heapPush(nc, nidx); }
-    }
-    while (heapC.length > 0) {
-      var popped = heapPop(), cst = popped[0], idx = popped[1];
-      if (cst > cost[idx] + 1e-9 || cst > THRESH * 6) continue;
-      var px = idx % w, py = (idx / w) | 0;
-      if (px > 0) relax(idx - 1, cst + stepCost(gradR[idx - 1]));
-      if (px + 1 < w) relax(idx + 1, cst + stepCost(gradR[idx]));
-      if (py > 0) relax(idx - w, cst + stepCost(gradD[idx - w]));
-      if (py + 1 < h) relax(idx + w, cst + stepCost(gradD[idx]));
-    }
-    var mask = new Uint8Array(N);
-    for (p = 0; p < N; p++) mask[p] = cost[p] <= THRESH ? 0 : 1;
-    if (!onStage(0.42, "主體大概分出來了，正在修整背景殘留。")) return null;
-    await cutoutTick();
-    mask = await grabcutRefine(lab, w, h, mask, cost, THRESH, meanGrad2, onStage);
-    if (!mask) return null;
-    mask = cleanupCutoutMask(mask, w, h);
-    var fg = 0;
-    for (p = 0; p < N; p++) fg += mask[p];
-    return { mask: mask, fgFrac: fg / N };
-  }
-  function cutoutColorModel(lab, w, h, mask, wantFg) {
-    var N = w * h, idxs = [], p, i, c;
-    var stride = Math.max(1, Math.floor(N / 24000));
-    for (p = 0; p < N; p += stride) if (!!mask[p] === wantFg) idxs.push(p);
-    if (idxs.length < 30) {
-      idxs = [];
-      for (p = 0; p < N; p++) if (!!mask[p] === wantFg) idxs.push(p);
-    }
-    if (!idxs.length) return null;
-    var samples = new Float32Array(idxs.length * 3);
-    for (i = 0; i < idxs.length; i++) {
-      samples[i * 3] = lab[idxs[i] * 3]; samples[i * 3 + 1] = lab[idxs[i] * 3 + 1]; samples[i * 3 + 2] = lab[idxs[i] * 3 + 2];
-    }
-    var kk = Math.min(5, Math.max(1, Math.floor(idxs.length / 60)));
-    var centers = kmeansLab(samples, idxs.length, kk, 12);
-    var vars = new Float64Array(kk), counts = new Int32Array(kk);
-    for (i = 0; i < idxs.length; i++) {
-      var bc = 0, bd = Infinity;
-      for (c = 0; c < kk; c++) {
-        var d0 = samples[i * 3] - centers[c * 3], d1 = samples[i * 3 + 1] - centers[c * 3 + 1], d2 = samples[i * 3 + 2] - centers[c * 3 + 2];
-        var dd = d0 * d0 + d1 * d1 + d2 * d2;
-        if (dd < bd) { bd = dd; bc = c; }
-      }
-      vars[bc] += bd; counts[bc]++;
-    }
-    for (c = 0; c < kk; c++) {
-      vars[c] = counts[c] ? vars[c] / counts[c] / 3 : 100;
-      if (vars[c] < 18) vars[c] = 18;
-      if (vars[c] > 1600) vars[c] = 1600;
-    }
-    return { centers: centers, vars: vars, counts: counts, total: idxs.length, k: kk };
-  }
-  function cutoutModelCost(model, lab, p) {
-    var best = Infinity;
-    for (var c = 0; c < model.k; c++) {
-      var d0 = lab[p * 3] - model.centers[c * 3], d1 = lab[p * 3 + 1] - model.centers[c * 3 + 1], d2 = lab[p * 3 + 2] - model.centers[c * 3 + 2];
-      var dd = d0 * d0 + d1 * d1 + d2 * d2;
-      var v = dd / (2 * model.vars[c]) + 1.5 * Math.log(model.vars[c]) - Math.log(model.counts[c] / model.total + 1e-6);
-      if (v < best) best = v;
-    }
-    return best;
-  }
-  // GrabCut-lite：顏色模型＋ICM 平滑最佳化，修洪水留下的殘影/缺口
-  async function grabcutRefine(lab, w, h, mask, cost, thresh, meanGrad2, onStage) {
-    var N = w * h, p, x, y;
-    var sure = new Int8Array(N);
-    var band = Math.max(2, Math.round(Math.min(w, h) * 0.006));
-    var fgCount = 0, bgCount = 0;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-      p = y * w + x;
-      if (x < band || y < band || x >= w - band || y >= h - band || cost[p] <= thresh * 0.25) { sure[p] = -1; bgCount++; }
-      else if (cost[p] > thresh * 4) { sure[p] = 1; fgCount++; }
-    }
-    if (fgCount < N * 0.004 || bgCount < N * 0.02) return mask; // 核心太小，不冒險
-    var beta = 1 / (2 * Math.max(4, meanGrad2));
-    var wR = new Float32Array(N), wD = new Float32Array(N);
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-      p = y * w + x;
-      if (x + 1 < w) {
-        var d0 = lab[p * 3] - lab[p * 3 + 3], d1 = lab[p * 3 + 1] - lab[p * 3 + 4], d2 = lab[p * 3 + 2] - lab[p * 3 + 5];
-        wR[p] = 3 * Math.exp(-beta * (d0 * d0 + d1 * d1 + d2 * d2));
-      }
-      if (y + 1 < h) {
-        var q = p + w;
-        d0 = lab[p * 3] - lab[q * 3]; d1 = lab[p * 3 + 1] - lab[q * 3 + 1]; d2 = lab[p * 3 + 2] - lab[q * 3 + 2];
-        wD[p] = 3 * Math.exp(-beta * (d0 * d0 + d1 * d1 + d2 * d2));
-      }
-    }
-    var label = new Uint8Array(mask);
-    for (p = 0; p < N; p++) { if (sure[p] === 1) label[p] = 1; else if (sure[p] === -1) label[p] = 0; }
-    for (var round = 0; round < 3; round++) {
-      var fgModel = cutoutColorModel(lab, w, h, label, true);
-      var bgModel = cutoutColorModel(lab, w, h, label, false);
-      if (!fgModel || !bgModel) break;
-      var dFg = new Float32Array(N), dBg = new Float32Array(N);
-      for (p = 0; p < N; p++) { dFg[p] = cutoutModelCost(fgModel, lab, p); dBg[p] = cutoutModelCost(bgModel, lab, p); }
-      for (var s = 0; s < 6; s++) {
-        var changed = 0;
-        var yStart = s % 2 ? h - 1 : 0, yEnd = s % 2 ? -1 : h, yStep = s % 2 ? -1 : 1;
-        for (y = yStart; y !== yEnd; y += yStep) {
-          var xStart = s % 2 ? w - 1 : 0, xEnd = s % 2 ? -1 : w, xStep = s % 2 ? -1 : 1;
-          for (x = xStart; x !== xEnd; x += xStep) {
-            p = y * w + x;
-            if (sure[p] !== 0) continue;
-            var penFg = 0, penBg = 0;
-            if (x > 0) { if (label[p - 1]) penBg += wR[p - 1]; else penFg += wR[p - 1]; }
-            if (x + 1 < w) { if (label[p + 1]) penBg += wR[p]; else penFg += wR[p]; }
-            if (y > 0) { if (label[p - w]) penBg += wD[p - w]; else penFg += wD[p - w]; }
-            if (y + 1 < h) { if (label[p + w]) penBg += wD[p]; else penFg += wD[p]; }
-            var nl = (dFg[p] + penFg) < (dBg[p] + penBg) ? 1 : 0;
-            if (nl !== label[p]) { label[p] = nl; changed++; }
-          }
-        }
-        if (changed < N * 0.0004) break;
-      }
-      if (!onStage(0.42 + (round + 1) * 0.13, null)) return null;
-      await cutoutTick();
-    }
-    return label;
-  }
-  // 清理：移除小前景島、填小背景洞（光環等夠大又靠近主體的分離部件保留）
-  function cleanupCutoutMask(mask, w, h) {
-    var N = w * h, i, j;
-    function components(want) {
-      var seen = new Uint8Array(N), comps = [];
-      var stack = new Int32Array(N);
-      for (var s = 0; s < N; s++) {
-        if (mask[s] !== want || seen[s]) continue;
-        var sp = 0, size = 0, minX = w, maxX = 0, minY = h, maxY = 0, touchBorder = false;
-        stack[sp++] = s; seen[s] = 1;
-        var members = [];
-        while (sp > 0) {
-          var p = stack[--sp]; members.push(p); size++;
-          var px = p % w, py = (p / w) | 0;
-          if (px < minX) minX = px; if (px > maxX) maxX = px;
-          if (py < minY) minY = py; if (py > maxY) maxY = py;
-          if (px === 0 || py === 0 || px === w - 1 || py === h - 1) touchBorder = true;
-          if (px > 0 && mask[p - 1] === want && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
-          if (px + 1 < w && mask[p + 1] === want && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
-          if (py > 0 && mask[p - w] === want && !seen[p - w]) { seen[p - w] = 1; stack[sp++] = p - w; }
-          if (py + 1 < h && mask[p + w] === want && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
-        }
-        comps.push({ size: size, members: members, minX: minX, maxX: maxX, minY: minY, maxY: maxY, touchBorder: touchBorder });
-      }
-      return comps;
-    }
-    var fgComps = components(1).sort(function (a, b) { return b.size - a.size; });
-    if (fgComps.length) {
-      var main = fgComps[0];
-      var padX = (main.maxX - main.minX) * 0.35 + w * 0.04;
-      var padY = (main.maxY - main.minY) * 0.35 + h * 0.04;
-      for (i = 1; i < fgComps.length; i++) {
-        var c = fgComps[i];
-        var cxm = (c.minX + c.maxX) / 2, cym = (c.minY + c.maxY) / 2;
-        var nearMain = cxm > main.minX - padX && cxm < main.maxX + padX && cym > main.minY - padY && cym < main.maxY + padY;
-        var keep = c.size >= N * 0.0012 && nearMain && !(c.touchBorder && c.size < main.size * 0.25);
-        if (!keep && c.size < main.size * 0.6) {
-          for (j = 0; j < c.members.length; j++) mask[c.members[j]] = 0;
+        buffer.set(bytes, chunk.offsets[0]);
+        downloaded += bytes.length;
+        if (myGen === cutout.gen) {
+          cutoutProgress(downloaded / total, false);
+          cutoutStatus("正在下載去背模型，已完成 " + Math.round(downloaded / total * 100) + "%。第一次約 42MB，之後會快取在本機。");
         }
       }
     }
-    var bgComps = components(0);
-    for (i = 0; i < bgComps.length; i++) {
-      var b = bgComps[i];
-      if (!b.touchBorder && b.size < N * 0.0015) {
-        for (j = 0; j < b.members.length; j++) mask[b.members[j]] = 1;
-      }
-    }
-    return mask;
+    await Promise.all([worker(), worker(), worker()]);
+    return buffer;
   }
-  // 邊緣摳圖：seg 硬遮罩 → 工作尺寸 alpha，rgba 就地去色邊
-  function matteCutoutEdges(rgba, w, h, mask, sw, sh) {
-    var N = w * h, x, y, p;
-    var soft = new Float32Array(N);
-    for (y = 0; y < h; y++) {
-      var sy = (y + 0.5) * sh / h - 0.5;
-      var y0 = Math.max(0, Math.min(sh - 1, Math.floor(sy))), y1 = Math.min(sh - 1, y0 + 1);
-      var fy = Math.max(0, Math.min(1, sy - y0));
-      for (x = 0; x < w; x++) {
-        var sx = (x + 0.5) * sw / w - 0.5;
-        var x0 = Math.max(0, Math.min(sw - 1, Math.floor(sx))), x1 = Math.min(sw - 1, x0 + 1);
-        var fx = Math.max(0, Math.min(1, sx - x0));
-        soft[y * w + x] = mask[y0 * sw + x0] * (1 - fx) * (1 - fy) + mask[y0 * sw + x1] * fx * (1 - fy)
-                        + mask[y1 * sw + x0] * (1 - fx) * fy + mask[y1 * sw + x1] * fx * fy;
-      }
-    }
-    var band = Math.max(3, Math.round(Math.max(w, h) / 160));
-    function nearestColorField(isSource) {
-      var dist = new Float32Array(N).fill(1e9);
-      var src = new Int32Array(N).fill(-1);
-      var p2, x2, y2;
-      for (p2 = 0; p2 < N; p2++) if (isSource(p2)) { dist[p2] = 0; src[p2] = p2; }
-      for (y2 = 0; y2 < h; y2++) for (x2 = 0; x2 < w; x2++) {
-        p2 = y2 * w + x2;
-        if (x2 > 0 && dist[p2 - 1] + 1 < dist[p2]) { dist[p2] = dist[p2 - 1] + 1; src[p2] = src[p2 - 1]; }
-        if (y2 > 0 && dist[p2 - w] + 1 < dist[p2]) { dist[p2] = dist[p2 - w] + 1; src[p2] = src[p2 - w]; }
-        if (x2 > 0 && y2 > 0 && dist[p2 - w - 1] + 1.414 < dist[p2]) { dist[p2] = dist[p2 - w - 1] + 1.414; src[p2] = src[p2 - w - 1]; }
-        if (x2 + 1 < w && y2 > 0 && dist[p2 - w + 1] + 1.414 < dist[p2]) { dist[p2] = dist[p2 - w + 1] + 1.414; src[p2] = src[p2 - w + 1]; }
-      }
-      for (y2 = h - 1; y2 >= 0; y2--) for (x2 = w - 1; x2 >= 0; x2--) {
-        p2 = y2 * w + x2;
-        if (x2 + 1 < w && dist[p2 + 1] + 1 < dist[p2]) { dist[p2] = dist[p2 + 1] + 1; src[p2] = src[p2 + 1]; }
-        if (y2 + 1 < h && dist[p2 + w] + 1 < dist[p2]) { dist[p2] = dist[p2 + w] + 1; src[p2] = src[p2 + w]; }
-        if (x2 + 1 < w && y2 + 1 < h && dist[p2 + w + 1] + 1.414 < dist[p2]) { dist[p2] = dist[p2 + w + 1] + 1.414; src[p2] = src[p2 + w + 1]; }
-        if (x2 > 0 && y2 + 1 < h && dist[p2 + w - 1] + 1.414 < dist[p2]) { dist[p2] = dist[p2 + w - 1] + 1.414; src[p2] = src[p2 + w - 1]; }
-      }
-      return { dist: dist, src: src };
-    }
-    var fgField = nearestColorField(function (p2) { return soft[p2] > 0.92; });
-    var bgField = nearestColorField(function (p2) { return soft[p2] < 0.08; });
-    var alpha = new Uint8ClampedArray(N);
-    for (p = 0; p < N; p++) {
-      var dFg = fgField.dist[p], dBg = bgField.dist[p], a;
-      if (dFg > band && dBg <= band) a = 0;
-      else if (dBg > band && dFg <= band) a = 1;
-      else if (dFg > band && dBg > band) a = soft[p] > 0.5 ? 1 : 0;
-      else {
-        var f = fgField.src[p], b = bgField.src[p];
-        if (f < 0 || b < 0) a = soft[p];
-        else {
-          var fr = rgba[f * 4], fg2 = rgba[f * 4 + 1], fb = rgba[f * 4 + 2];
-          var br = rgba[b * 4], bg2 = rgba[b * 4 + 1], bb = rgba[b * 4 + 2];
-          var dr = fr - br, dg = fg2 - bg2, db = fb - bb;
-          var denom = dr * dr + dg * dg + db * db;
-          var prior = dBg / (dFg + dBg + 1e-6);
-          if (denom < 900) a = prior;
-          else {
-            var ir = rgba[p * 4] - br, ig = rgba[p * 4 + 1] - bg2, ib = rgba[p * 4 + 2] - bb;
-            a = (ir * dr + ig * dg + ib * db) / denom * 0.78 + prior * 0.22;
-          }
-          a = Math.max(0, Math.min(1, a));
-          if (a > 0.03 && a < 0.97) {
-            rgba[p * 4]     = Math.max(0, Math.min(255, (rgba[p * 4]     - (1 - a) * br)  / a));
-            rgba[p * 4 + 1] = Math.max(0, Math.min(255, (rgba[p * 4 + 1] - (1 - a) * bg2) / a));
-            rgba[p * 4 + 2] = Math.max(0, Math.min(255, (rgba[p * 4 + 2] - (1 - a) * bb)  / a));
-          }
+  async function getCutoutSession(myGen, retried) {
+    if (cutout.session) return cutout.session;
+    if (!cutout.sessionPromise) {
+      cutout.sessionPromise = (async function () {
+        cutout.abort = new AbortController();
+        var ort = await loadOrt();
+        ort.env.wasm.wasmPaths = ORT_CDN;
+        ort.env.wasm.numThreads = window.crossOriginIsolated
+          ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+        var model = await fetchModel(myGen);
+        if (myGen === cutout.gen) {
+          cutoutProgress(1, true);
+          cutoutStatus("模型下載好了，正在啟動去背引擎。第一次啟動也要下載約 11MB，之後會快取。");
         }
-      }
-      var origA = rgba[p * 4 + 3] / 255;
-      if (a > origA) a = origA;
-      alpha[p] = Math.round(a * 255);
+        var session = await ort.InferenceSession.create(model, {
+          executionProviders: ["wasm"], graphOptimizationLevel: "all"
+        });
+        cutout.session = session;
+        return session;
+      })().catch(function (err) { cutout.sessionPromise = null; throw err; });
     }
-    return alpha;
+    try {
+      return await cutout.sessionPromise;
+    } catch (err) {
+      // 上一次嘗試被取消/失敗留下的 promise：這次還有效就重新準備一次
+      if (!retried && myGen === cutout.gen && !cutout.session) return getCutoutSession(myGen, true);
+      throw err;
+    }
   }
   async function runCutout(myGen) {
-    cutoutProgress(0.06, false);
-    cutoutStatus("這張圖有背景，正在自動去背。圖片只在這台裝置處理，不會上傳，也不用下載任何東西。");
-    await cutoutTick();
+    var session = await getCutoutSession(myGen);
     if (myGen !== cutout.gen) return;
-    var work = cutout.work;
-    var segScale = Math.min(1, 640 / Math.max(work.width, work.height));
-    var segCanvas = document.createElement("canvas");
-    segCanvas.width = Math.max(1, Math.round(work.width * segScale));
-    segCanvas.height = Math.max(1, Math.round(work.height * segScale));
-    var sctx = segCanvas.getContext("2d");
-    sctx.drawImage(work, 0, 0, segCanvas.width, segCanvas.height);
-    var segRgba = sctx.getImageData(0, 0, segCanvas.width, segCanvas.height).data;
-    var seg = await segmentCutout(segRgba, segCanvas.width, segCanvas.height, function (frac, msg) {
-      if (myGen !== cutout.gen) return false;
-      cutoutProgress(frac, false);
-      if (msg) cutoutStatus(msg);
-      return true;
-    });
-    if (!seg || myGen !== cutout.gen) return;
-    cutoutProgress(0.86, false);
-    cutoutStatus("快好了，正在修整邊緣，讓輪廓乾淨一點。");
-    await cutoutTick();
+    cutoutProgress(1, true);
+    cutoutStatus("正在去背，請稍等一下。手機運算需要一點時間，邊緣會仔細分開主體和背景。");
+    // IS-Net 輸入：1024×1024，(像素-128)/256，CHW
+    var SIZE = 1024;
+    var inputCanvas = document.createElement("canvas");
+    inputCanvas.width = SIZE; inputCanvas.height = SIZE;
+    var ictx = inputCanvas.getContext("2d");
+    ictx.drawImage(cutout.work, 0, 0, SIZE, SIZE);
+    var data = ictx.getImageData(0, 0, SIZE, SIZE).data;
+    var tensor = new Float32Array(3 * SIZE * SIZE);
+    var stride = SIZE * SIZE;
+    for (var i = 0, j = 0; i < data.length; i += 4, j++) {
+      tensor[j] = (data[i] - 128) / 256;
+      tensor[j + stride] = (data[i + 1] - 128) / 256;
+      tensor[j + stride * 2] = (data[i + 2] - 128) / 256;
+    }
+    var ort = window.ort;
+    var feeds = {};
+    feeds[session.inputNames[0]] = new ort.Tensor("float32", tensor, [1, 3, SIZE, SIZE]);
+    var output = await session.run(feeds);
     if (myGen !== cutout.gen) return;
-    var workData = new Uint8ClampedArray(cutout.rgba.data);
-    cutout.mask = matteCutoutEdges(workData, work.width, work.height, seg.mask, segCanvas.width, segCanvas.height);
-    cutout.rgba = new ImageData(workData, work.width, work.height);
+    var maskData = output[session.outputNames[0]].data;
+    // 遮罩 1024×1024 → 工作尺寸
+    var maskCanvas = document.createElement("canvas");
+    maskCanvas.width = SIZE; maskCanvas.height = SIZE;
+    var mctx = maskCanvas.getContext("2d");
+    var maskImg = mctx.createImageData(SIZE, SIZE);
+    for (var p = 0; p < stride; p++) {
+      var a = clamp(Math.round(maskData[p] * 255), 0, 255);
+      maskImg.data[p * 4 + 3] = a;
+    }
+    mctx.putImageData(maskImg, 0, 0);
+    var scaled = document.createElement("canvas");
+    scaled.width = cutout.work.width; scaled.height = cutout.work.height;
+    var sctx2 = scaled.getContext("2d");
+    sctx2.drawImage(maskCanvas, 0, 0, scaled.width, scaled.height);
+    var scaledData = sctx2.getImageData(0, 0, scaled.width, scaled.height).data;
+    cutout.mask = new Uint8ClampedArray(scaled.width * scaled.height);
+    for (var q = 0; q < cutout.mask.length; q++) {
+      // 與原圖 alpha 取小，半透明背景也不會被救回來
+      cutout.mask[q] = Math.min(scaledData[q * 4 + 3], cutout.rgba.data[q * 4 + 3]);
+    }
     cutout.blurred = null; cutout.blurredRadius = -1;
     renderCutoutPreview();
     cutout.busy = false;
@@ -3669,13 +3356,7 @@
     $("cutoutApply").disabled = false;
     $("cutoutShrink").disabled = false;
     $("cutoutFeather").disabled = false;
-    if (seg.fgFrac < 0.02) {
-      cutoutStatus("這張圖的主體好像跟背景太像，去背後剩得很少。建議按「保留原圖」，或換一張背景單純一點的圖（純色背景效果最好）。");
-    } else if (seg.fgFrac > 0.97) {
-      cutoutStatus("這張圖的背景太複雜，幾乎沒去掉。可以按「保留原圖」直接用，或換一張背景單純一點的圖（純色背景效果最好）。");
-    } else {
-      cutoutStatus("去背完成了，看看邊緣乾不乾淨。邊緣有殘影就拉「邊緣收縮」，太銳利就加一點「邊緣羽化」，滿意再按「使用去背圖」。");
-    }
+    cutoutStatus("去背完成了，看看邊緣乾不乾淨。邊緣有殘影就拉「邊緣收縮」，太銳利就加一點「邊緣羽化」，滿意再按「使用去背圖」。");
     beep(1175, 0.1);
   }
   // 羽化：對遮罩做滑動窗 box blur（半徑不變時快取結果）
