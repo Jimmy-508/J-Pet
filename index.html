@@ -1581,7 +1581,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v14", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v15", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1770,11 +1770,11 @@
     else S.health = clamp(S.health + 2.2 * hours, 0, 100);
 
     if (S.health <= 0 && !S.sick) { S.sick = true; S.sickSince = Date.now(); }
-    // 偶爾感冒：身上髒（清潔<25）或太累（體力<12）時，每小時約 2% 機率中獎。
+    // 偶爾感冒：身上髒（清潔<40）或太累（體力<25）時，每小時約 1% 機率中獎。
     // 只在前景觸發（離線不感冒、不暴斃，回來仍有搶救窗口）；感冒不會自己好，
     // 要按「治療」才痊癒，拖太久一樣會變天使。健康歸零的生病照舊，健康回升>25 自癒。
-    if (!offline && !S.sick && (S.clean < 25 || S.energy < 12) &&
-        Math.random() < 1 - Math.exp(-0.02 * hours)) {
+    if (!offline && !S.sick && (S.clean < 40 || S.energy < 25) &&
+        Math.random() < 1 - Math.exp(-0.01 * hours)) {
       S.sick = true; S.cold = true; S.sickSince = Date.now();
       S.health = clamp(S.health - 12, 1, 100);
     }
