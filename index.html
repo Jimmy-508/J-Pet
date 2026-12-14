@@ -672,7 +672,45 @@
     100% { transform: translate(var(--px), var(--py)) scale(.85); opacity: 0 }
   }
   .mfx.sweat { animation: mfxsweat .9s ease-out infinite; }
-  .mfx.fly { width: 26px; height: 26px; animation: mfxfly 1.7s linear infinite; }
+  /* 骯髒蒼蠅：獨立於狀態表情的一層，數量隨骯髒程度增減（JS 分級），
+     繞著寵物與便便不規則繞飛；半透明翅膀高速振動、身體微抖，
+     新來的淡入、洗澡清便便後往外散去。 */
+  .fly-layer { position: absolute; z-index: 5; inset: 0; pointer-events: none; overflow: hidden; }
+  .fly { position: absolute; width: 34px; height: 34px; pointer-events: none;
+    animation: flyorbit-a var(--fd, 2.7s) ease-in-out infinite, flyfade .6s ease both;
+    animation-delay: var(--fdelay, 0s), 0s; }
+  .fly.v2 { animation-name: flyorbit-b, flyfade; }
+  .fly.v3 { animation-name: flyorbit-c, flyfade; }
+  .fly svg { display: block; width: 100%; height: 100%; overflow: visible;
+    filter: drop-shadow(0 3px 5px rgba(10,2,34,.45));
+    animation: flybuzz .16s ease-in-out infinite alternate; }
+  .fly .wing { transform-box: fill-box; }
+  .fly .wing-l { transform-origin: 94% 90%; animation: flywing-l .085s ease-in-out infinite alternate; }
+  .fly .wing-r { transform-origin: 6% 90%; animation: flywing-r .085s ease-in-out infinite alternate; }
+  /* 散去由內層 svg 飛出，外層繼續繞飛，位置不跳 snap */
+  .fly.leaving svg { animation: flyleave .72s ease-in forwards; }
+  @keyframes flyfade { from { opacity: 0 } }
+  @keyframes flybuzz { from { transform: translateY(-1.4px) rotate(-3.5deg) } to { transform: translateY(1.4px) rotate(3.5deg) } }
+  @keyframes flywing-l { from { transform: rotate(16deg) scaleY(.5); opacity: .55 } to { transform: rotate(-18deg) scaleY(1.05); opacity: 1 } }
+  @keyframes flywing-r { from { transform: rotate(-16deg) scaleY(.5); opacity: .55 } to { transform: rotate(18deg) scaleY(1.05); opacity: 1 } }
+  @keyframes flyorbit-a {
+    0% { transform: translate(0, 0) rotate(-6deg) } 22% { transform: translate(26px, -16px) rotate(9deg) }
+    45% { transform: translate(6px, -30px) rotate(-3deg) } 68% { transform: translate(-22px, -14px) rotate(-13deg) }
+    86% { transform: translate(-12px, 6px) rotate(5deg) } 100% { transform: translate(0, 0) rotate(-6deg) }
+  }
+  @keyframes flyorbit-b {
+    0% { transform: translate(0, 0) rotate(8deg) } 25% { transform: translate(-28px, -10px) rotate(-11deg) }
+    50% { transform: translate(-8px, -28px) rotate(4deg) } 74% { transform: translate(20px, -18px) rotate(14deg) }
+    100% { transform: translate(0, 0) rotate(8deg) }
+  }
+  @keyframes flyorbit-c {
+    0% { transform: translate(0, 0) rotate(-2deg) scale(.92) } 30% { transform: translate(18px, -24px) rotate(12deg) scale(1.05) }
+    55% { transform: translate(-16px, -32px) rotate(-9deg) scale(.95) } 80% { transform: translate(-26px, -4px) rotate(-16deg) scale(1.02) }
+    100% { transform: translate(0, 0) rotate(-2deg) scale(.92) }
+  }
+  @keyframes flyleave {
+    to { transform: translate(var(--lx, 90px), -120px) rotate(24deg) scale(.6); opacity: 0 }
+  }
   .mfx.splat { opacity: .88; }
   .mfx.crumb { width: 16px; height: 16px; animation: mfxcrumb .7s ease-out infinite; }
   @keyframes mfxfloat { 0%,100% { transform: translateY(6px) scale(.92); opacity: .75 } 50% { transform: translateY(-14px) scale(1.08); opacity: 1 } }
@@ -686,14 +724,9 @@
   @keyframes mfxpulse { 0%,100% { transform: scale(.88) rotate(-4deg) } 50% { transform: scale(1.14) rotate(4deg) } }
   @keyframes mfxdrip { 0% { transform: translateY(-6px) scale(.8); opacity: 0 } 30% { opacity: 1 } 100% { transform: translateY(34px) scale(1); opacity: 0 } }
   @keyframes mfxsweat { 0% { transform: translate(0, 0) scale(.7); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(var(--sx, 26px), -30px) scale(1.05); opacity: 0 } }
-  @keyframes mfxfly {
-    0% { transform: translate(0, 0) } 25% { transform: translate(20px, -13px) }
-    50% { transform: translate(2px, -24px) } 75% { transform: translate(-18px, -10px) }
-    100% { transform: translate(0, 0) }
-  }
   @keyframes mfxcrumb { 0% { transform: translateY(0) scale(.6); opacity: 0 } 35% { opacity: 1 } 100% { transform: translateY(18px) scale(1); opacity: 0 } }
   @media (prefers-reduced-motion: reduce) {
-    .mfx, .snot-bubble, .snot-pop i { animation: none !important; }
+    .mfx, .snot-bubble, .snot-pop i, .fly, .fly svg, .fly .wing { animation: none !important; }
     .mfx.heartrise { opacity: .92; }
     .snot-bubble { transform: scale(.85); opacity: .95; }
     .snot-pop i { opacity: 0; }
@@ -1040,7 +1073,7 @@
     transition: transform .12s;
   }
   .hand:active { transform: scale(.93); }
-  .hand svg { width: 50px; height: 50px; }
+  .hand svg { width: 54px; height: 54px; filter: drop-shadow(0 4px 8px rgba(90,45,10,.28)); }
   .game-info { text-align: center; font-weight: 900; font-size: 14px; margin-bottom: 4px; text-wrap: balance; }
   .game-score { text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
 
@@ -1313,6 +1346,7 @@
     <div class="mood-fx" id="moodFx" aria-hidden="true"></div>
     <svg class="food" id="foodSvg" viewBox="0 0 80 60" aria-hidden="true"></svg>
     <div id="poops"></div>
+    <div class="fly-layer" id="flyLayer" aria-hidden="true"></div>
     <div class="zzz" id="zzz"><span>Z</span><span>Z</span><span>Z</span></div>
     <div class="call-badge" id="callBadge" aria-label="寵物在呼叫你">!</div>
     <div class="fx" id="fx"></div>
@@ -1467,11 +1501,11 @@
     <div class="game-info" id="gameInfo">猜猜看，星星藏在哪隻手？</div>
     <div class="game-stage">
       <button class="hand" id="handL" aria-label="猜左邊">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fistSkinL" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="fistFingerL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><radialGradient id="fistStarL" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><ellipse cx="31" cy="58.5" rx="21" ry="3.2" fill="rgba(90,45,10,.20)"/><rect x="2.5" y="27" width="17" height="22" rx="7" fill="url(#fistSkinL)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M6 31.5q6 2.2 12.5 1.6M6 44.5q6 2 12.5 1.4" fill="none" stroke="rgba(146,84,40,.26)" stroke-width="1.05" stroke-linecap="round"/><rect x="12" y="16.5" width="30" height="37" rx="13" fill="url(#fistSkinL)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M42 20v29.5c0 2.4-1.9 4-4.4 4h-3.4c3.4-2.2 5.4-6.4 5.6-12.4.2-7.4-.6-14.4-2.4-21.1z" fill="rgba(160,90,35,.14)"/><ellipse cx="23.5" cy="23.5" rx="9" ry="4.6" transform="rotate(-16 23.5 23.5)" fill="rgba(255,255,255,.38)"/><g fill="url(#fistFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="29" y="16.8" width="25" height="8.8" rx="4.4"/><rect x="29" y="26.1" width="27.5" height="9" rx="4.5"/><rect x="29" y="35.6" width="26" height="8.8" rx="4.4"/><rect x="29" y="44.9" width="22" height="8.2" rx="4.1"/></g><g fill="rgba(255,255,255,.5)"><ellipse cx="47" cy="19.6" rx="3.4" ry="1.7" transform="rotate(-10 47 19.6)"/><ellipse cx="49.5" cy="29" rx="3.6" ry="1.8" transform="rotate(-10 49.5 29)"/><ellipse cx="48" cy="38.4" rx="3.4" ry="1.7" transform="rotate(-10 48 38.4)"/><ellipse cx="44.5" cy="47.5" rx="3" ry="1.5" transform="rotate(-10 44.5 47.5)"/></g><g fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.05" stroke-linecap="round"><path d="M45.5 18.6q2.2 2.6 0 5.2"/><path d="M48 27.9q2.2 2.7 0 5.4"/><path d="M46.5 37.4q2.2 2.6 0 5.2"/><path d="M42.5 46.6q2 2.4 0 4.8"/></g><rect x="13" y="45" width="31" height="10.5" rx="5.25" transform="rotate(-16 28.5 50.25)" fill="rgba(130,70,25,.20)"/><rect x="13" y="43" width="31" height="10.5" rx="5.25" transform="rotate(-16 28.5 48.25)" fill="url(#fistFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M18.5 45.6q11-3.4 21.5-6.6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="40.6" cy="42.9" rx="3.6" ry="2.5" transform="rotate(-16 40.6 42.9)" fill="#ffedd8" fill-opacity=".85" stroke="rgba(146,84,40,.25)" stroke-width=".8"/><circle cx="54" cy="8.5" r="7.5" fill="rgba(255,205,80,.20)"/><path d="M54 1.6c.8 4.1 2 5.7 6.2 6.4-4.2.7-5.4 2.3-6.2 6.4-.8-4.1-2-5.7-6.2-6.4 4.2-.7 5.4-2.3 6.2-6.4z" fill="url(#fistStarL)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/><circle cx="45.5" cy="5" r="1.4" fill="#ffd966"/></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fistSkinL" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="fistFingerL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><linearGradient id="fistWristL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6bd84"/><stop offset="1" stop-color="#dd9257"/></linearGradient><radialGradient id="fistStarL" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><ellipse cx="32" cy="59" rx="20" ry="3.4" fill="rgba(90,45,10,.20)"/><rect x="20" y="45" width="24" height="14" rx="5.5" fill="url(#fistWristL)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M23 52.5q9 2 18 0" fill="none" stroke="rgba(146,84,40,.28)" stroke-width="1.05" stroke-linecap="round"/><rect x="9" y="13" width="46" height="38" rx="15" fill="url(#fistSkinL)" stroke="rgba(146,84,40,.40)" stroke-width="1.1"/><path d="M55 24v14c0 7.2-5.8 13-13 13h-4.5c5-2.6 8-8.2 8.2-16.4.2-8.4-.8-15.8-3-22.2C49.6 13.6 55 17.6 55 24z" fill="rgba(160,90,35,.15)"/><ellipse cx="20" cy="20" rx="8" ry="4.2" transform="rotate(-18 20 20)" fill="rgba(255,255,255,.34)"/><g fill="url(#fistFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="10.6" y="13.5" width="10.2" height="19" rx="5.1"/><ellipse cx="14.5" cy="18.1" rx="2.9" ry="1.7" transform="rotate(-14 14.5 18.1)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M12.4 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="21.6" y="12" width="10.2" height="20.5" rx="5.1"/><ellipse cx="25.500000000000004" cy="16.6" rx="2.9" ry="1.7" transform="rotate(-14 25.500000000000004 16.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M23.400000000000002 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="32.6" y="13" width="10.2" height="19.5" rx="5.1"/><ellipse cx="36.5" cy="17.6" rx="2.9" ry="1.7" transform="rotate(-14 36.5 17.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M34.4 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="43.6" y="15" width="10.2" height="16.5" rx="5.1"/><ellipse cx="47.5" cy="19.6" rx="2.9" ry="1.7" transform="rotate(-14 47.5 19.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M45.4 26.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/></g><path d="M12 34.5q20 3.4 40 0" fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.6" stroke-linecap="round"/><path d="M15 40.5q6 2.6 12 1.8M16 46.5q5 2 10 1.4" fill="none" stroke="rgba(146,84,40,.22)" stroke-width="1.05" stroke-linecap="round"/><rect x="12" y="40.5" width="34" height="11" rx="5.5" transform="rotate(-14 29 46)" fill="rgba(130,70,25,.22)"/><rect x="12" y="38.5" width="34" height="11" rx="5.5" transform="rotate(-14 29 44)" fill="url(#fistFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M17 41.6q12-3.6 23-6.8" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="42.6" cy="37.6" rx="4" ry="2.9" transform="rotate(-14 42.6 37.6)" fill="#ffedd8" fill-opacity=".9" stroke="rgba(146,84,40,.28)" stroke-width=".8"/><circle cx="56.5" cy="7.5" r="6.4" fill="rgba(255,205,80,.20)"/><path d="M56.5 1.8c.7 3.5 1.7 4.9 5.3 5.5-3.6.6-4.6 2-5.3 5.5-.7-3.5-1.7-4.9-5.3-5.5 3.6-.6 4.6-2 5.3-5.5z" fill="url(#fistStarL)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/></svg>
         左邊
       </button>
       <button class="hand" id="handR" aria-label="猜右邊">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fistSkinR" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="fistFingerR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><radialGradient id="fistStarR" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g transform="translate(64 0) scale(-1 1)"><ellipse cx="31" cy="58.5" rx="21" ry="3.2" fill="rgba(90,45,10,.20)"/><rect x="2.5" y="27" width="17" height="22" rx="7" fill="url(#fistSkinR)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M6 31.5q6 2.2 12.5 1.6M6 44.5q6 2 12.5 1.4" fill="none" stroke="rgba(146,84,40,.26)" stroke-width="1.05" stroke-linecap="round"/><rect x="12" y="16.5" width="30" height="37" rx="13" fill="url(#fistSkinR)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M42 20v29.5c0 2.4-1.9 4-4.4 4h-3.4c3.4-2.2 5.4-6.4 5.6-12.4.2-7.4-.6-14.4-2.4-21.1z" fill="rgba(160,90,35,.14)"/><ellipse cx="23.5" cy="23.5" rx="9" ry="4.6" transform="rotate(-16 23.5 23.5)" fill="rgba(255,255,255,.38)"/><g fill="url(#fistFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="29" y="16.8" width="25" height="8.8" rx="4.4"/><rect x="29" y="26.1" width="27.5" height="9" rx="4.5"/><rect x="29" y="35.6" width="26" height="8.8" rx="4.4"/><rect x="29" y="44.9" width="22" height="8.2" rx="4.1"/></g><g fill="rgba(255,255,255,.5)"><ellipse cx="47" cy="19.6" rx="3.4" ry="1.7" transform="rotate(-10 47 19.6)"/><ellipse cx="49.5" cy="29" rx="3.6" ry="1.8" transform="rotate(-10 49.5 29)"/><ellipse cx="48" cy="38.4" rx="3.4" ry="1.7" transform="rotate(-10 48 38.4)"/><ellipse cx="44.5" cy="47.5" rx="3" ry="1.5" transform="rotate(-10 44.5 47.5)"/></g><g fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.05" stroke-linecap="round"><path d="M45.5 18.6q2.2 2.6 0 5.2"/><path d="M48 27.9q2.2 2.7 0 5.4"/><path d="M46.5 37.4q2.2 2.6 0 5.2"/><path d="M42.5 46.6q2 2.4 0 4.8"/></g><rect x="13" y="45" width="31" height="10.5" rx="5.25" transform="rotate(-16 28.5 50.25)" fill="rgba(130,70,25,.20)"/><rect x="13" y="43" width="31" height="10.5" rx="5.25" transform="rotate(-16 28.5 48.25)" fill="url(#fistFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M18.5 45.6q11-3.4 21.5-6.6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="40.6" cy="42.9" rx="3.6" ry="2.5" transform="rotate(-16 40.6 42.9)" fill="#ffedd8" fill-opacity=".85" stroke="rgba(146,84,40,.25)" stroke-width=".8"/><circle cx="54" cy="8.5" r="7.5" fill="rgba(255,205,80,.20)"/><path d="M54 1.6c.8 4.1 2 5.7 6.2 6.4-4.2.7-5.4 2.3-6.2 6.4-.8-4.1-2-5.7-6.2-6.4 4.2-.7 5.4-2.3 6.2-6.4z" fill="url(#fistStarR)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/><circle cx="45.5" cy="5" r="1.4" fill="#ffd966"/></g></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fistSkinR" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="fistFingerR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><linearGradient id="fistWristR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6bd84"/><stop offset="1" stop-color="#dd9257"/></linearGradient><radialGradient id="fistStarR" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g transform="translate(64 0) scale(-1 1)"><ellipse cx="32" cy="59" rx="20" ry="3.4" fill="rgba(90,45,10,.20)"/><rect x="20" y="45" width="24" height="14" rx="5.5" fill="url(#fistWristR)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M23 52.5q9 2 18 0" fill="none" stroke="rgba(146,84,40,.28)" stroke-width="1.05" stroke-linecap="round"/><rect x="9" y="13" width="46" height="38" rx="15" fill="url(#fistSkinR)" stroke="rgba(146,84,40,.40)" stroke-width="1.1"/><path d="M55 24v14c0 7.2-5.8 13-13 13h-4.5c5-2.6 8-8.2 8.2-16.4.2-8.4-.8-15.8-3-22.2C49.6 13.6 55 17.6 55 24z" fill="rgba(160,90,35,.15)"/><ellipse cx="20" cy="20" rx="8" ry="4.2" transform="rotate(-18 20 20)" fill="rgba(255,255,255,.34)"/><g fill="url(#fistFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="10.6" y="13.5" width="10.2" height="19" rx="5.1"/><ellipse cx="14.5" cy="18.1" rx="2.9" ry="1.7" transform="rotate(-14 14.5 18.1)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M12.4 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="21.6" y="12" width="10.2" height="20.5" rx="5.1"/><ellipse cx="25.500000000000004" cy="16.6" rx="2.9" ry="1.7" transform="rotate(-14 25.500000000000004 16.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M23.400000000000002 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="32.6" y="13" width="10.2" height="19.5" rx="5.1"/><ellipse cx="36.5" cy="17.6" rx="2.9" ry="1.7" transform="rotate(-14 36.5 17.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M34.4 27.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/><rect x="43.6" y="15" width="10.2" height="16.5" rx="5.1"/><ellipse cx="47.5" cy="19.6" rx="2.9" ry="1.7" transform="rotate(-14 47.5 19.6)" fill="rgba(255,255,255,.55)" stroke="none"/><path d="M45.4 26.9q3.3 2.4 6.6 0" fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"/></g><path d="M12 34.5q20 3.4 40 0" fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.6" stroke-linecap="round"/><path d="M15 40.5q6 2.6 12 1.8M16 46.5q5 2 10 1.4" fill="none" stroke="rgba(146,84,40,.22)" stroke-width="1.05" stroke-linecap="round"/><rect x="12" y="40.5" width="34" height="11" rx="5.5" transform="rotate(-14 29 46)" fill="rgba(130,70,25,.22)"/><rect x="12" y="38.5" width="34" height="11" rx="5.5" transform="rotate(-14 29 44)" fill="url(#fistFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M17 41.6q12-3.6 23-6.8" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="42.6" cy="37.6" rx="4" ry="2.9" transform="rotate(-14 42.6 37.6)" fill="#ffedd8" fill-opacity=".9" stroke="rgba(146,84,40,.28)" stroke-width=".8"/><circle cx="56.5" cy="7.5" r="6.4" fill="rgba(255,205,80,.20)"/><path d="M56.5 1.8c.7 3.5 1.7 4.9 5.3 5.5-3.6.6-4.6 2-5.3 5.5-.7-3.5-1.7-4.9-5.3-5.5 3.6-.6 4.6-2 5.3-5.5z" fill="url(#fistStarR)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/></g></svg>
         右邊
       </button>
     </div>
@@ -1596,7 +1630,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v18", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v19", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2360,7 +2394,6 @@
     tear: '<svg viewBox="0 0 24 24"><path d="M12 2.7s6.5 7.3 6.5 12a6.5 6.5 0 1 1-13 0c0-4.7 6.5-12 6.5-12z" fill="#7dd3fc"/><ellipse cx="9.4" cy="15" rx="1.8" ry="2.6" fill="rgba(255,255,255,.85)"/></svg>',
     sweat: '<svg viewBox="0 0 24 24"><path d="M12 2.7s6.5 7.3 6.5 12a6.5 6.5 0 1 1-13 0c0-4.7 6.5-12 6.5-12z" fill="#a5dcff"/><ellipse cx="9.4" cy="15" rx="1.8" ry="2.6" fill="rgba(255,255,255,.9)"/></svg>',
     splat: '<svg viewBox="0 0 48 48"><path d="M24 6c3 5 10 4 13 9 6 0 9 6 6 11 4 5 0 12-6 12-1 6-8 8-13 5-5 3-12 0-12-6C6 36 3 29 8 25 3 20 7 13 13 14c2-6 8-9 11-8z" fill="rgba(120,84,40,.82)"/><circle cx="18" cy="22" r="3" fill="rgba(90,60,26,.8)"/><circle cx="30" cy="30" r="2.4" fill="rgba(90,60,26,.8)"/></svg>',
-    fly: '<svg viewBox="0 0 32 32"><ellipse cx="10" cy="10" rx="8" ry="4.5" fill="rgba(255,255,255,.75)" transform="rotate(-28 10 10)"/><ellipse cx="23" cy="9" rx="8" ry="4.5" fill="rgba(255,255,255,.65)" transform="rotate(24 23 9)"/><ellipse cx="16" cy="19" rx="6" ry="7.5" fill="#3f3f46"/><circle cx="13.5" cy="14.5" r="2" fill="#f43f5e"/><circle cx="18.5" cy="14.5" r="2" fill="#f43f5e"/></svg>',
     sickWave: '<svg viewBox="0 0 48 48" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round"><path d="M8 14q6-7 12 0t12 0 8 0"/><path d="M8 28q6-7 12 0t12 0 8 0" opacity=".65"/><path d="M8 42q6-7 12 0t12 0 8 0" opacity=".4"/></svg>',
     crumb: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#f59e0b"/><circle cx="9.5" cy="9.5" r="2" fill="#fde68a"/></svg>'
   };
@@ -2377,10 +2410,9 @@
       mfx("anger", "pulse", "left:15%;top:26%;width:34px;height:34px", .4),
     sad: mfx("tear", "drip", "left:19%;top:32%") +
       mfx("tear", "drip", "right:19%;top:32%", 1.1),
+    // 蒼蠅不在這組：數量隨骯髒程度分級、繞寵與便便飛，由 renderFlies 獨立演出
     dirty: mfx("splat", "splat", "left:24%;bottom:16%;width:56px;height:56px") +
-      mfx("splat", "splat", "right:23%;bottom:30%;width:42px;height:42px") +
-      mfx("fly", "fly", "left:20%;top:18%") +
-      mfx("fly", "fly", "right:19%;top:26%", .85),
+      mfx("splat", "splat", "right:23%;bottom:30%;width:42px;height:42px"),
     sick: mfx("sickWave", "floaty", "right:13%;top:16%;width:58px;height:58px") +
       mfx("sweat", "drip", "left:19%;top:28%", .5),
     // 汗珠只給真正運動；輪播秀二頭肌（idleFlex）在 render() 擋掉這一組
@@ -2506,6 +2538,7 @@
       statNodes[d[0]].classList.toggle("low", v < 25 && S.hatched && !S.dead);
     });
     renderPoops();
+    renderFlies();
     renderActions();
   }
   // 天使疊加對齊：翅膀寬約寵圖 1.6 倍、貼在背後上半部；光環置於頭頂。
@@ -2551,6 +2584,89 @@
         '<path d="M21 14c1.2-2.4 2.8-4.4 4.8-6" fill="none" stroke="rgba(255,235,200,.55)" stroke-width="1.6" stroke-linecap="round"/>' +
         '<path d="M11 38.5c7.5 2.6 18.5 2.6 26 0" fill="none" stroke="rgba(60,35,10,.4)" stroke-width="1.6" stroke-linecap="round"/>';
       box.appendChild(s);
+    }
+  }
+
+  // 骯髒蒼蠅：放越久、越髒越多——清潔<25 來 2 隻、便便 2 坨 4 隻、
+  // 便便 3 坨或清潔<10 來 6 隻；洗澡清便便後往外散去。不綁骯髒表情，
+  // 睡覺/生病時只要還髒著，蒼蠅照樣繞著寵物與便便飛。
+  function flyCount() {
+    if (!S.hatched || S.dead) return 0;
+    if (S.poops >= 3 || S.clean < 10) return 6;
+    if (S.poops >= 2) return 4;
+    if (S.clean < 25) return 2;
+    return 0;
+  }
+  // 精緻蒼蠅：半透明翅膀（脈紋＋高速振動）、深色分節腹、紅色複眼（切面＋高光）、細腳觸角
+  function flySvg(i) {
+    return '<svg viewBox="0 0 44 44" aria-hidden="true"><defs>' +
+      '<radialGradient id="flyBody' + i + '" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#5b6b82"/><stop offset=".55" stop-color="#2b3242"/><stop offset="1" stop-color="#10141f"/></radialGradient>' +
+      '<radialGradient id="flyEye' + i + '" cx=".38" cy=".32" r=".95"><stop offset="0" stop-color="#ff9d8a"/><stop offset=".5" stop-color="#e11d48"/><stop offset="1" stop-color="#7f1d2d"/></radialGradient></defs>' +
+      // 細腳（六隻，彎折）
+      '<g fill="none" stroke="#171c28" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M17 20l-7-3-3 4M16.5 24l-8 1-4 5M17.5 28l-7 5-2 6"/>' +
+      '<path d="M27 20l7-3 3 4M27.5 24l8 1 4 5M26.5 28l7 5 2 6"/></g>' +
+      // 翅膀：半透明＋脈紋，根部藏在胸下
+      '<g class="wing wing-l"><ellipse cx="12.5" cy="12" rx="11.5" ry="5" transform="rotate(-34 12.5 12)" fill="rgba(219,240,255,.52)" stroke="rgba(255,255,255,.9)" stroke-width=".9"/>' +
+      '<path d="M20 17.5C15 13.5 9 9.5 3.5 7M20 17.5C14.5 15 8.5 13.5 3 13.5" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-linecap="round"/></g>' +
+      '<g class="wing wing-r"><ellipse cx="31.5" cy="12" rx="11.5" ry="5" transform="rotate(34 31.5 12)" fill="rgba(219,240,255,.52)" stroke="rgba(255,255,255,.9)" stroke-width=".9"/>' +
+      '<path d="M24 17.5C29 13.5 35 9.5 40.5 7M24 17.5C29.5 15 35.5 13.5 41 13.5" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-linecap="round"/></g>' +
+      // 腹部：深色漸層＋分節弧＋虹彩反光
+      '<ellipse cx="22" cy="30.5" rx="7.6" ry="10.2" fill="url(#flyBody' + i + ')"/>' +
+      '<path d="M15.2 26.5q6.8 2.6 13.6 0M14.8 31q7.2 2.8 14.4 0M16 35.5q6 2.4 12 0" fill="none" stroke="rgba(255,255,255,.20)" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<ellipse cx="19" cy="27" rx="2.3" ry="4.6" transform="rotate(-14 19 27)" fill="rgba(147,197,253,.38)"/>' +
+      '<ellipse cx="25.6" cy="34" rx="1.7" ry="3.4" transform="rotate(-14 25.6 34)" fill="rgba(196,181,253,.26)"/>' +
+      // 胸部＋頭
+      '<circle cx="22" cy="19.5" r="6.2" fill="url(#flyBody' + i + ')"/>' +
+      '<ellipse cx="19.6" cy="16.8" rx="2.2" ry="1.5" transform="rotate(-24 19.6 16.8)" fill="rgba(255,255,255,.42)"/>' +
+      '<circle cx="22" cy="12.8" r="5.7" fill="#1c2230"/>' +
+      // 紅色複眼：切面點＋高光
+      '<ellipse cx="18.4" cy="11.8" rx="3.5" ry="4.2" transform="rotate(-10 18.4 11.8)" fill="url(#flyEye' + i + ')"/>' +
+      '<ellipse cx="25.6" cy="11.8" rx="3.5" ry="4.2" transform="rotate(10 25.6 11.8)" fill="url(#flyEye' + i + ')"/>' +
+      '<g fill="rgba(60,4,16,.35)"><circle cx="17.2" cy="10.2" r=".75"/><circle cx="19.4" cy="12.6" r=".75"/><circle cx="17.6" cy="14" r=".65"/>' +
+      '<circle cx="24.6" cy="12.6" r=".75"/><circle cx="26.8" cy="10.2" r=".75"/><circle cx="26.4" cy="14" r=".65"/></g>' +
+      '<circle cx="17.1" cy="9.3" r="1.05" fill="rgba(255,255,255,.92)"/><circle cx="24.3" cy="9.3" r="1.05" fill="rgba(255,255,255,.92)"/>' +
+      // 觸角
+      '<path d="M20 7.8q-2.2-2.6-4.4-3M24 7.8q2.2-2.6 4.4-3" fill="none" stroke="#171c28" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<circle cx="15.4" cy="4.7" r="1.15" fill="#171c28"/><circle cx="28.6" cy="4.7" r="1.15" fill="#171c28"/></svg>';
+  }
+  // 蒼蠅錨點：交錯繞寵物與每一坨便便（便便位置與 renderPoops 的 spots 對齊）
+  function flySlots(n) {
+    var pet = ["left:16%;top:14%", "right:14%;top:20%", "left:21%;top:35%",
+               "right:19%;top:41%", "left:29%;top:7%", "right:27%;top:9%"];
+    var spots = [12, 78, 24], order = [], pi = 0, qi = 0;
+    while (order.length < n) {
+      if (pi < pet.length) order.push(pet[pi++]);
+      if (order.length >= n) break;
+      if (qi < S.poops && qi < spots.length) {
+        order.push("left:calc(" + spots[qi] + "% + 4px);bottom:calc(10% + 30px)");
+        qi++;
+      } else if (pi >= pet.length) break;
+    }
+    return order.slice(0, n);
+  }
+  function renderFlies() {
+    var layer = $("flyLayer"), want = flyCount();
+    var active = layer.querySelectorAll(".fly:not(.leaving)");
+    if (active.length === want) return; // 數量沒變就不重建，繞飛不中斷
+    if (want > active.length) {
+      var slots = flySlots(want);
+      for (var i = active.length; i < want; i++) {
+        var f = document.createElement("span");
+        f.className = "fly" + (i % 3 === 1 ? " v2" : i % 3 === 2 ? " v3" : "");
+        f.style.cssText = slots[i] + ";--fd:" + (2.3 + (i % 3) * .45) + "s;--fdelay:-" + (i * .57) + "s";
+        f.innerHTML = flySvg(i);
+        layer.appendChild(f);
+      }
+    } else {
+      // 洗澡清便便：多出來的往外飛散再移除，不瞬間消失
+      for (var j = active.length - 1; j >= want; j--) {
+        (function (el, k) {
+          el.classList.add("leaving");
+          el.style.setProperty("--lx", (k % 2 ? -110 : 110) + "px");
+          setTimeout(function () { el.remove(); }, 760);
+        })(active[j], j);
+      }
     }
   }
 
