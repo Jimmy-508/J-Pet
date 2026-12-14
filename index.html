@@ -1711,7 +1711,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v27", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v28", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2908,9 +2908,15 @@
     setBalanced(msgText, text);
     if (hasStats) {
       msgStats.innerHTML = stats.map(function (s) {
-        var d = s[1];
-        return escapeHtml(s[0]) + ' <b class="' + (d >= 0 ? "up" : "down") + '">' +
-          (d >= 0 ? "+" : "") + d + "</b>";
+        // 增減一律四捨五入整數顯示：內部數值帶小數（隨時間增減），
+        // 接近滿格時補的量會是 1.003248 這種差額，不能原樣秀給玩家。
+        // 四捨五入後變 0 但實際有增減時退到一位小數，不顯示 +0／+0.0
+        var raw = s[1], d = Math.round(raw), text;
+        if (d !== 0 || raw === 0) text = (raw >= 0 ? "+" : "") + d;
+        else text = (raw > 0 ? "+0." : "-0.") +
+          Math.min(9, Math.max(1, Math.round(Math.abs(raw) * 10)));
+        return escapeHtml(s[0]) + ' <b class="' + (raw >= 0 ? "up" : "down") + '">' +
+          text + "</b>";
       }).join(" · ");
     } else {
       msgStats.innerHTML = "";
