@@ -1630,7 +1630,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v20", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v21", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1655,7 +1655,7 @@
       hunger: 72, happy: 78, energy: 85, clean: 90, health: 100,
       discipline: 30, fitness: 0, growth: 0,
       careAvg: 75, poops: 0, poopDue: 0, poopQueue: 0,
-      sleeping: false, sick: false, sickSince: 0, cold: false,
+      sleeping: false, sick: false, sickSince: 0, cold: false, sleepPatLog: [],
       dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system"
     };
   }
@@ -1689,6 +1689,10 @@
   Object.keys(S.faces).forEach(function (k) {
     if (["happy", "angry", "sick", "exercise", "dirty", "sleep", "eat", "tired", "sad", "angel"].indexOf(k) < 0) delete S.faces[k];
   });
+  if (!Array.isArray(S.sleepPatLog)) S.sleepPatLog = [];
+  S.sleepPatLog = S.sleepPatLog.filter(function (t) {
+    return typeof t === "number" && isFinite(t);
+  }).slice(-10);
   // 預設寵定案 Jolly：舊存檔還是預設名 Aether 且沒上傳自訂圖/表情包者，名字跟著換 Jolly；
   // 已改名或已上傳自己的 Muse 圖者完全不受影響。
   if (S.name === "Aether" && !S.custom && !S.img && !Object.keys(S.faces).length) S.name = "Jolly";
@@ -2740,6 +2744,7 @@
   }
   var fxShapes = {
       heart: '<svg viewBox="0 0 24 24" fill="#fb7185"><path d="M12 21s-8-5.3-10-10C.5 7 3 3.5 6.6 3.5c2.2 0 4 1.2 5.4 3 1.4-1.8 3.2-3 5.4-3C21 3.5 23.5 7 22 11c-2 4.7-10 10-10 10z"/></svg>',
+      bolt: '<svg viewBox="0 0 24 24"><path d="M13.2 1.8 4.6 13.6h5.6l-1.2 8.6 8.8-12h-5.8z" fill="#facc15" stroke="#fef9c3" stroke-width="1.3" stroke-linejoin="round"/></svg>',
       star: '<svg viewBox="0 0 24 24" fill="#ffd966"><path d="M12 2l2.6 6.6L21.5 9.6l-5.2 4.6 1.6 6.8L12 17.3 6.1 21l1.6-6.8L2.5 9.6l6.9-1z"/></svg>',
       starHollow: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd966" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.6l2.4 6.1 6.5.9-4.8 4.3 1.5 6.4L12 16.9l-5.6 3.4 1.5-6.4L3.1 9.6l6.5-.9z"/></svg>',
       // 玻璃泡泡：幾乎透明的球面、細邊、左上高光弧＋小光斑、底部折射弧
@@ -3095,14 +3100,14 @@
      慢撫：少而大（間距由呼叫端拉大）、往上緩緩飄、停留久；
      快滑：多而小、帶方向慣性往滑動方向飛、飄散快；
      原地揉摸（rubbing）：維持小愛心、輕輕上飄，不放大也不噴灑。 */
-  function fxTrail(x, y, velX, velY, norm, rubbing) {
+  function fxTrail(x, y, velX, velY, norm, rubbing, kind) {
     var box = $("fx");
     if (box.childElementCount > 24) return; // 同屏愛心上限，稀疏清爽不遮寵物
     var rect = $("screen").getBoundingClientRect();
     var el = document.createElement("i");
     el.className = "at-point trail";
-    el.dataset.kind = "heart";
-    el.innerHTML = fxShapes.heart;
+    el.dataset.kind = kind || "heart";
+    el.innerHTML = fxShapes[kind] || fxShapes.heart;
     var size = rubbing
       ? fxSize(el, [30, 44])
       : fxSize(el, [lerp(60, 26, norm), lerp(84, 42, norm)]);
@@ -3126,6 +3131,28 @@
     box.appendChild(el);
     setTimeout(function (e) { e.remove(); }, dur * 1000 + 90, el);
   }
+  /* 陪睡安撫（隱藏功能）：睡著時慢慢摸，每次有效輕摸 +1 體力，
+     每小時上限 +10（滾動一小時窗、紀錄存檔，重新整理也刷不了）；
+     滑太快＝摸太用力，會吵醒，體力停在當下。
+     有回體力效果的觸摸特效換閃電、機制跟愛心相同；額度用完
+     （或體力已滿）就變回原本的愛心，玩家從特效自己發現上限。 */
+  var SLEEP_PAT_CAP = 10, SLEEP_WAKE_NORM = 0.72; // norm 0.72 約 0.78px/ms，刻意快滑才達得到，慢撫遠低於此
+  function sleepPatLeft(now) {
+    now = now || Date.now();
+    S.sleepPatLog = S.sleepPatLog.filter(function (t) { return now - t < 3600000; });
+    return SLEEP_PAT_CAP - S.sleepPatLog.length;
+  }
+  function sleepPatKind() {
+    return S.sleeping && S.energy < 100 && sleepPatLeft() > 0 ? "bolt" : "heart";
+  }
+  function wakeByRoughPat() {
+    S.sleeping = false;
+    if (stroke) stroke.suppress = true; // 這一滑剩下的行程不再觸發摸摸，先讓牠醒來
+    animatePet("act-shake");
+    beep(660, 0.12);
+    say("摸太用力了， " + S.name + " 被吵醒，揉揉眼睛看著你。");
+    afterAction();
+  }
   var lastPatAnimAt = 0;
   // strokeMode：滑動撫摸中的連續觸摸，愛心以軌跡為主，這裡只補少量＋搖晃回饋；
   // norm 為滑動速度強度 0..1（點按時為 0），搖晃、愛心與心情都隨它變
@@ -3142,6 +3169,23 @@
       return;
     }
     if (S.sleeping) {
+      // 滑太快＝摸太用力：吵醒，體力停在當下（點按與慢撫不會）
+      if (strokeMode && norm >= SLEEP_WAKE_NORM) { wakeByRoughPat(); return; }
+      // 有效輕摸：沿用清醒摸摸的 350ms 冷卻，連點刷不了；
+      // 額度內 +1 體力、特效用閃電，數值增減照規矩獨立一行
+      if (S.energy < 100 && sleepPatLeft(now) > 0 && now - lastPatAt >= 350) {
+        lastPatAt = now;
+        lastPatMsgAt = now;
+        S.sleepPatLog.push(now);
+        S.energy = clamp(S.energy + 1, 0, 100);
+        fxAt("bolt", x, y, strokeMode ? 1 : 2, strokeMode ? 30 : null);
+        beep(880 + Math.random() * 160, 0.06); // 比清醒摸摸低一點、輕一點，不吵牠
+        say("輕輕摸著， " + S.name + " 睡得更安穩了。", true, false, [["體力", 1]]);
+        afterAction();
+        return;
+      }
+      // 回復受限（額度用完／體力已滿／冷卻中）：沒有回體力效果，
+      // 特效變回原本的愛心，訊息維持原本的輕聲提醒
       fxAt("heart", x, y, strokeMode ? 1 : 2, strokeMode ? 30 : null);
       if (now - lastPatMsgAt > 2500) {
         lastPatMsgAt = now;
@@ -3230,7 +3274,7 @@
     stroke = {
       id: e.pointerId, lastX: e.clientX, lastY: e.clientY, lastT: e.timeStamp,
       velX: 0, velY: 0,
-      heartX: e.clientX, heartY: e.clientY, heartDist: 0, patDist: 0, onPet: onPet
+      heartX: e.clientX, heartY: e.clientY, heartDist: 0, patDist: 0, dist: 0, onPet: onPet
     };
     try { $("screen").setPointerCapture(e.pointerId); } catch (err) { /* 抓不到也不影響滑動 */ }
     if (onPet) patPet(e.clientX, e.clientY); // 落在寵物身上＝一次觸摸
@@ -3242,6 +3286,7 @@
     var x = e.clientX, y = e.clientY;
     var segX = x - stroke.lastX, segY = y - stroke.lastY;
     var seg = Math.hypot(segX, segY);
+    stroke.dist += seg;
     /* 速度平滑化：瞬時速度（距離/時間差）夾上限後用指數移動平均混入，
        避免單一事件抖動讓效果忽大忽小；手指停頓後速度先衰減再混入，
        重新起步不會沿用舊速度。單位 px/ms。 */
@@ -3256,6 +3301,14 @@
     }
     var norm = speedNorm(Math.hypot(stroke.velX, stroke.velY));
     var onPet = isOnPet(x, y);
+    if (!stroke.suppress && onPet && S.sleeping && norm >= SLEEP_WAKE_NORM && stroke.dist >= 40) {
+      wakeByRoughPat();
+    }
+    if (stroke.suppress) {
+      stroke.onPet = onPet;
+      stroke.lastX = x; stroke.lastY = y; stroke.lastT = e.timeStamp;
+      return;
+    }
     if (onPet && !stroke.onPet) {
       // 從空白滑進寵物（或滑出後再滑回來）：視為新的一次觸摸
       stroke.heartX = x; stroke.heartY = y; stroke.heartDist = 0; stroke.patDist = 0;
@@ -3266,15 +3319,16 @@
       /* 愛心沿手指軌跡生成，間距隨速度（整體減量、稀疏清爽）：
          慢撫每 96px 一顆大的，快滑每 44px 一顆小的（內插補齊，不跳點） */
       var spacing = lerp(96, 44, norm);
+      var trailKind = sleepPatKind(); // 睡著且額度內＝閃電跟著手指跑，否則愛心
       var dx = x - stroke.heartX, dy = y - stroke.heartY;
       var dist = Math.hypot(dx, dy), guard = 0;
       while (dist >= spacing && guard++ < 10) {
         stroke.heartX += dx / dist * spacing;
         stroke.heartY += dy / dist * spacing;
-        fxTrail(stroke.heartX, stroke.heartY, stroke.velX, stroke.velY, norm, false);
+        fxTrail(stroke.heartX, stroke.heartY, stroke.velX, stroke.velY, norm, false, trailKind);
         // 快滑額外噴灑（大幅減量）：只有很快時偶爾在軌跡旁補一顆小愛心
         if (norm > 0.72 && Math.random() < (norm - 0.72) * 0.9) {
-          fxTrail(stroke.heartX, stroke.heartY, stroke.velX, stroke.velY, norm, false);
+          fxTrail(stroke.heartX, stroke.heartY, stroke.velX, stroke.velY, norm, false, trailKind);
         }
         dx = x - stroke.heartX; dy = y - stroke.heartY;
         dist = Math.hypot(dx, dy);
@@ -3282,7 +3336,7 @@
       }
       // 原地小範圍揉摸：位移不大但累積路程夠了，也在手指處冒小愛心
       if (stroke.heartDist >= 64) {
-        fxTrail(x, y, stroke.velX, stroke.velY, norm, true);
+        fxTrail(x, y, stroke.velX, stroke.velY, norm, true, trailKind);
         stroke.heartX = x; stroke.heartY = y; stroke.heartDist = 0;
       }
       // 滑夠一段距離＝再摸一次：快滑門檻略低、回饋更密，
