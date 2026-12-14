@@ -1065,6 +1065,263 @@
   .game-info { text-align: center; font-weight: 900; font-size: 14px; margin-bottom: 4px; text-wrap: balance; }
   .game-score { text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
 
+  /* ---------- 陪玩選單：按鈕面板不擴充，點陪玩先選遊戲 ----------
+     未解鎖的遊戲顯示解鎖階段；猜星星小寶寶就能玩，
+     記憶大考驗少年解鎖，磁力對決成年解鎖。 */
+  .play-menu { display: flex; flex-direction: column; gap: 9px; }
+  .play-item {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    min-height: 66px; padding: 10px 14px; border-radius: 18px; text-align: left;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.28);
+    color: #fff; transition: transform .12s, opacity .2s;
+  }
+  .play-item:active { transform: scale(.97); }
+  .play-item .p-ico {
+    flex: none; width: 44px; height: 44px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.38), rgba(255,255,255,.08));
+    border: 1px solid rgba(255,255,255,.4); box-shadow: 0 6px 14px rgba(10,2,34,.4);
+  }
+  .play-item .p-ico svg { width: 27px; height: 27px; }
+  .play-item .p-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .play-item .p-name { font-size: 15.5px; font-weight: 900; letter-spacing: .04em; }
+  .play-item .p-desc { font-size: 11.5px; font-weight: 500; color: var(--ink-muted); text-wrap: balance; }
+  .play-item .p-badge {
+    flex: none; font-size: 11px; font-weight: 900; letter-spacing: .04em;
+    padding: 4px 10px; border-radius: 999px; color: #fff;
+    background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border: 1px solid rgba(255,255,255,.45);
+  }
+  .play-item.locked { opacity: .62; }
+  .play-item.locked .p-badge { background: rgba(255,255,255,.14); color: var(--ink-soft); }
+  .play-item.locked .p-ico svg { filter: grayscale(.7); }
+  :root[data-mode="light"] .play-item { background: rgba(255,255,255,.65); border-color: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--ink); }
+  :root[data-mode="light"] .play-item.locked .p-badge { background: color-mix(in srgb, var(--accent) 14%, rgba(255,255,255,.6)); color: var(--ink-soft); }
+  @keyframes playshake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+  .play-item.shake { animation: playshake .3s ease; }
+
+  /* 猜星星改全螢幕遊戲頁：覆蓋舞台，寵在上方陪著反應，
+     玩法與原本完全相同（5 回合猜左右）。 */
+  .sheet.game-full {
+    inset: 0; left: 0; right: 0; bottom: 0; z-index: 35;
+    border: none; border-radius: 0;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) var(--pad)
+             calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    flex-direction: column;
+  }
+  .sheet.game-full.open { display: flex; }
+  .sheet.game-full .game-stage { flex: 1; align-items: center; }
+  .sheet.game-full .hand { width: 114px; height: 114px; border-radius: 32px; }
+  .sheet.game-full .hand svg { width: 66px; height: 66px; }
+
+  /* 寵陪玩反應列：遊戲頁上方，寵圖＋一句話，開心跳、失落晃 */
+  .game-petbar { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 2px 34px 2px 2px; }
+  .game-petbar img {
+    flex: none; width: 84px; height: 84px; object-fit: contain;
+    filter: drop-shadow(0 8px 14px rgba(10,2,34,.45)); pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  .game-petbar .gp-line {
+    flex: 1; min-width: 0; font-size: 13.5px; font-weight: 800; line-height: 1.45;
+    color: var(--msg-ink); text-wrap: balance;
+    background: linear-gradient(180deg, var(--msg-a, var(--msg-b)), var(--msg-b));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    border-radius: 16px; padding: 9px 13px; position: relative;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px rgba(10,2,34,.35);
+  }
+  .game-petbar .gp-line::before {
+    content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px;
+    transform: translateY(-50%) rotate(45deg);
+    background: var(--msg-b);
+    border-left: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+  }
+  @keyframes gp-bounce { 0%,100%{transform:translateY(0)} 40%{transform:translateY(-11px) rotate(-2deg)} 70%{transform:translateY(-3px) rotate(1.5deg)} }
+  @keyframes gp-shake { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-4deg) translateX(-3px)} 75%{transform:rotate(4deg) translateX(3px)} }
+  .game-petbar img.gp-bounce { animation: gp-bounce .62s ease; }
+  .game-petbar img.gp-shake { animation: gp-shake .5s ease; }
+
+  /* ---------- 全螢幕遊戲頁（記憶大考驗／磁力對決） ---------- */
+  .game-overlay {
+    position: absolute; inset: 0; z-index: 35; display: none; flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) var(--pad)
+             calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background:
+      radial-gradient(90% 55% at 50% 30%, color-mix(in srgb, var(--screen-c) 55%, transparent), transparent 78%),
+      linear-gradient(180deg, var(--sheet-a), var(--sheet-b));
+    backdrop-filter: blur(14px); touch-action: none;
+  }
+  .game-overlay.open { display: flex; animation: sheetin .25s ease; }
+  .game-overlay h3 { margin: 0 0 8px; font-size: 16px; font-weight: 900; letter-spacing: .05em; }
+  .game-overlay .close { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 10px; width: 38px; height: 38px; font-size: 17px; color: var(--ink-muted); z-index: 3; }
+  .game-pane { flex: 1; min-height: 0; display: none; flex-direction: column; }
+  .game-pane.on { display: flex; }
+  .game-status {
+    flex: none; min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-size: 13px; font-weight: 900; color: var(--ink-soft); text-align: center; text-wrap: balance;
+    font-variant-numeric: tabular-nums; padding: 4px 2px;
+  }
+  .game-result {
+    flex: none; display: none; flex-direction: column; align-items: center; gap: 9px;
+    padding: 12px 4px 2px; text-align: center;
+  }
+  .game-result.show { display: flex; }
+  .game-result .gr-text { font-size: 15px; font-weight: 900; text-wrap: balance; line-height: 1.5; }
+  .game-result .gr-stats { font-size: 12px; font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  .game-result .gr-btns { display: flex; gap: 10px; }
+  .game-result .btn { min-height: 46px; padding: 0 22px; font-size: 14px; }
+
+  /* 記憶大考驗：6 對 12 張 3x4，花邊紋路卡背＋玻璃邊框卡面 */
+  .mem-grid {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(4, 1fr); gap: 10px; padding: 6px 2px;
+    max-width: 420px; width: 100%; margin: 0 auto;
+  }
+  .mem-card { position: relative; perspective: 640px; padding: 0; min-height: 0; }
+  .mem-inner {
+    position: absolute; inset: 0; transform-style: preserve-3d;
+    transition: transform .48s cubic-bezier(.34,1.3,.5,1);
+  }
+  .mem-card.flipped .mem-inner, .mem-card.matched .mem-inner { transform: rotateY(180deg); }
+  .mem-face {
+    position: absolute; inset: 0; border-radius: 16px; overflow: hidden;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  /* 卡背：星空底＋蕾絲花邊（雙層描邊＋扇貝紋）＋中央星徽 */
+  .mem-back {
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 62%),
+      linear-gradient(160deg, var(--screen-c), var(--screen-a) 72%);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 65%, transparent);
+    box-shadow: 0 8px 18px rgba(10,2,34,.45), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .mem-back::before {
+    content: ""; position: absolute; inset: 5px; border-radius: 12px;
+    border: 1.5px solid color-mix(in srgb, var(--accent-soft) 75%, transparent);
+    background:
+      radial-gradient(circle at 50% 50%, transparent 58%, color-mix(in srgb, var(--accent-soft) 16%, transparent) 59%, transparent 72%),
+      radial-gradient(rgba(255,255,255,.75) 1.1px, transparent 1.6px);
+    background-size: 100% 100%, 13px 13px;
+    box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .mem-back::after {
+    /* 扇貝花邊：沿內框一圈小半圓 */
+    content: ""; position: absolute; inset: 9px; border-radius: 9px;
+    background:
+      radial-gradient(circle 4.5px at 4.5px 4.5px, transparent 4px, color-mix(in srgb, var(--accent-soft) 55%, transparent) 4.5px, transparent 5.5px);
+    background-size: 11px 11px; background-position: center;
+    -webkit-mask: linear-gradient(#000,#000) content-box, linear-gradient(#000,#000);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    padding: 5px; opacity: .8; pointer-events: none;
+  }
+  .mem-back .mb-star { width: 34%; max-width: 40px; filter: drop-shadow(0 3px 8px rgba(245,158,11,.55)); position: relative; z-index: 1; }
+  .mem-back .mb-star svg { display: block; width: 100%; height: auto; }
+  /* 卡面：玻璃邊框＋光澤斜紋，圖案置中、標籤在下 */
+  .mem-front {
+    transform: rotateY(180deg);
+    background:
+      linear-gradient(115deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.06) 38%, transparent 55%),
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.55)), color-mix(in srgb, var(--accent) 10%, rgba(255,255,255,.28)));
+    border: 1.5px solid color-mix(in srgb, var(--accent-soft) 80%, transparent);
+    box-shadow: 0 8px 18px rgba(10,2,34,.4), inset 0 1px 0 rgba(255,255,255,.75), inset 0 0 0 4px rgba(255,255,255,.14);
+    color: var(--ink);
+  }
+  :root[data-mode="light"] .mem-front {
+    background:
+      linear-gradient(115deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.25) 38%, transparent 55%),
+      linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--accent) 12%, #ffffff));
+  }
+  .mem-front .mf-art { width: 68%; max-width: 80px; display: flex; align-items: center; justify-content: center; }
+  .mem-front .mf-art svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 8px rgba(10,2,34,.35)); }
+  .mem-front .mf-art img { width: 100%; height: auto; max-height: 74px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(10,2,34,.35)); pointer-events: none; -webkit-user-drag: none; }
+  .mem-front .mf-label { font-size: 11px; font-weight: 900; letter-spacing: .08em; color: var(--ink-soft); }
+  .mem-card.matched .mem-front {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px rgba(251,191,36,.55), 0 10px 22px rgba(245,158,11,.4), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  @keyframes mem-pop { 0%{transform:scale(1)} 45%{transform:scale(1.09)} 100%{transform:scale(1)} }
+  .mem-card.just-matched { animation: mem-pop .45s ease; z-index: 2; }
+  .mem-card:active .mem-inner { transition-duration: .3s; }
+
+  /* 磁力對決：橢圓競技場＋不規則立體磁鐵（N 紅 S 藍，兩端磁極） */
+  .mag-trays {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 2px 2px 6px; font-size: 12.5px; font-weight: 900; color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .mag-tray { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .mag-tray .mt-dots { display: flex; gap: 2px; }
+  .mag-tray .mt-dots i {
+    width: 8px; height: 8px; border-radius: 2.5px; display: block;
+    background: linear-gradient(90deg, #ef4444 50%, #3b82f6 50%);
+    border: 1px solid rgba(255,255,255,.55); box-shadow: 0 2px 5px rgba(10,2,34,.4);
+    transition: opacity .3s, transform .3s;
+  }
+  .mag-tray .mt-dots i.gone { opacity: .16; transform: scale(.8); }
+  .mag-tray.turn { color: var(--ink); }
+  .mag-tray.turn .mt-name::after { content: " ●"; color: #fbbf24; font-size: 9px; vertical-align: 2px; }
+  .mag-board {
+    position: relative; flex: 1; min-height: 0; width: 100%; max-width: 430px; margin: 0 auto;
+    border-radius: 26px; overflow: hidden; touch-action: none; cursor: grab;
+    background:
+      radial-gradient(72% 62% at 50% 50%, transparent 62%, color-mix(in srgb, var(--accent) 20%, transparent) 63%, transparent 66%),
+      radial-gradient(52% 44% at 50% 50%, transparent 62%, color-mix(in srgb, var(--accent) 14%, transparent) 63%, transparent 67%),
+      radial-gradient(30% 25% at 50% 50%, transparent 60%, color-mix(in srgb, var(--accent) 12%, transparent) 61%, transparent 68%),
+      radial-gradient(95% 88% at 50% 50%, color-mix(in srgb, var(--screen-b) 88%, transparent), var(--screen-a) 82%);
+    border: 1.5px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    box-shadow: inset 0 0 46px rgba(5,0,25,.5), inset 0 1px 0 rgba(255,255,255,.3), 0 14px 30px rgba(5,0,25,.45);
+  }
+  .mag-board:active { cursor: grabbing; }
+  .mag-piece {
+    position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform;
+    filter: drop-shadow(0 7px 9px rgba(5,0,25,.55));
+  }
+  .mag-piece svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .mag-piece.held { filter: drop-shadow(0 14px 16px rgba(5,0,25,.6)) drop-shadow(0 0 14px rgba(251,191,36,.45)); z-index: 6; }
+  .mag-piece.ai-move { transition: transform .68s cubic-bezier(.4,.05,.3,1); z-index: 6; }
+  .mag-piece.snapped { transition: transform .55s cubic-bezier(.5,-0.1,.7,.4), opacity .55s ease; z-index: 7; }
+  .mag-piece.pushed { transition: transform .38s cubic-bezier(.3,1.4,.5,1); }
+  .mag-ghost {
+    position: absolute; border-radius: 50%; pointer-events: none; z-index: 1;
+    border: 1.5px dashed rgba(251,191,36,.0); transition: border-color .2s, background .2s;
+  }
+  .mag-ghost.field-1 { border-color: rgba(52,211,153,.4); background: radial-gradient(closest-side, rgba(52,211,153,.08), transparent); }
+  .mag-ghost.field-2 { border-color: rgba(251,191,36,.65); background: radial-gradient(closest-side, rgba(251,191,36,.13), transparent); }
+  .mag-ghost.field-3 { border-color: rgba(244,63,94,.8); background: radial-gradient(closest-side, rgba(244,63,94,.2), transparent); }
+  :root[data-mode="light"] .mem-back {
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.35), transparent 55%),
+      linear-gradient(160deg, color-mix(in srgb, var(--accent) 78%, #0b2e24), color-mix(in srgb, var(--accent) 52%, #123a2e) 78%);
+  }
+  :root[data-mode="light"] .mag-board {
+    background:
+      radial-gradient(72% 62% at 50% 50%, transparent 62%, color-mix(in srgb, var(--accent) 34%, transparent) 63%, transparent 66%),
+      radial-gradient(52% 44% at 50% 50%, transparent 62%, color-mix(in srgb, var(--accent) 26%, transparent) 63%, transparent 67%),
+      radial-gradient(30% 25% at 50% 50%, transparent 60%, color-mix(in srgb, var(--accent) 22%, transparent) 61%, transparent 68%),
+      radial-gradient(95% 88% at 50% 50%, color-mix(in srgb, var(--accent) 16%, #ffffff), color-mix(in srgb, var(--accent) 30%, #e8f5ee) 84%);
+  }
+  .mag-controls {
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 10px 0 2px;
+  }
+  .mag-rot {
+    width: 52px; height: 52px; border-radius: 17px; font-size: 21px; font-weight: 900; color: #fff;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.35), rgba(255,255,255,.08));
+    border: 1px solid rgba(255,255,255,.4); box-shadow: 0 8px 18px rgba(10,2,34,.45);
+    display: flex; align-items: center; justify-content: center; transition: transform .12s;
+  }
+  .mag-rot:active { transform: scale(.92); }
+  .mag-rot:disabled { opacity: .35; pointer-events: none; }
+  :root[data-mode="light"] .mag-rot { color: var(--ink); background: rgba(255,255,255,.7); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+  .mag-place { min-height: 52px; padding: 0 30px; border-radius: 17px; font-size: 15.5px; }
+  .mag-place:disabled { opacity: .4; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mem-inner { transition-duration: .01s; }
+    .mag-piece.ai-move, .mag-piece.snapped, .mag-piece.pushed { transition-duration: .01s; }
+    .game-petbar img.gp-bounce, .game-petbar img.gp-shake, .mem-card.just-matched { animation: none; }
+  }
+
   /* 進化慶祝 */
   .celebrate {
     position: absolute; inset: 0; z-index: 40; display: none; flex-direction: column;
@@ -1550,10 +1807,21 @@
     </div>
   </div>
 
-  <!-- 小遊戲 -->
-  <div class="sheet" id="gameSheet">
+  <!-- 陪玩選單：底部按鍵面板不擴充，點「陪玩」先選遊戲，未解鎖顯示階段 -->
+  <div class="sheet" id="playMenuSheet" role="dialog" aria-label="陪玩選單">
     <button class="close" data-close aria-label="關閉">✕</button>
-    <h3>陪玩：星星在哪一邊？</h3>
+    <h3>陪玩：今天玩什麼？</h3>
+    <div class="play-menu" id="playMenu"></div>
+  </div>
+
+  <!-- 小遊戲：猜星星（全螢幕遊戲頁，寵在上方陪著反應） -->
+  <div class="sheet game-full" id="gameSheet">
+    <button class="close" data-close aria-label="關閉">✕</button>
+    <h3>猜星星：星星在哪一邊？</h3>
+    <div class="game-petbar">
+      <img id="guessPetImg" alt="" draggable="false">
+      <div class="gp-line" id="guessPetLine">猜猜看，星星藏在哪隻手？</div>
+    </div>
     <div class="game-info" id="gameInfo">猜猜看，星星藏在哪隻手？</div>
     <div class="game-stage">
       <button class="hand" id="handL" aria-label="猜左邊">
@@ -1566,6 +1834,44 @@
       </button>
     </div>
     <div class="game-score" id="gameScore">第 1 / 5 回合</div>
+  </div>
+
+  <!-- 全螢幕遊戲頁：記憶大考驗（少年解鎖）／磁力對決（成年解鎖） -->
+  <div class="game-overlay" id="gameOverlay" role="dialog" aria-label="陪玩遊戲">
+    <button class="close" id="gameOverlayClose" aria-label="關閉遊戲">✕</button>
+    <h3 id="gameOverlayTitle">記憶大考驗</h3>
+    <div class="game-petbar">
+      <img id="gamePetImg" alt="" draggable="false">
+      <div class="gp-line" id="gamePetLine">來玩吧！</div>
+    </div>
+
+    <div class="game-pane" id="memPane">
+      <div class="game-status" id="memStatus">翻開兩張一樣的牌</div>
+      <div class="mem-grid" id="memGrid" aria-label="記憶牌桌"></div>
+    </div>
+
+    <div class="game-pane" id="magPane">
+      <div class="mag-trays">
+        <div class="mag-tray" id="magTrayPet"><span class="mt-name" id="magPetName">寵物</span><span class="mt-dots" id="magDotsPet"></span><span id="magCountPet">12</span></div>
+        <div class="mag-tray turn" id="magTrayPlayer"><span class="mt-name">你</span><span class="mt-dots" id="magDotsPlayer"></span><span id="magCountPlayer">12</span></div>
+      </div>
+      <div class="mag-board" id="magBoard" aria-label="磁力對決競技場，拖曳磁鐵到想放的位置"></div>
+      <div class="game-status" id="magStatus">拖曳磁鐵、旋轉方向，避開異極吸力</div>
+      <div class="mag-controls">
+        <button class="mag-rot" id="magRotL" aria-label="逆時針旋轉磁鐵">⟲</button>
+        <button class="btn mag-place" id="magPlace">放下磁鐵</button>
+        <button class="mag-rot" id="magRotR" aria-label="順時針旋轉磁鐵">⟳</button>
+      </div>
+    </div>
+
+    <div class="game-result" id="gameResult">
+      <div class="gr-text" id="gameResultText"></div>
+      <div class="gr-stats" id="gameResultStats"></div>
+      <div class="gr-btns">
+        <button class="btn ghost" id="gameResultHome">回主畫面</button>
+        <button class="btn" id="gameResultAgain">再玩一次</button>
+      </div>
+    </div>
   </div>
 
   <!-- 我的寵：六個分區可折合（我的Muse寵 / 表情包 / 寵物的窩 / 顯示模式 / 主題配色 / 其他，關於併入其他） -->
@@ -1711,7 +2017,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v29", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v30", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1975,11 +2281,11 @@
   function checkEvolution() {
     var st = stage();
     if (st !== lastStage && S.hatched && !S.dead) {
-      if (st === "teen") celebrate(S.name + " 長大了！", "從小寶寶進化成少年，肌肉開始成形了。繼續好好照顧，成年型態由你的照顧品質決定。");
+      if (st === "teen") celebrate(S.name + " 長大了！", "從小寶寶進化成少年，肌肉開始成形了。陪玩解鎖新遊戲「記憶大考驗」！繼續好好照顧，成年型態由你的照顧品質決定。");
       if (st === "adult") {
         S.form = adultForm();
         var desc = { star: "照顧得無微不至，進化成閃閃發光的星辰型！", muscle: "運動不懈，進化成壯碩的肌肉型！", lazy: "常常被放著不管，長成了慵懶型。慵懶也是牠的個性，型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。" }[S.form];
-        celebrate(S.name + " 成年了！", desc);
+        celebrate(S.name + " 成年了！", desc + "陪玩解鎖最終遊戲「磁力對決」，牠的實力由你的照顧決定！");
       }
       lastStage = st;
     }
@@ -2969,7 +3275,7 @@
     switch (key) {
       case "pat": return "這是你第 " + n + " 次摸摸牠了，愛心給你。";
       case "feed": return "第 " + n + " 次餵食了，" + S.name + " 的肚子記得你的好。";
-      case "play": return "陪玩第 " + n + " 次了，" + S.name + " 猜星星越來越有心得。";
+      case "play": return "陪玩第 " + n + " 次了，" + S.name + " 越玩越有心得。";
       case "gym": return "運動第 " + n + " 次，二頭肌在跟你說謝謝。";
       case "photo": return "第 " + n + " 張實境窩照片了，你們的回憶又多一張。";
       case "sleepPat": return "這是你第 " + n + " 次輕輕陪牠睡了，牠睡得好安穩。";
@@ -3006,7 +3312,7 @@
     switch (key) {
       case "pat": return "你最喜歡摸摸牠，牠也最喜歡。";
       case "feed": return "你總是把牠餵得飽飽的，" + S.name + " 的肚子最信任你。";
-      case "play": return "今天也要陪牠猜星星嗎？牠都準備好了。";
+      case "play": return "今天也要陪牠玩嗎？牠都準備好了。";
       case "gym": return "今天也要秀二頭肌嗎？" + S.name + " 已經在熱身了。";
       case "photo": return "你好喜歡幫牠拍照，牠都學會擺姿勢了。";
       case "sleepPat": return "你陪牠睡覺的時候，牠睡得最安穩。";
@@ -3017,7 +3323,7 @@
     switch (key) {
       case "pat": return "摸摸牠";
       case "feed": return "餵牠吃好吃的";
-      case "play": return "陪牠猜星星";
+      case "play": return "陪牠玩遊戲";
       case "gym": return "帶牠運動";
       case "photo": return "幫牠拍照";
       case "sleepPat": return "輕輕陪牠睡覺";
@@ -3412,7 +3718,7 @@
     if (S.sleeping && key !== "sleep") return;
 
     if (key === "feed") { openSheet("feedSheet"); return; }
-    if (key === "play") { startGame(); return; }
+    if (key === "play") { openPlayMenu(); return; }
     if (key === "gym") {
       if (S.energy < 15) { say(S.name + " 太累了，睡一覺補回體力再運動吧。"); animatePet("act-shake"); return; }
       setTransient("exercise", 2600);
@@ -3825,12 +4131,92 @@
     afterAction();
   }
 
-  /* ---------- 小遊戲：猜星星 ---------- */
-  var game = { round: 0, wins: 0, answer: 0, busy: false };
-  function startGame() {
-    if (S.energy < 8) { say(S.name + " 太累了，睡一覺再玩吧。"); return; }
-    game = { round: 0, wins: 0, answer: 0, busy: false };
-    openSheet("gameSheet"); nextRound();
+  /* ---------- 陪玩：選單＋三款遊戲（隨成長解鎖） ----------
+     底部按鍵面板不擴充：點「陪玩」先開選單，未解鎖顯示階段。
+     小寶寶 猜星星（原本玩法不變）／少年 記憶大考驗／成年 磁力對決。
+     三款都在全螢幕遊戲頁玩，寵在上方陪著反應；結算走同一套陪玩數值：
+     心情依表現增加、體力 -4、飽食 -5、成長增加、計一次陪玩記憶。
+     中途關閉遊戲頁＝先休息，不結算也不扣數值。 */
+  var STAGE_RANK = { egg: 0, baby: 1, teen: 2, adult: 3 };
+  var PLAY_GAMES = [
+    { key: "guess", name: "猜星星", desc: "星星藏在哪隻手？共 5 回合", need: "baby", needLabel: "小寶寶就能玩",
+      icon: '<svg viewBox="0 0 24 24" fill="#fbbf24"><path d="M12 2l2.4 6L21 9l-5 4.4 1.6 6.6L12 16.4 6.4 20 8 13.4 3 9l6.6-1z"/></svg>' },
+    { key: "memory", name: "記憶大考驗", desc: "6 對 12 張翻牌配對，步數越少心情越好", need: "teen", needLabel: "少年解鎖",
+      icon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="12" height="16" rx="2.5" fill="#38bdf8" stroke="rgba(255,255,255,.7)"/><rect x="9" y="3" width="12" height="16" rx="2.5" fill="#f472b6" stroke="rgba(255,255,255,.7)"/><path d="M15 7.5l1.1 2.7 2.9.3-2.2 2 .7 2.8-2.5-1.5-2.5 1.5.7-2.8-2.2-2 2.9-.3z" fill="#fff7d6"/></svg>' },
+    { key: "magnet", name: "磁力對決", desc: "輪流放不規則磁鐵，先放完贏", need: "adult", needLabel: "成年解鎖",
+      icon: '<svg viewBox="0 0 24 24"><defs><linearGradient id="playMagGrad" x1="0" x2="1"><stop offset=".5" stop-color="#3b82f6"/><stop offset=".5" stop-color="#ef4444"/></linearGradient></defs><path d="M4.2 9.4C3.4 6.6 5.8 4.6 8.6 5.2c2.8-.9 5.4.8 8.2.2 2.8-.4 4.6 2.2 3.8 4.8.9 2.7-.8 5.6-3.6 5.8-2.8.9-5.4-.8-8.2-.2-2.7.4-4.9-2-4.2-4.6-.8-.5-1-1.1-.4-1.8z" fill="url(#playMagGrad)" stroke="rgba(255,255,255,.65)" stroke-linejoin="round"/><text x="7.6" y="13.4" font-size="5.4" font-weight="900" fill="#fff" text-anchor="middle">S</text><text x="16.6" y="13.4" font-size="5.4" font-weight="900" fill="#fff" text-anchor="middle">N</text></svg>' }
+  ];
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg> ';
+  function playUnlocked(g) { return STAGE_RANK[stage()] >= STAGE_RANK[g.need]; }
+  function openPlayMenu() {
+    var box = $("playMenu"); box.innerHTML = "";
+    PLAY_GAMES.forEach(function (g) {
+      var unlocked = playUnlocked(g);
+      var b = document.createElement("button");
+      b.className = "play-item" + (unlocked ? "" : " locked");
+      b.setAttribute("aria-label", g.name + (unlocked ? "" : "，" + g.needLabel));
+      if (!unlocked) b.setAttribute("aria-disabled", "true");
+      b.innerHTML = '<span class="p-ico">' + g.icon + "</span>" +
+        '<span class="p-main"><span class="p-name">' + g.name + "</span>" +
+        '<span class="p-desc">' + g.desc + "</span></span>" +
+        '<span class="p-badge">' + (unlocked ? "開始玩" : LOCK_SVG + g.needLabel) + "</span>";
+      b.addEventListener("click", function () {
+        if (!unlocked) {
+          beep(330, 0.12);
+          b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
+          say(S.name + " 還太小，長大到" + STAGE_LABEL[g.need] + "就能玩「" + g.name + "」了。");
+          return;
+        }
+        startPlayGame(g.key);
+      });
+      box.appendChild(b);
+    });
+    openSheet("playMenuSheet");
+  }
+  function startPlayGame(key) {
+    if (S.energy < 8) { closeSheets(); say(S.name + " 太累了，睡一覺再玩吧。"); return; }
+    if (key === "guess") startGuess();
+    else if (key === "memory") startMemory(false);
+    else if (key === "magnet") startMagnet(false);
+  }
+  /* 三款遊戲共用陪玩結算：心情依表現、體力 -4、飽食 -5、成長、記憶計次 */
+  var lastPlaySettle = null;
+  function settlePlay(gain, growth, line) {
+    S.happy = clamp(S.happy + gain, 0, 100);
+    S.energy = clamp(S.energy - 4, 0, 100);
+    S.hunger = clamp(S.hunger - 5, 0, 100);
+    grow(growth);
+    var playMem = memCount("play");
+    var shown = memLine("play", playMem) || line;
+    var stats = [["心情", gain], ["體力", -4], ["飽食", -5]];
+    say(shown, false, false, stats);
+    if (playMem.milestone) fx("star", 8);
+    afterAction();
+    lastPlaySettle = { line: shown, stats: stats,
+      statsText: "心情 +" + gain + " · 體力 -4 · 飽食 -5" };
+    return lastPlaySettle;
+  }
+  /* 遊戲頁上方的寵：專屬表情優先，缺圖用主圖演出，跟舞台同一套規則 */
+  function gamePetSrc(mood) {
+    return moodFace(mood) || defaultFace(mood) || userBaseImage() || DEFAULT_FACES.normal;
+  }
+  function petReact(imgId, lineId, mood, line, anim) {
+    var img = $(imgId);
+    var src = gamePetSrc(mood);
+    if (img.getAttribute("src") !== src) img.src = src;
+    if (line) setBalanced($(lineId), line);
+    img.classList.remove("gp-bounce", "gp-shake"); void img.offsetWidth;
+    if (anim) img.classList.add(anim);
+  }
+
+  /* ---------- 猜星星（小寶寶，原本玩法不變） ---------- */
+  var game = { round: 0, wins: 0, answer: 0, busy: false, active: false };
+  function startGuess() {
+    game = { round: 0, wins: 0, answer: 0, busy: false, active: true };
+    openSheet("gameSheet");
+    petReact("guessPetImg", "guessPetLine", "happy",
+      S.name + " 把星星藏好了，猜猜在哪隻手？", "gp-bounce");
+    nextRound();
   }
   function nextRound() {
     game.round++;
@@ -3840,31 +4226,624 @@
     $("gameScore").textContent = "第 " + game.round + " / 5 回合 · 猜中 " + game.wins + " 次";
   }
   function guess(side) {
-    if (game.busy) return;
+    if (!game.active || game.busy) return;
     game.busy = true;
     var win = side === game.answer;
-    if (win) { game.wins++; beep(1320, 0.12); fx("star", 4); animatePet("act-bounce"); setTransient("happy", 2000); render(); }
-    else { beep(330, 0.14); animatePet("act-shake"); setMoodUntil("sad", 1400); render(); }
+    if (win) {
+      game.wins++; beep(1320, 0.12); fx("star", 4);
+      animatePet("act-bounce"); setTransient("happy", 2000); render();
+      petReact("guessPetImg", "guessPetLine", "happy",
+        "猜中了！" + S.name + " 開心得跳起來！", "gp-bounce");
+    } else {
+      beep(330, 0.14); animatePet("act-shake"); setMoodUntil("sad", 1400); render();
+      petReact("guessPetImg", "guessPetLine", "sad",
+        "猜錯了，星星在" + (game.answer === 0 ? "左" : "右") + "邊，再試一次！", "gp-shake");
+    }
     setBalanced($("gameInfo"), win ? "猜中了！星星在" + (side === 0 ? "左" : "右") + "邊， " + S.name + " 好開心！" :
       "猜錯了，星星在" + (game.answer === 0 ? "左" : "右") + "邊。");
     setTimeout(function () {
+      if (!game.active) return; // 中途關掉遊戲頁就不結算
       if (game.round >= 5) {
+        game.active = false;
         closeSheets();
-        var gain = 6 + game.wins * 5;
-        S.happy = clamp(S.happy + gain, 0, 100);
-        S.energy = clamp(S.energy - 4, 0, 100);
-        S.hunger = clamp(S.hunger - 5, 0, 100);
-        grow(3 + game.wins);
-        var playMem = memCount("play");
-        say(memLine("play", playMem) || "陪玩結束，猜中 " + game.wins + " / 5 次！", false, false,
-          [["心情", gain], ["體力", -4], ["飽食", -5]]);
-        if (playMem.milestone) fx("star", 8);
-        afterAction();
+        settlePlay(6 + game.wins * 5, 3 + game.wins,
+          "陪玩結束，猜中 " + game.wins + " / 5 次！");
       } else nextRound();
     }, 950);
   }
   $("handL").addEventListener("click", function () { guess(0); });
   $("handR").addEventListener("click", function () { guess(1); });
+
+  /* ---------- 全螢幕遊戲頁共用（記憶大考驗／磁力對決） ---------- */
+  var overlayGame = "", overlaySettled = false;
+  function openGameOverlay(key, title) {
+    overlayGame = key; overlaySettled = false;
+    $("gameOverlayTitle").textContent = title;
+    $("memPane").classList.toggle("on", key === "memory");
+    $("magPane").classList.toggle("on", key === "magnet");
+    $("gameResult").classList.remove("show");
+    closeSheets();
+    $("gameOverlay").classList.add("open");
+  }
+  function closeGameOverlay(abandoned) {
+    $("gameOverlay").classList.remove("open");
+    if (overlayGame === "magnet") magStop();
+    if (overlayGame === "memory") mem.active = false;
+    overlayGame = "";
+    if (abandoned && !overlaySettled)
+      say(S.name + " 先休息一下，下次再陪牠玩完。");
+    else if (overlaySettled && lastPlaySettle)
+      say(lastPlaySettle.line, false, false, lastPlaySettle.stats);
+    render();
+  }
+  function showGameResult(text, settle) {
+    $("gameResultText").textContent = text;
+    $("gameResultStats").textContent = settle.statsText;
+    $("gameResult").classList.add("show");
+  }
+  $("gameOverlayClose").addEventListener("click", function () {
+    beep(550); closeGameOverlay(true);
+  });
+  $("gameResultHome").addEventListener("click", function () {
+    beep(660); closeGameOverlay(false);
+  });
+  $("gameResultAgain").addEventListener("click", function () {
+    beep(880);
+    if (S.energy < 8) { closeGameOverlay(false); say(S.name + " 太累了，睡一覺再玩吧。"); return; }
+    if (overlayGame === "memory") startMemory(true);
+    else if (overlayGame === "magnet") startMagnet(true);
+  });
+
+  /* ---------- 記憶大考驗（少年解鎖）：6 對 12 張 3x4 ----------
+     卡背星空花邊紋路、卡面玻璃邊框；內容：寵表情／點心／星星／
+     愛心／窩／燈泡。步數越少，心情加越多。 */
+  var MEM_FACES = [
+    { key: "pet", label: "寵物" }, { key: "food", label: "點心" },
+    { key: "star", label: "星星" }, { key: "heart", label: "愛心" },
+    { key: "nest", label: "窩" }, { key: "bulb", label: "燈泡" }
+  ];
+  function memFaceArt(key) {
+    switch (key) {
+      case "pet": return '<img src="' + gamePetSrc("happy") + '" alt="">';
+      case "food": return '<svg viewBox="0 0 80 60" aria-hidden="true">' +
+        FOOD_SVG.snack.replace(/fSnack/g, "mSnack") + "</svg>";
+      case "star": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 6L21 9l-5 4.4 1.6 6.6L12 16.4 6.4 20 8 13.4 3 9l6.6-1z" fill="#fbbf24" stroke="#d97706" stroke-width=".8" stroke-linejoin="round"/></svg>';
+      case "heart": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.3-10-10C.5 7 3 3.5 6.6 3.5c2.2 0 4 1.2 5.4 3 1.4-1.8 3.2-3 5.4-3C21 3.5 23.5 7 22 11c-2 4.7-10 10-10 10z" fill="#fb7185" stroke="#e11d48" stroke-width=".8" stroke-linejoin="round"/><ellipse cx="8" cy="8" rx="2.2" ry="1.4" fill="rgba(255,255,255,.75)" transform="rotate(-24 8 8)"/></svg>';
+      case "nest": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 10.5V20h13v-9.5" fill="#fde68a" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 20v-5a2 2 0 0 1 4 0v5z" fill="#92400e"/><circle cx="17" cy="13.5" r="1.6" fill="#38bdf8" stroke="#0369a1" stroke-width=".7"/></svg>';
+      case "bulb": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6.5 6.5 0 0 1 3.9 11.7c-.7.6-1.1 1.2-1.2 1.8h-5.4c-.1-.6-.5-1.2-1.2-1.8A6.5 6.5 0 0 1 12 3z" fill="#fde68a" stroke="#d97706" stroke-width="1.2" stroke-linejoin="round"/><path d="M10 16.5l.8-3.8 1.2 2.2 1.2-2.2.8 3.8" fill="none" stroke="#b45309" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.6" y="17.6" width="4.8" height="1.7" rx=".85" fill="#94a3b8"/><rect x="10.2" y="20" width="3.6" height="1.6" rx=".8" fill="#64748b"/></svg>';
+    }
+    return "";
+  }
+  var MEM_BACK_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 6L21 9l-5 4.4 1.6 6.6L12 16.4 6.4 20 8 13.4 3 9l6.6-1z" fill="#fde68a" stroke="rgba(217,119,6,.7)" stroke-width=".7" stroke-linejoin="round"/></svg>';
+  var mem = { active: false, moves: 0, matched: 0, flipped: [], lock: false, misses: 0 };
+  function memStatus() {
+    $("memStatus").textContent = "已配對 " + mem.matched + " / 6 對 · 步數 " + mem.moves;
+  }
+  function startMemory(replay) {
+    if (!replay) openGameOverlay("memory", "記憶大考驗");
+    else { $("gameResult").classList.remove("show"); overlaySettled = false; }
+    mem = { active: true, moves: 0, matched: 0, flipped: [], lock: false, misses: 0 };
+    var deck = [];
+    MEM_FACES.forEach(function (f) { deck.push(f); deck.push(f); });
+    for (var i = deck.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = deck[i];
+      deck[i] = deck[j]; deck[j] = t;
+    }
+    var grid = $("memGrid"); grid.innerHTML = "";
+    deck.forEach(function (f, idx) {
+      var card = document.createElement("button");
+      card.className = "mem-card";
+      card.dataset.key = f.key;
+      card.setAttribute("aria-label", "第 " + (idx + 1) + " 張牌");
+      card.innerHTML = '<span class="mem-inner">' +
+        '<span class="mem-face mem-back"><span class="mb-star">' + MEM_BACK_STAR + "</span></span>" +
+        '<span class="mem-face mem-front"><span class="mf-art">' + memFaceArt(f.key) +
+        '</span><span class="mf-label">' + f.label + "</span></span></span>";
+      card.addEventListener("click", function () { memFlip(card); });
+      grid.appendChild(card);
+    });
+    memStatus();
+    petReact("gamePetImg", "gamePetLine", "happy",
+      S.name + " 陪你一起記！翻開兩張一樣的牌吧。", "gp-bounce");
+  }
+  function memFlip(card) {
+    if (!mem.active || mem.lock) return;
+    if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
+    beep(990, 0.07);
+    card.classList.add("flipped");
+    mem.flipped.push(card);
+    if (mem.flipped.length < 2) return;
+    mem.moves++; mem.lock = true; memStatus();
+    var a = mem.flipped[0], b = mem.flipped[1];
+    if (a.dataset.key === b.dataset.key) {
+      setTimeout(function () {
+        if (!mem.active) return;
+        [a, b].forEach(function (c) {
+          c.classList.remove("flipped"); c.classList.add("matched", "just-matched");
+          setTimeout(function () { c.classList.remove("just-matched"); }, 480);
+        });
+        mem.flipped = []; mem.lock = false; mem.matched++; mem.misses = 0;
+        beep(1320, 0.12); memStatus();
+        if (mem.matched >= 6) finishMemory();
+        else petReact("gamePetImg", "gamePetLine", "happy",
+          ["配對成功！" + S.name + " 好開心！", "記性真好，繼續繼續！",
+           "就是這張！" + S.name + " 眼睛都亮了。"][mem.matched % 3], "gp-bounce");
+      }, 420);
+    } else {
+      mem.misses++;
+      setTimeout(function () {
+        if (!mem.active) return;
+        a.classList.remove("flipped"); b.classList.remove("flipped");
+        mem.flipped = []; mem.lock = false;
+        beep(440, 0.1);
+        petReact("gamePetImg", "gamePetLine", "normal",
+          mem.misses >= 3 ? S.name + " 偷偷記住位置了，再想想看剛才翻過的牌。"
+            : ["不一樣耶，記住它們的位置！", "差一點，" + S.name + " 陪你再試一次。",
+               "沒關係，慢慢來。"][mem.moves % 3],
+          mem.misses >= 3 ? "" : "gp-shake");
+      }, 820);
+    }
+  }
+  function finishMemory() {
+    mem.active = false; overlaySettled = true;
+    var gain = clamp(36 - (mem.moves - 6) * 2, 10, 30); // 步數越少心情加越多
+    var growth = 4 + (mem.moves <= 9 ? 2 : mem.moves <= 14 ? 1 : 0);
+    var line = "記憶大考驗完成！用了 " + mem.moves + " 步配對全部 6 對。";
+    var settle = settlePlay(gain, growth, line);
+    petReact("gamePetImg", "gamePetLine", "happy",
+      mem.moves <= 9 ? "太厲害了！" + S.name + " 崇拜地看著你！"
+        : "全部配對完成！" + S.name + " 玩得好開心！", "gp-bounce");
+    beep(1568, 0.16);
+    showGameResult(line, settle);
+  }
+
+  /* ---------- 磁力對決（成年解鎖） ----------
+     不規則立體磁鐵：兩端是磁極（N 紅／S 藍），方向影響吸力。
+     雙方各 8 顆輪流放：放下時若異極太靠近、吸力壓過斥力，
+     那顆和被吸住的磁鐵一起被吸走、回到放的人手上；
+     同極靠近則互相推開。先把手上的磁鐵放完的人贏。
+     寵的強度依養育型態：星辰型最會算安全落點與方向，
+     肌肉型中等，慵懶型多半隨手放；照顧品質（careAvg）再微調。 */
+  var MAG_EACH = 12;
+  var MAG_SNAP_D = 0.92;   // 異極距離小於 0.92×磁鐵寬 → 可能被吸走
+  var MAG_SNAP_THR = 0.08; // 吸力淨值要壓過斥力才吸走
+  var MAG_CHAIN_D = 1.02;  // 連鎖吸走的異極距離
+  var MAG_OVERLAP_D = 0.55;
+  var MAG_POLE_OFF = 0.30; // 磁極離中心 0.30×磁鐵寬
+  var MAG_SHAPES = [
+    "M10 18Q5 7 21 6Q38 2 52 8Q71 3 87 10Q97 16 92 30Q97 45 85 53Q67 61 50 56Q31 62 16 54Q4 47 9 34Q3 26 10 18Z",
+    "M14 12Q26 3 42 8Q58 2 74 8Q92 6 94 22Q90 34 95 44Q88 58 70 55Q54 62 38 56Q20 60 10 48Q3 36 9 26Q6 17 14 12Z",
+    "M8 24Q6 10 22 8Q34 2 48 9Q63 3 80 9Q95 12 91 27Q96 40 86 50Q72 59 55 54Q38 61 22 54Q7 49 10 36Q4 31 8 24Z",
+    "M16 8Q32 3 47 9Q64 2 82 9Q96 15 90 29Q95 44 82 53Q64 60 48 55Q30 61 15 52Q4 43 10 31Q5 18 16 8Z",
+    "M11 15Q24 5 40 9Q55 3 71 8Q89 5 93 19Q88 31 94 42Q87 57 69 54Q52 61 36 55Q19 59 10 47Q4 35 10 26Q5 20 11 15Z"
+  ];
+  var mag = null, magGen = 0;
+  function magForm() { return S.form || adultForm(); }
+  function magSkill() {
+    var f = magForm();
+    return f === "star" ? 3 : f === "muscle" ? 2 : 1;
+  }
+  function magPieceHtml(shape, uid) {
+    var gid = "magGrad" + uid;
+    return '<svg viewBox="0 0 100 64" aria-hidden="true"><defs>' +
+      '<linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#60a5fa"/><stop offset=".44" stop-color="#2563eb"/>' +
+      '<stop offset=".5" stop-color="#e2e8f0"/>' +
+      '<stop offset=".56" stop-color="#dc2626"/><stop offset="1" stop-color="#f87171"/>' +
+      "</linearGradient></defs>" +
+      '<path d="' + MAG_SHAPES[shape % MAG_SHAPES.length] + '" fill="url(#' + gid + ')" ' +
+      'stroke="rgba(15,23,42,.55)" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="' + MAG_SHAPES[shape % MAG_SHAPES.length] + '" fill="none" ' +
+      'stroke="rgba(255,255,255,.4)" stroke-width="1" transform="translate(0 -2.4) scale(1 .94)"/>' +
+      '<ellipse cx="34" cy="15" rx="17" ry="6" fill="rgba(255,255,255,.42)" transform="rotate(-9 34 15)"/>' +
+      '<text x="20" y="39" font-size="17" font-weight="900" fill="#fff" text-anchor="middle" ' +
+      'style="text-shadow:0 1px 3px rgba(0,0,0,.5)">S</text>' +
+      '<text x="80" y="39" font-size="17" font-weight="900" fill="#fff" text-anchor="middle" ' +
+      'style="text-shadow:0 1px 3px rgba(0,0,0,.5)">N</text></svg>';
+  }
+  function magTimer(fn, ms) {
+    var gen = magGen;
+    return setTimeout(function () { if (gen === magGen && mag) fn(); }, ms);
+  }
+  function magStop() { magGen++; mag = null; }
+  function startMagnet(replay) {
+    magGen++;
+    if (!replay) openGameOverlay("magnet", "磁力對決");
+    else { $("gameResult").classList.remove("show"); overlaySettled = false; }
+    mag = { placed: [], hands: { player: MAG_EACH, pet: MAG_EACH },
+            turn: Math.random() < 0.5 ? "player" : "pet",
+            busy: false, over: false, moves: 0, held: null, uid: 0,
+            bw: 0, bh: 0, W: 72, dragging: false };
+    var board = $("magBoard");
+    board.innerHTML = '<div class="mag-ghost" id="magGhost"></div>';
+    $("magPetName").textContent = S.name;
+    ["magDotsPet", "magDotsPlayer"].forEach(function (id) {
+      var dots = $(id); dots.innerHTML = "";
+      for (var i = 0; i < MAG_EACH; i++) dots.appendChild(document.createElement("i"));
+    });
+    var skill = magSkill();
+    petReact("gamePetImg", "gamePetLine",
+      skill === 3 ? "happy" : "normal",
+      skill === 3 ? S.name + " 是星辰型，算落點可是很厲害的，小心喔！"
+        : skill === 2 ? S.name + " 是肌肉型，力氣大、落點也不馬虎，來對決吧！"
+        : S.name + " 是慵懶型，多半隨手放，你贏面很大喔！",
+      "gp-bounce");
+    if (mag.turn === "player") magNewHeld();
+    magSync();
+    magStatus(mag.turn === "player"
+      ? "你先手：拖曳磁鐵、旋轉方向，避開異極吸力，先放完的人贏"
+      : S.name + " 先手，看牠怎麼放……");
+    requestAnimationFrame(magLayout);
+    if (mag.turn === "pet") magTimer(magAiTurn, 1050);
+  }
+  function magLayout() {
+    if (!mag || overlayGame !== "magnet") return;
+    var board = $("magBoard");
+    mag.bw = board.clientWidth; mag.bh = board.clientHeight;
+    if (!mag.bw || !mag.bh) return;
+    mag.W = clamp(Math.min(mag.bw, mag.bh) * 0.245, 62, 100);
+    mag.placed.forEach(function (p) { magRenderPiece(p); });
+    if (mag.held) magRenderPiece(mag.held);
+    magGhost();
+  }
+  window.addEventListener("resize", function () {
+    if (overlayGame === "magnet") magLayout();
+  });
+  function magRenderPiece(p) {
+    var W = mag.W, H = W * 0.64;
+    p.el.style.width = W + "px"; p.el.style.height = H + "px";
+    p.el.style.transform = "translate(" + (p.x * mag.bw - W / 2) + "px," +
+      (p.y * mag.bh - H / 2) + "px) rotate(" + (p.angle * 180 / Math.PI) + "deg)";
+  }
+  function magMakeEl(shape, cls) {
+    var el = document.createElement("div");
+    el.className = "mag-piece" + (cls ? " " + cls : "");
+    el.innerHTML = magPieceHtml(shape, ++mag.uid);
+    $("magBoard").appendChild(el);
+    return el;
+  }
+  function magNewHeld() {
+    var shape = Math.floor(Math.random() * MAG_SHAPES.length);
+    mag.held = { x: 0.5, y: 0.74, angle: -0.35 + Math.random() * 0.7,
+                 shape: shape, owner: "player", el: magMakeEl(shape, "held") };
+    if (mag.bw) { magRenderPiece(mag.held); magGhost(); }
+  }
+  function magSync() {
+    if (!mag) return;
+    $("magCountPet").textContent = mag.hands.pet;
+    $("magCountPlayer").textContent = mag.hands.player;
+    [["magDotsPet", mag.hands.pet], ["magDotsPlayer", mag.hands.player]].forEach(function (pair) {
+      var dots = $(pair[0]).children;
+      for (var i = 0; i < dots.length; i++)
+        dots[i].classList.toggle("gone", i >= pair[1]);
+    });
+    $("magTrayPet").classList.toggle("turn", !mag.over && mag.turn === "pet");
+    $("magTrayPlayer").classList.toggle("turn", !mag.over && mag.turn === "player");
+    var canPlay = !mag.over && !mag.busy && mag.turn === "player" && !!mag.held;
+    $("magPlace").disabled = !canPlay;
+    $("magRotL").disabled = !canPlay;
+    $("magRotR").disabled = !canPlay;
+  }
+  function magStatus(text) { $("magStatus").textContent = text; }
+  /* 磁極位置（px）：N 在方向端、S 在反方向端 */
+  function magPoles(p) {
+    var cx = p.x * mag.bw, cy = p.y * mag.bh;
+    var dx = Math.cos(p.angle) * MAG_POLE_OFF * mag.W;
+    var dy = Math.sin(p.angle) * MAG_POLE_OFF * mag.W;
+    return [{ x: cx + dx, y: cy + dy, pole: "N" }, { x: cx - dx, y: cy - dy, pole: "S" }];
+  }
+  /* 兩顆磁鐵的磁力：異極相吸、同極相斥，距離越近越強。
+     回傳最近異極距離、吸力淨值（正＝吸）、中心距、淨力向量。 */
+  function magPair(cand, other) {
+    var minOpp = Infinity, score = 0, fx = 0, fy = 0;
+    var cp = magPoles(cand), op = magPoles(other), R = mag.W * 0.9;
+    cp.forEach(function (a) {
+      op.forEach(function (b) {
+        var dx = a.x - b.x, dy = a.y - b.y;
+        var d = Math.max(6, Math.hypot(dx, dy));
+        var w = 1 / (1 + (d / R) * (d / R));
+        if (a.pole !== b.pole) { minOpp = Math.min(minOpp, d); score += w; }
+        else score -= w;
+        var sign = a.pole !== b.pole ? -1 : 1; // 異極拉向對方、同極推離
+        fx += sign * (dx / d) * w; fy += sign * (dy / d) * w;
+      });
+    });
+    return { minOpp: minOpp, score: score, fx: fx, fy: fy,
+             centerDist: Math.hypot((cand.x - other.x) * mag.bw, (cand.y - other.y) * mag.bh) };
+  }
+  /* 放下判定：異極太近且吸力壓過斥力 → 被吸走（含連鎖）；
+     沒被吸走但同極斥力強 → 被推開一小段。 */
+  function magSnapInfo(cand) {
+    var hit = [], overlap = false, fx = 0, fy = 0, nearest = Infinity;
+    mag.placed.forEach(function (q) {
+      var r = magPair(cand, q);
+      fx += r.fx; fy += r.fy;
+      nearest = Math.min(nearest, r.centerDist);
+      if (r.centerDist < MAG_OVERLAP_D * mag.W) overlap = true;
+      if (r.minOpp < MAG_SNAP_D * mag.W && r.score > MAG_SNAP_THR) hit.push(q);
+    });
+    if (hit.length) { // 連鎖：被吸走的磁鐵再拉走旁邊吸力夠強的
+      var changed = true;
+      while (changed) {
+        changed = false;
+        mag.placed.forEach(function (q) {
+          if (hit.indexOf(q) >= 0) return;
+          var pulled = hit.concat([cand]).some(function (h) {
+            var r = magPair(h, q);
+            return r.minOpp < MAG_CHAIN_D * mag.W && r.score > 0.1;
+          });
+          if (pulled) { hit.push(q); changed = true; }
+        });
+      }
+    }
+    return { hit: hit, overlap: overlap, fx: fx, fy: fy, nearest: nearest };
+  }
+  function magGhost() {
+    var ghost = $("magGhost");
+    if (!ghost || !mag || !mag.held || mag.turn !== "player" || mag.over) {
+      if (ghost) ghost.className = "mag-ghost";
+      return;
+    }
+    var size = mag.W * 1.55;
+    ghost.style.width = size + "px"; ghost.style.height = size + "px";
+    ghost.style.left = (mag.held.x * mag.bw - size / 2) + "px";
+    ghost.style.top = (mag.held.y * mag.bh - size / 2) + "px";
+    // 磁力場提示：顏色隨淨磁力強弱連續變化，不直接預告會不會被吸走
+    var info = magSnapInfo(mag.held);
+    var force = Math.hypot(info.fx, info.fy);
+    ghost.className = "mag-ghost" + (force > 0.85 ? " field-3"
+      : force > 0.42 ? " field-2" : info.nearest < mag.W * 2.1 ? " field-1" : "");
+  }
+  function magClampArena(p) {
+    var dx = (p.x - 0.5) / 0.455, dy = (p.y - 0.5) / 0.455;
+    var r = Math.hypot(dx, dy);
+    if (r > 1) { p.x = 0.5 + dx / r * 0.455; p.y = 0.5 + dy / r * 0.455; }
+    return p;
+  }
+  /* 拖曳：按住競技場任意處移動手上的磁鐵，放開不自動放下，
+     旋轉好方向再按「放下磁鐵」；雙擊旋轉 30 度。 */
+  (function () {
+    var board = $("magBoard");
+    function moveTo(e) {
+      var rect = board.getBoundingClientRect();
+      mag.held.x = (e.clientX - rect.left) / rect.width;
+      mag.held.y = (e.clientY - rect.top) / rect.height;
+      magClampArena(mag.held);
+      // 磁力拉扯感：靠近異極被吸過去、靠近同極被推開，手感就是物理
+      if (mag.bw && mag.placed.length) {
+        var info = magSnapInfo(mag.held);
+        var fx = info.fx * 17, fy = info.fy * 17;
+        var len = Math.hypot(fx, fy);
+        if (len > 21) { fx *= 21 / len; fy *= 21 / len; }
+        mag.held.x += fx / mag.bw; mag.held.y += fy / mag.bh;
+        magClampArena(mag.held);
+        if (len > 15 && navigator.vibrate) navigator.vibrate(8);
+      }
+      magRenderPiece(mag.held); magGhost();
+    }
+    function canDrag() {
+      return mag && overlayGame === "magnet" && !mag.over && !mag.busy &&
+        mag.turn === "player" && mag.held;
+    }
+    board.addEventListener("pointerdown", function (e) {
+      if (!canDrag()) return;
+      mag.dragging = true;
+      try { board.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      moveTo(e); e.preventDefault();
+    });
+    board.addEventListener("pointermove", function (e) {
+      if (!canDrag() || !mag.dragging) return;
+      moveTo(e); e.preventDefault();
+    });
+    ["pointerup", "pointercancel"].forEach(function (ev) {
+      board.addEventListener(ev, function () { if (mag) mag.dragging = false; });
+    });
+    board.addEventListener("dblclick", function () {
+      if (!canDrag()) return;
+      mag.held.angle += Math.PI / 6;
+      magRenderPiece(mag.held); magGhost(); beep(760, 0.06);
+    });
+  })();
+  function magRotate(dir) {
+    if (!mag || mag.over || mag.busy || mag.turn !== "player" || !mag.held) return;
+    mag.held.angle += dir * Math.PI / 12;
+    magRenderPiece(mag.held); magGhost(); beep(760, 0.06);
+  }
+  $("magRotL").addEventListener("click", function () { magRotate(-1); });
+  $("magRotR").addEventListener("click", function () { magRotate(1); });
+  $("magPlace").addEventListener("click", function () {
+    if (!mag || mag.over || mag.busy || mag.turn !== "player" || !mag.held) return;
+    magResolve("player", mag.held);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (overlayGame !== "magnet" || !mag || mag.over || mag.busy ||
+        mag.turn !== "player" || !mag.held) return;
+    var step = 14 / Math.max(1, mag.bw), used = true;
+    if (e.key === "ArrowLeft") mag.held.x -= step;
+    else if (e.key === "ArrowRight") mag.held.x += step;
+    else if (e.key === "ArrowUp") mag.held.y -= step * mag.bw / Math.max(1, mag.bh);
+    else if (e.key === "ArrowDown") mag.held.y += step * mag.bw / Math.max(1, mag.bh);
+    else if (e.key === "q" || e.key === "Q") mag.held.angle -= Math.PI / 12;
+    else if (e.key === "e" || e.key === "E") mag.held.angle += Math.PI / 12;
+    else if (e.key === "Enter" && e.target === document.body) magResolve("player", mag.held);
+    else used = false;
+    if (used) {
+      magClampArena(mag.held); magRenderPiece(mag.held); magGhost();
+      e.preventDefault();
+    }
+  });
+  /* 放下一顆：判定吸走／推開／安全，然後換手或結束 */
+  function magResolve(who, piece, force) {
+    var info = magSnapInfo(piece);
+    if (!force && who === "player" && info.overlap && !info.hit.length) {
+      beep(330, 0.12);
+      magStatus("太擠了，跟場上的磁鐵重疊，換個位置或轉個方向");
+      petReact("gamePetImg", "gamePetLine", "normal",
+        "那裡太擠了啦，換個地方放。", "gp-shake");
+      return;
+    }
+    mag.busy = true; mag.moves++;
+    mag.hands[who]--;
+    if (who === "player") mag.held = null;
+    piece.owner = who;
+    piece.el.classList.remove("held", "ai-move");
+    mag.placed.push(piece);
+    magRenderPiece(piece); magGhost(); magSync();
+    beep(who === "player" ? 880 : 660, 0.08);
+    if (info.hit.length) {
+      var taken = info.hit.concat([piece]);
+      magStatus((who === "player" ? "你" : S.name) + " 的磁鐵被吸走了 " +
+        taken.length + " 顆，全部回到手上！");
+      petReact("gamePetImg", "gamePetLine", who === "player" ? "happy" : "sad",
+        who === "player" ? "吸住了！異極靠太近就會這樣，哈哈！"
+          : "哇，被吸走了……" + S.name + " 要更小心了。",
+        who === "player" ? "gp-bounce" : "gp-shake");
+      beep(392, 0.18);
+      var tx = who === "player" ? mag.bw * 0.94 : mag.bw * 0.06;
+      taken.forEach(function (p, i) {
+        p.el.classList.add("snapped");
+        p.el.style.opacity = "0";
+        p.el.style.transform = "translate(" + (tx - mag.W / 2 + (i % 3 - 1) * 9) + "px,-46px) " +
+          "rotate(" + (p.angle * 180 / Math.PI + 160) + "deg) scale(.32)";
+      });
+      magTimer(function () {
+        taken.forEach(function (p) {
+          p.el.remove();
+          var idx = mag.placed.indexOf(p);
+          if (idx >= 0) mag.placed.splice(idx, 1);
+        });
+        mag.hands[who] += taken.length;
+        magAfterTurn(who);
+      }, 580);
+      return;
+    }
+    // 同極斥力推開：淨力夠強就把落點推離一小段，推完再驗一次吸力
+    var force = Math.hypot(info.fx, info.fy);
+    if (force > 0.55) {
+      var push = Math.min(17, (force - 0.4) * 24);
+      piece.x += info.fx / force * push / mag.bw;
+      piece.y += info.fy / force * push / mag.bh;
+      magClampArena(piece);
+      piece.el.classList.add("pushed");
+      magRenderPiece(piece);
+      magStatus("同極相斥，磁鐵被推開了一點");
+      magTimer(function () {
+        piece.el.classList.remove("pushed");
+        var again = magSnapInfo(piece);
+        // 推開後反而被異極吸住：比照吸走處理（這顆還沒換手）
+        if (again.hit.length) {
+          mag.placed.splice(mag.placed.indexOf(piece), 1);
+          mag.hands[who]++; mag.moves--;
+          magResolve(who, piece, true);
+          return;
+        }
+        magAfterTurn(who);
+      }, 400);
+      return;
+    }
+    magStatus(who === "player" ? "放好了，安全！" : S.name + " 放好了，換你了");
+    if (who === "player" && info.nearest < mag.W * 1.35)
+      petReact("gamePetImg", "gamePetLine", "normal",
+        "好險，差一點就吸住了……你很會算喔。", "");
+    magTimer(function () { magAfterTurn(who); }, 360);
+  }
+  function magAfterTurn(who) {
+    if (!mag) return;
+    mag.busy = false; magSync();
+    if (mag.hands[who] <= 0) { finishMagnet(who); return; }
+    if (mag.moves >= 90) { // 久戰不下：手上剩得少的人贏，一樣多算平手
+      finishMagnet(mag.hands.player < mag.hands.pet ? "player"
+        : mag.hands.pet < mag.hands.player ? "pet" : "draw");
+      return;
+    }
+    mag.turn = who === "player" ? "pet" : "player";
+    magSync();
+    if (mag.turn === "pet") {
+      magStatus(S.name + " 思考落點中……");
+      magTimer(magAiTurn, 780);
+    } else {
+      magNewHeld(); magSync();
+      magStatus("換你了：拖曳磁鐵、旋轉方向，避開異極吸力");
+    }
+  }
+  function magRandomSpot() {
+    for (var t = 0; t < 8; t++) {
+      var a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.42;
+      var spot = { x: 0.5 + Math.cos(a) * r, y: 0.5 + Math.sin(a) * r,
+                   angle: Math.random() * Math.PI * 2 };
+      var overlap = mag.placed.some(function (q) {
+        return magPair(spot, q).centerDist < MAG_OVERLAP_D * mag.W;
+      });
+      if (!overlap || t === 7) return spot;
+    }
+  }
+  /* 寵的落點思考：星辰型密集取樣＋多角度＋會卡位，
+     肌肉型取樣較疏、帶噪聲，慵懶型多半隨手放。
+     照顧品質越好，噪聲越小、慵懶型也越少隨手放。 */
+  function magAiSpot() {
+    var skill = magSkill();
+    var care = clamp((S.careAvg - 55) / 45, -0.4, 1);
+    if (skill === 1 && Math.random() < 0.62 - care * 0.16) return magRandomSpot();
+    var samples = skill === 3 ? 110 : skill === 2 ? 55 : 22;
+    var angleSteps = skill === 3 ? 12 : skill === 2 ? 8 : 6;
+    var noise = (skill === 3 ? 0.12 : skill === 2 ? 0.85 : 2.2) * (1 - care * 0.25);
+    var trap = skill === 3 ? 0.85 : skill === 2 ? 0.35 : 0;
+    var best = null, bestScore = -Infinity;
+    for (var i = 0; i < samples; i++) {
+      var a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.435;
+      var x = 0.5 + Math.cos(a) * r, y = 0.5 + Math.sin(a) * r;
+      for (var k = 0; k < angleSteps; k++) {
+        var cand = { x: x, y: y, angle: k * Math.PI * 2 / angleSteps };
+        var score = (Math.random() * 2 - 1) * noise, valid = true, nearest = Infinity;
+        for (var j = 0; j < mag.placed.length; j++) {
+          var pr = magPair(cand, mag.placed[j]);
+          if (pr.centerDist < MAG_OVERLAP_D * mag.W) { valid = false; break; }
+          nearest = Math.min(nearest, pr.centerDist);
+          if (pr.minOpp < MAG_SNAP_D * mag.W && pr.score > MAG_SNAP_THR) score -= 600;
+          score += Math.min(pr.minOpp, mag.W * 1.7) * 0.03 - Math.max(0, pr.score) * 2.4;
+          if (pr.centerDist > mag.W * 1.15 && pr.centerDist < mag.W * 1.95) score += trap;
+        }
+        if (!valid) continue;
+        if (skill === 3 && nearest > mag.W * 2.6 && mag.placed.length) score -= 0.5;
+        if (score > bestScore) { bestScore = score; best = cand; }
+      }
+    }
+    return best || magRandomSpot();
+  }
+  function magAiTurn() {
+    if (!mag || mag.over || overlayGame !== "magnet") return;
+    var spot = magAiSpot();
+    var shape = Math.floor(Math.random() * MAG_SHAPES.length);
+    var piece = { x: 0.5, y: 0.07, angle: spot.angle, shape: shape,
+                  owner: "pet", el: magMakeEl(shape, "ai-move") };
+    magRenderPiece(piece);
+    void piece.el.offsetWidth; // 先畫在寵那一側，再滑向落點
+    piece.x = spot.x; piece.y = spot.y;
+    magRenderPiece(piece);
+    magTimer(function () { magResolve("pet", piece); }, 720);
+  }
+  function finishMagnet(winner) {
+    mag.over = true; mag.busy = false; overlaySettled = true;
+    if (mag.held) { mag.held.el.remove(); mag.held = null; }
+    magGhost(); magSync();
+    var gain = winner === "player" ? 30 : winner === "draw" ? 20 : 14;
+    var growth = winner === "player" ? 7 : winner === "draw" ? 5 : 4;
+    var line = winner === "player"
+      ? "磁力對決獲勝！你先放完了全部磁鐵，" + S.name + " 輸得心服口服。"
+      : winner === "draw"
+        ? "磁力對決平手！你和 " + S.name + " 旗鼓相當。"
+        : "磁力對決結束，" + S.name + " 先放完磁鐵，贏了這一局！";
+    var settle = settlePlay(gain, growth, line);
+    petReact("gamePetImg", "gamePetLine",
+      winner === "pet" ? "happy" : winner === "draw" ? "happy" : "sad",
+      winner === "player" ? "輸了……下次 " + S.name + " 會算得更準！"
+        : winner === "draw" ? "平手！再來一局分勝負嗎？"
+        : "贏了！" + S.name + " 得意地搖搖尾巴。",
+      winner === "player" ? "gp-shake" : "gp-bounce");
+    magStatus(line);
+    beep(winner === "player" ? 1568 : 1047, 0.16);
+    showGameResult(line, settle);
+  }
 
   /* ---------- 面板 ---------- */
   function openSheet(id) { closeSheets(); $(id).classList.add("open"); }
@@ -3876,10 +4855,13 @@
     // 成已關閉，拖曳/捏合/滑桿/套用全部被守衛擋下（只有 UI、背景不動）
     if ($("nestEditSheet").classList.contains("open") &&
         typeof nestEdit === "object" && nestEdit) nestEdit.open = false;
-    ["feedSheet", "gameSheet", "myPetSheet", "cutoutSheet", "nestEditSheet"].forEach(function (id) { $(id).classList.remove("open"); });
+    ["feedSheet", "playMenuSheet", "gameSheet", "myPetSheet", "cutoutSheet", "nestEditSheet"].forEach(function (id) { $(id).classList.remove("open"); });
   }
   document.querySelectorAll("[data-close]").forEach(function (b) {
-    b.addEventListener("click", function () { closeSheets(); beep(550); });
+    b.addEventListener("click", function () {
+      if ($("gameSheet").classList.contains("open")) game.active = false; // 猜星星中途關閉不結算
+      closeSheets(); beep(550);
+    });
   });
 
   /* ---------- 我的寵：改名 / 換圖 / 主題 / 重孵 ---------- */
