@@ -1290,11 +1290,49 @@
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 100%);
     mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 100%);
   }
-  .nest-edit-pet {
-    position: absolute; left: 50%; bottom: 5%; height: 90%; max-width: 88%;
-    transform: translateX(-50%); object-fit: contain; pointer-events: none;
-    filter: drop-shadow(0 8px 14px rgba(20,4,55,.45));
+  /* 預覽的遮罩/地面/影子/寵物站位：逐項複刻舞台（.nest-veil/.ground/
+     .pet-shadow/.pet-wrap/#petImg），不另發明一套算法。舞台寵物是
+     pet-wrap 置中＋padding-bottom 3%＋依階段 max-height/max-width，
+     預覽照抄同一組規則、框又跟舞台同比例，縮小後站位才會一模一樣；
+     固定 px 的地面/影子高度與寵物陰影用 --nest-scale（JS 依預覽框
+     與舞台的高度比寫入）等比縮小。 */
+  .nest-edit-veil {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bg-b) 62%, transparent) 0%, transparent 16%),
+      radial-gradient(105% 88% at 50% 46%, transparent 55%, rgba(8,3,24,.34) 100%);
   }
+  :root[data-mode="light"] .nest-edit-veil {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bg-b) 66%, transparent) 0%, transparent 16%),
+      radial-gradient(105% 88% at 50% 46%, transparent 58%, rgba(52,32,86,.20) 100%);
+  }
+  .nest-edit-ground {
+    position: absolute; left: 50%; bottom: 5%; width: 98%;
+    height: calc(52px * var(--nest-scale, .6)); transform: translateX(-50%);
+    border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 50%, transparent), color-mix(in srgb, var(--accent) 14%, transparent) 70%, transparent);
+  }
+  .nest-edit-shadow {
+    position: absolute; bottom: 7.5%; left: 50%; transform: translateX(-50%);
+    width: 52%; height: calc(20px * var(--nest-scale, .6)); border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(16,3,44,.55), transparent);
+    pointer-events: none;
+  }
+  .nest-edit-pet-wrap {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding-bottom: 3%; pointer-events: none;
+  }
+  .nest-edit-pet {
+    --stage-sx: 1; --stage-sy: 1;
+    position: relative; max-height: 94%; max-width: 90%; object-fit: contain;
+    transform-origin: 50% 92%;
+    transform: scale(var(--stage-sx), var(--stage-sy));
+    filter: drop-shadow(0 calc(10px * var(--nest-scale, .6)) calc(18px * var(--nest-scale, .6)) rgba(20,4,55,.45));
+  }
+  .nest-edit-pet.stage-baby { max-height: 62%; max-width: 80%; --stage-sx: 1.08; --stage-sy: .92; }
+  .nest-edit-pet.stage-teen { max-height: 83%; --stage-sx: 1.03; --stage-sy: .98; }
+  .nest-edit-pet.stage-adult { max-height: 96%; }
   .nest-zoom-row { grid-template-columns: 1fr; margin-bottom: 4px; }
   .sheet.nest-edit .row .btn { flex: 1; min-height: 48px; }
   .sheet.nest-edit .stack { margin-top: 9px; }
@@ -1639,7 +1677,10 @@
     <h3>調整窩的大小與位置</h3>
     <div class="nest-edit-stage" id="nestEditStage">
       <div class="nest-edit-bg" id="nestEditBg" aria-hidden="true"></div>
-      <img class="nest-edit-pet" id="nestEditPet" alt="" draggable="false" hidden>
+      <div class="nest-edit-veil" aria-hidden="true"></div>
+      <div class="nest-edit-ground" aria-hidden="true"></div>
+      <div class="nest-edit-shadow" id="nestEditShadow" aria-hidden="true"></div>
+      <div class="nest-edit-pet-wrap"><img class="nest-edit-pet" id="nestEditPet" alt="" draggable="false" hidden></div>
     </div>
     <p class="cutout-status">拖曳移動背景，雙指捏合或拉滑桿縮放。預覽和舞台同比例，寵物站的位置也照舞台，調好按「就這樣」。</p>
     <div class="cutout-sliders nest-zoom-row">
@@ -1667,7 +1708,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v25", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v26", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4385,9 +4426,15 @@
     var pet = $("nestEditPet");
     if (S.hatched && !S.dead) {
       pet.src = $("petImg").src;
-      pet.style.height = (stage() === "baby" ? 60 : stage() === "teen" ? 80 : 90) + "%";
+      // 跟舞台同一張圖、同一個階段 class：大小與站位由複刻的 CSS 決定，
+      // 不再用固定高度＋貼底（那跟舞台的置中算法對不起來）
+      pet.className = "nest-edit-pet stage-" + stage();
       pet.hidden = false;
-    } else pet.hidden = true;
+      $("nestEditShadow").style.display = "";
+    } else {
+      pet.hidden = true;
+      $("nestEditShadow").style.display = "none";
+    }
     openSheet("nestEditSheet");
     // openSheet 會先跑 closeSheets（清調整旗標），所以旗標要在打開之後才立，
     // 順序反了面板看得到但所有調整手勢都會被守衛擋下
@@ -4397,20 +4444,34 @@
     beep(990);
   }
   function layoutNestEditor() {
-    // 預覽框跟舞台同比例，太高就等比縮小置中，取景跟舞台一模一樣
+    // 預覽框的「內框」（扣掉 1px 邊框）跟舞台同比例，太高就等比縮小
+    // 置中。背景、寵物 % 尺寸都以內框為準，邊框沒扣掉比例就會差一點；
+    // 寬高不取整數，免得取整後比例跑掉。--nest-scale 供固定 px 的
+    // 地面/影子/陰影等比縮小。
     var stageEl = $("nestEditStage"), sc = $("screen");
-    var availW = stageEl.parentElement.clientWidth - 32;
+    var borderX = stageEl.offsetWidth - stageEl.clientWidth;
+    var borderY = stageEl.offsetHeight - stageEl.clientHeight;
+    if (!(borderX >= 0 && borderX < 10)) borderX = 2;
+    if (!(borderY >= 0 && borderY < 10)) borderY = 2;
+    var availW = stageEl.parentElement.clientWidth - 32 - borderX;
     var ratio = sc.clientWidth / Math.max(1, sc.clientHeight);
     var w = availW, h = w / ratio;
-    var maxH = Math.round(window.innerHeight * 0.46);
-    if (h > maxH) { h = maxH; w = Math.round(h * ratio); }
-    stageEl.style.width = Math.round(w) + "px";
-    stageEl.style.height = Math.round(h) + "px";
+    var maxH = Math.round(window.innerHeight * 0.46) - borderY;
+    if (h > maxH) { h = maxH; w = h * ratio; }
+    stageEl.style.width = (w + borderX).toFixed(2) + "px";
+    stageEl.style.height = (h + borderY).toFixed(2) + "px";
+    stageEl.style.setProperty("--nest-scale", (h / Math.max(1, sc.clientHeight)).toFixed(4));
     paintNestEditor();
   }
+  // 預覽內框的實際尺寸與原點（扣 1px 邊框）：clientWidth 會取整，
+  // 背景繪製與拖曳座標都用這個，比例才跟舞台完全一致
+  function nestEditInner() {
+    var r = $("nestEditStage").getBoundingClientRect();
+    return { w: Math.max(1, r.width - 2), h: Math.max(1, r.height - 2), left: r.left + 1, top: r.top + 1 };
+  }
   function paintNestEditor() {
-    var stageEl = $("nestEditStage");
-    paintNestBg($("nestEditBg"), stageEl.clientWidth, stageEl.clientHeight, nestEdit.view, nestEdit.ar);
+    var s = nestEditInner();
+    paintNestBg($("nestEditBg"), s.w, s.h, nestEdit.view, nestEdit.ar);
   }
   function syncNestZoom() {
     var slider = $("nestZoom");
@@ -4419,12 +4480,12 @@
   }
   var nestStageEl = $("nestEditStage");
   function nestPointerPos(e) {
-    var r = nestStageEl.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    var s = nestEditInner();
+    return { x: e.clientX - s.left, y: e.clientY - s.top };
   }
   function zoomNestAt(fromPt, toPt, factor) {
     // 以手指中點（或滑鼠位置）為錨縮放：錨點下的圖面位置不動，圖跟著手指走
-    var W = nestStageEl.clientWidth, H = nestStageEl.clientHeight, v = nestEdit.view;
+    var s = nestEditInner(), W = s.w, H = s.h, v = nestEdit.view;
     var coverW = Math.max(W, H * nestEdit.ar), coverH = coverW / nestEdit.ar;
     var iw = coverW * 1.04 * v.z, ih = coverH * 1.04 * v.z;
     var fx = (fromPt.x - (v.bx * W - iw / 2)) / iw;
@@ -4445,7 +4506,7 @@
     var prev = Object.keys(pts).map(function (k) { return pts[k]; });
     pts[id] = pos;
     var now = Object.keys(pts).map(function (k) { return pts[k]; });
-    var W = nestStageEl.clientWidth, H = nestStageEl.clientHeight;
+    var s = nestEditInner(), W = s.w, H = s.h;
     if (now.length === 1) {
       nestEdit.view.bx += (now[0].x - prev[0].x) / W;
       nestEdit.view.by += (now[0].y - prev[0].y) / H;
