@@ -770,7 +770,7 @@
     background: #ff5470; color: #fff; display: none; align-items: center; justify-content: center; font-weight: 900; font-size: 19px;
     box-shadow: 0 4px 14px rgba(255,84,112,.6); animation: callpulse 1s ease-in-out infinite; }
   @keyframes callpulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.16)} }
-  .poop { position: absolute; z-index: 3; bottom: 10%; width: 34px; filter: drop-shadow(0 3px 4px rgba(20,4,55,.5)); animation: poopin .4s ease; }
+  .poop { position: absolute; z-index: 3; bottom: 10%; width: 40px; filter: drop-shadow(0 3px 4px rgba(20,4,55,.5)); animation: poopin .4s ease; }
   @keyframes poopin { from { transform: scale(.3); opacity: 0 } }
   .fx { position: absolute; z-index: 4; inset: 0; pointer-events: none; overflow: hidden; }
   .fx i { position: absolute; bottom: 34%; font-style: normal; animation: rise 1.5s ease-out forwards; }
@@ -941,9 +941,9 @@
 
   /* ---------- 訊息 ---------- */
   .msg {
-    height: 46px; flex: none; margin: 0; padding: 6px 14px;
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    font-size: 13.5px; font-weight: 800; line-height: 1.35; color: var(--msg-ink);
+    height: 62px; flex: none; margin: 0; padding: 5px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px;
+    font-size: 13.5px; font-weight: 800; line-height: 1.3; color: var(--msg-ink);
     /* 深色：深玻璃底板＋近白字；淺色：白底板＋深字（--msg-a 缺漏時退回 --msg-b，底板永不透明消失） */
     background: linear-gradient(180deg, var(--msg-a, var(--msg-b)), var(--msg-b));
     border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
@@ -953,6 +953,17 @@
   }
   .msg.long { font-size: 12px; }
   #msgText { display: block; max-width: 100%; text-wrap: balance; }
+  /* 數值增減獨立一行在訊息下方：沒數值時也保留這行高度，訊息框不跳 */
+  #msgStats {
+    display: block; max-width: 100%; min-height: 15px; white-space: nowrap; overflow: hidden;
+    font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: .02em;
+    font-variant-numeric: tabular-nums; opacity: .92;
+  }
+  #msgStats b { font-weight: 900; }
+  #msgStats .up { color: #34d399; }
+  #msgStats .down { color: #fda4af; }
+  :root[data-mode="light"] #msgStats .up { color: #15803d; }
+  :root[data-mode="light"] #msgStats .down { color: #e11d48; }
   /* 語意段落為斷行單位：不在詞語中間硬斷 */
   .clause { display: inline-block; max-width: 100%; vertical-align: top; }
 
@@ -994,7 +1005,7 @@
   }
   .choice small { font-weight: 500; font-size: 11px; color: var(--ink-muted); text-wrap: balance; }
   .choice:active { transform: scale(.96); }
-  .choice svg { width: 30px; height: 30px; }
+  .choice svg { width: 46px; height: 35px; }
   .sheet .close { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; font-size: 17px; color: var(--ink-muted); }
   .field { display: flex; gap: 8px; margin-bottom: 10px; }
   .field input[type="text"] {
@@ -1025,7 +1036,7 @@
     transition: transform .12s;
   }
   .hand:active { transform: scale(.93); }
-  .hand svg { width: 34px; height: 34px; }
+  .hand svg { width: 42px; height: 42px; }
   .game-info { text-align: center; font-weight: 900; font-size: 14px; margin-bottom: 4px; text-wrap: balance; }
   .game-score { text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
 
@@ -1240,7 +1251,7 @@
   @media (max-height: 640px) {
     .device { padding-top: calc(8px + env(safe-area-inset-top, 0px)); gap: 6px; }
     .act { min-height: 48px; }
-    .msg { height: 40px; font-size: 12.5px; }
+    .msg { height: 56px; font-size: 12.5px; }
     .msg.long { font-size: 11.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1425,7 +1436,7 @@
     </div>
   </section>
 
-  <div class="msg" id="msg" role="status"><span id="msgText">……</span></div>
+  <div class="msg" id="msg" role="status"><span id="msgText">……</span><span id="msgStats" aria-label="數值變化">&nbsp;</span></div>
 
   <nav class="actions" id="actions" aria-label="照顧動作"></nav>
 
@@ -1435,11 +1446,11 @@
     <h3>餵什麼好呢？</h3>
     <div class="row">
       <button class="choice" id="feedMeal">
-        <svg viewBox="0 0 48 48"><path d="M6 22h36a18 14 0 0 1-36 0z" fill="#fbbf24"/><ellipse cx="24" cy="22" rx="18" ry="4.5" fill="#fde68a"/><path d="M17 14c0-3 3-3 3-6M26 14c0-3 3-3 3-6" stroke="#e9e0ff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+        <svg id="mealChoiceIcon" viewBox="0 0 80 60" aria-hidden="true"></svg>
         正餐<small>飽食大增</small>
       </button>
       <button class="choice" id="feedSnack">
-        <svg viewBox="0 0 48 48"><path d="M10 26h28l-4 14H14z" fill="#f9a8d4"/><path d="M10 26c-3-7 4-9 6-13 1-4 7-6 8-2 1-4 7-2 8 2 2 4 9 6 6 13z" fill="#fff1f2"/><circle cx="24" cy="9" r="4" fill="#fb7185"/></svg>
+        <svg id="snackChoiceIcon" viewBox="0 0 80 60" aria-hidden="true"></svg>
         點心<small>心情變好，別吃太多</small>
       </button>
     </div>
@@ -1452,12 +1463,12 @@
     <div class="game-info" id="gameInfo">猜猜看，星星藏在哪隻手？</div>
     <div class="game-stage">
       <button class="hand" id="handL" aria-label="猜左邊">
-        <svg viewBox="0 0 48 48"><path d="M14 40V20a5 5 0 0 1 10 0V12a5 5 0 0 1 10 0v14c4-2 8 1 7 6-1 6-6 10-13 10z" fill="#7dd3fc"/></svg>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="handSkinL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcba"/><stop offset="1" stop-color="#eda76a"/></linearGradient><radialGradient id="handBadgeL" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g fill="url(#handSkinL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="11" y="10" width="6.6" height="13" rx="3.3"/><rect x="18.2" y="7.5" width="6.6" height="15.5" rx="3.3"/><rect x="25.4" y="8.5" width="6.6" height="14.5" rx="3.3"/><rect x="32.6" y="11" width="6.2" height="12" rx="3.1"/><path d="M10 20h29v13a9.5 9.5 0 0 1-9.5 9.5h-10A9.5 9.5 0 0 1 10 33z"/></g><path d="M17.6 13v7M24.8 11v8M32 12.5V19" stroke="rgba(146,84,40,.4)" stroke-width="1.1" stroke-linecap="round"/><ellipse cx="36.5" cy="30" rx="5.6" ry="8.6" fill="#f4b57e" stroke="rgba(146,84,40,.42)" stroke-width="1.1" transform="rotate(-24 36.5 30)"/><path d="M33.5 24.5c2.4 2.2 3.6 5 3.8 8.4" fill="none" stroke="rgba(146,84,40,.45)" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="19" cy="27" rx="5" ry="2.6" fill="rgba(255,255,255,.5)" transform="rotate(-22 19 27)"/><circle cx="10" cy="10" r="8.2" fill="url(#handBadgeL)" stroke="rgba(255,255,255,.85)" stroke-width="1.4"/><path d="M13.2 5.8 8.4 10l4.8 4.2" fill="none" stroke="#7c2d12" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         左邊
       </button>
-      <button class="hand" id="handR" aria-label="猜右邊" style="transform:scaleX(-1)">
-        <svg viewBox="0 0 48 48"><path d="M14 40V20a5 5 0 0 1 10 0V12a5 5 0 0 1 10 0v14c4-2 8 1 7 6-1 6-6 10-13 10z" fill="#7dd3fc"/></svg>
-        <span style="transform:scaleX(-1)">右邊</span>
+      <button class="hand" id="handR" aria-label="猜右邊">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="handSkinR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcba"/><stop offset="1" stop-color="#eda76a"/></linearGradient><radialGradient id="handBadgeR" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g fill="url(#handSkinR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="9.2" y="11" width="6.2" height="12" rx="3.1"/><rect x="16" y="8.5" width="6.6" height="14.5" rx="3.3"/><rect x="23.2" y="7.5" width="6.6" height="15.5" rx="3.3"/><rect x="30.4" y="10" width="6.6" height="13" rx="3.3"/><path d="M9 20h29v13a9.5 9.5 0 0 1-9.5 9.5h-10A9.5 9.5 0 0 1 9 33z"/></g><path d="M16 12.5V19M23.2 11v8M30.4 13v7" stroke="rgba(146,84,40,.4)" stroke-width="1.1" stroke-linecap="round"/><ellipse cx="11.5" cy="30" rx="5.6" ry="8.6" fill="#f4b57e" stroke="rgba(146,84,40,.42)" stroke-width="1.1" transform="rotate(24 11.5 30)"/><path d="M14.5 24.5c-2.4 2.2-3.6 5-3.8 8.4" fill="none" stroke="rgba(146,84,40,.45)" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="29" cy="27" rx="5" ry="2.6" fill="rgba(255,255,255,.5)" transform="rotate(22 29 27)"/><circle cx="38" cy="10" r="8.2" fill="url(#handBadgeR)" stroke="rgba(255,255,255,.85)" stroke-width="1.4"/><path d="M34.8 5.8 39.6 10l-4.8 4.2" fill="none" stroke="#7c2d12" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        右邊
       </button>
     </div>
     <div class="game-score" id="gameScore">第 1 / 5 回合</div>
@@ -1581,7 +1592,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v15", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v16", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1747,17 +1758,17 @@
       S.energy = clamp(S.energy - 2.5 * hours, floor, 100);
       S.clean = clamp(S.clean - 3 * hours, floor, 100);
       S.discipline = clamp(S.discipline - 1 * hours, 0, 100);
-      // 便便與餵食連動：正餐／點心消化 1–2 小時後才排（排程見 schedulePoop），
-      // 睡覺不排、消化好也等醒來才上廁所；地上已有 3 坨就先忍著，半小時後再試，
-      // 清掉後不會立刻又拉一坨。離線醒著回來最多先排 1 坨，排隊的重新計時。
-      if (S.poopDue && Date.now() >= S.poopDue) {
-        if (S.poops < 3) {
-          S.poops++; S.clean = clamp(S.clean - 8, floor, 100);
-          if (S.poopQueue > 0) { S.poopQueue--; S.poopDue = Date.now() + (60 + Math.random() * 60) * 60000; }
-          else S.poopDue = 0;
-        } else {
-          S.poopDue = Date.now() + 30 * 60000;
-        }
+    }
+    // 便便與餵食連動：正餐必排、點心 50%，消化 30–60 分鐘後排（排程見 schedulePoop）。
+    // 睡著也照排，不等醒來；地上已有 3 坨就先忍著，半小時後再試，
+    // 清掉後不會立刻又拉一坨。離線回來最多先排 1 坨，排隊的重新計時。
+    if (S.poopDue && Date.now() >= S.poopDue) {
+      if (S.poops < 3) {
+        S.poops++; S.clean = clamp(S.clean - 8, floor, 100);
+        if (S.poopQueue > 0) { S.poopQueue--; S.poopDue = Date.now() + (30 + Math.random() * 30) * 60000; }
+        else S.poopDue = 0;
+      } else {
+        S.poopDue = Date.now() + 30 * 60000;
       }
     }
     // 健康：長期餓、髒、累或有便便會下降，照顧好會回升
@@ -2340,7 +2351,8 @@
   // 狀態符號（第一層演出）：位置以舞台百分比計，貼著寵物周邊
   var MFX = {
     heart: '<svg viewBox="0 0 24 24" fill="#fb7185"><path d="M12 21s-8-5.3-10-10C.5 7 3 3.5 6.6 3.5c2.2 0 4 1.2 5.4 3 1.4-1.8 3.2-3 5.4-3C21 3.5 23.5 7 22 11c-2 4.7-10 10-10 10z"/></svg>',
-    anger: '<svg viewBox="0 0 48 48"><g fill="#f43f5e"><ellipse cx="24" cy="11" rx="6.5" ry="10"/><ellipse cx="24" cy="37" rx="6.5" ry="10"/><ellipse cx="11" cy="24" rx="10" ry="6.5"/><ellipse cx="37" cy="24" rx="10" ry="6.5"/></g><circle cx="24" cy="24" r="5" fill="#fff1f2"/></svg>',
+    // 怒氣青筋：十字膨脹帶＋深紅描邊＋玻璃高光，不再是扁平小花
+    anger: '<svg viewBox="0 0 48 48"><defs><radialGradient id="angerGrad" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#fda4af"/><stop offset=".55" stop-color="#f43f5e"/><stop offset="1" stop-color="#be123c"/></radialGradient></defs><g fill="url(#angerGrad)" stroke="rgba(136,19,55,.55)" stroke-width="1.1" stroke-linejoin="round"><path d="M24 2.5c4.6 0 7.2 3.1 7.2 7.2 0 5-3 8-4.1 11 1.1 3 4.1 6 4.1 11 0 4.1-2.6 7.2-7.2 7.2s-7.2-3.1-7.2-7.2c0-5 3-8 4.1-11-1.1-3-4.1-6-4.1-11 0-4.1 2.6-7.2 7.2-7.2z"/><path d="M24 2.5c4.6 0 7.2 3.1 7.2 7.2 0 5-3 8-4.1 11 1.1 3 4.1 6 4.1 11 0 4.1-2.6 7.2-7.2 7.2s-7.2-3.1-7.2-7.2c0-5 3-8 4.1-11-1.1-3-4.1-6-4.1-11 0-4.1 2.6-7.2 7.2-7.2z" transform="rotate(90 24 24)"/></g><path d="M21.2 6.6c-1 3.4-.8 7 .5 10.2" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="24" r="3.2" fill="#881337"/><circle cx="22.9" cy="22.9" r="1.05" fill="rgba(255,255,255,.85)"/></svg>',
     tear: '<svg viewBox="0 0 24 24"><path d="M12 2.7s6.5 7.3 6.5 12a6.5 6.5 0 1 1-13 0c0-4.7 6.5-12 6.5-12z" fill="#7dd3fc"/><ellipse cx="9.4" cy="15" rx="1.8" ry="2.6" fill="rgba(255,255,255,.85)"/></svg>',
     sweat: '<svg viewBox="0 0 24 24"><path d="M12 2.7s6.5 7.3 6.5 12a6.5 6.5 0 1 1-13 0c0-4.7 6.5-12 6.5-12z" fill="#a5dcff"/><ellipse cx="9.4" cy="15" rx="1.8" ry="2.6" fill="rgba(255,255,255,.9)"/></svg>',
     splat: '<svg viewBox="0 0 48 48"><path d="M24 6c3 5 10 4 13 9 6 0 9 6 6 11 4 5 0 12-6 12-1 6-8 8-13 5-5 3-12 0-12-6C6 36 3 29 8 25 3 20 7 13 13 14c2-6 8-9 11-8z" fill="rgba(120,84,40,.82)"/><circle cx="18" cy="22" r="3" fill="rgba(90,60,26,.8)"/><circle cx="30" cy="30" r="2.4" fill="rgba(90,60,26,.8)"/></svg>',
@@ -2520,7 +2532,16 @@
       var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       s.setAttribute("viewBox", "0 0 48 44"); s.setAttribute("class", "poop");
       s.style.left = spots[i] + "%";
-      s.innerHTML = '<path d="M24 4c3 6 12 8 13 15 6 2 8 7 6 12-2 6-10 9-19 9S7 37 5 31C3 26 5 21 11 19 12 12 21 10 24 4z" fill="#a16207"/><circle cx="18" cy="27" r="2.4" fill="#713f12"/><circle cx="29" cy="27" r="2.4" fill="#713f12"/><path d="M19 33q5 3 10 0" stroke="#713f12" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+      // 便便：三層螺旋＋棕色漸層＋高光弧＋地面陰影，不畫卡通臉
+      s.innerHTML = '<defs><radialGradient id="poopGrad' + i + '" cx=".36" cy=".28" r=".95"><stop offset="0" stop-color="#c08a4e"/><stop offset=".58" stop-color="#8a5527"/><stop offset="1" stop-color="#5b3413"/></radialGradient></defs>' +
+        '<ellipse cx="24" cy="40.5" rx="15" ry="3.2" fill="rgba(20,8,40,.3)"/>' +
+        '<path d="M8 36c-2-7 4.5-11 16-11s18 4 16 11c-1.6 4.6-30.4 4.6-32 0z" fill="url(#poopGrad' + i + ')"/>' +
+        '<path d="M13 27.5c-1.4-6.5 3.8-10.5 11-10.5s12.4 4 11 10.5c-1.2 4.2-20.8 4.2-22 0z" fill="url(#poopGrad' + i + ')"/>' +
+        '<path d="M19 18.5c-1-5.5 2.6-9.6 7-13 .8 3.6 4.4 5.4 4.6 9.6.2 4.6-10.6 7-11.6 3.4z" fill="url(#poopGrad' + i + ')"/>' +
+        '<path d="M13.5 32.5c3-2.2 7-3.2 11-3" fill="none" stroke="rgba(255,235,200,.55)" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M17.5 23.5c2.4-1.8 5.4-2.6 8.5-2.4" fill="none" stroke="rgba(255,235,200,.5)" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M21 14c1.2-2.4 2.8-4.4 4.8-6" fill="none" stroke="rgba(255,235,200,.55)" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M11 38.5c7.5 2.6 18.5 2.6 26 0" fill="none" stroke="rgba(60,35,10,.4)" stroke-width="1.6" stroke-linecap="round"/>';
       box.appendChild(s);
     }
   }
@@ -2537,14 +2558,25 @@
       return '<span class="clause">' + escapeHtml(part) + "</span>";
     }).join("");
   }
-  function say(text, sticky, keepIdle) {
+  // stats：數值增減陣列 [[名稱, 增減], ...]，集中同一行顯示在訊息下方，
+  // 不跟玩家訊息混在同一行；沒給 stats 時該行留空保留高度，訊息框不跳。
+  function say(text, sticky, keepIdle, stats) {
     // 互動訊息一出現，輪播表情就退場，臉跟著當下互動走
     if (!keepIdle && idleMood) { idleMood = ""; idleMoodUntil = 0; render(); }
-    var msg = $("msg"), msgText = $("msgText");
+    var msg = $("msg"), msgText = $("msgText"), msgStats = $("msgStats");
     msg.classList.toggle("long", text.length > 46);
     setBalanced(msgText, text);
+    if (stats && stats.length) {
+      msgStats.innerHTML = stats.map(function (s) {
+        var d = s[1];
+        return escapeHtml(s[0]) + ' <b class="' + (d >= 0 ? "up" : "down") + '">' +
+          (d >= 0 ? "+" : "") + d + "</b>";
+      }).join(" · ");
+    } else {
+      msgStats.innerHTML = "&nbsp;";
+    }
     // 段落斷行若擠出第三行，退回平衡斷行，訊息框固定高度不跳、不裁字
-    if (msgText.offsetHeight > msg.clientHeight - 10) msgText.textContent = text;
+    if (msgText.offsetHeight > msg.clientHeight - 26) msgText.textContent = text;
     clearTimeout(msgTimer);
     if (!sticky) msgTimer = setTimeout(idleMessage, 6000);
   }
@@ -2723,10 +2755,36 @@
   function grow(n) { S.growth += n; checkEvolution(); }
   function afterAction() { render(); saveSoon(); }
 
+  // 正餐／點心：漸層＋高光＋陰影的精緻版，餵食選單與舞台演出共用同一套圖
   var FOOD_SVG = {
-    meal: '<path d="M8 30h64a32 24 0 0 1-64 0z" fill="#f59e0b"/><ellipse cx="40" cy="30" rx="32" ry="8" fill="#fde68a"/><circle cx="28" cy="27" r="6" fill="#fb7185"/><circle cx="44" cy="25" r="6" fill="#4ade80"/><circle cx="54" cy="29" r="5" fill="#f97316"/>',
-    snack: '<path d="M16 34h48l-7 22H23z" fill="#f9a8d4"/><path d="M16 34c-5-12 7-15 10-22 2-7 12-10 14-3 2-7 12-4 14 3 3 7 15 10 10 22z" fill="#fff1f2"/><circle cx="40" cy="9" r="7" fill="#fb7185"/>'
+    meal: '<defs><linearGradient id="fMealBowl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2b04a"/><stop offset=".55" stop-color="#d97706"/><stop offset="1" stop-color="#92400e"/></linearGradient><radialGradient id="fMealRice" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#fffef8"/><stop offset=".7" stop-color="#fdf3d8"/><stop offset="1" stop-color="#ecd9ae"/></radialGradient><linearGradient id="fMealSalmon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb59e"/><stop offset="1" stop-color="#f27059"/></linearGradient><radialGradient id="fMealYolk" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe08a"/><stop offset=".65" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></radialGradient></defs>' +
+      '<ellipse cx="40" cy="55" rx="25" ry="3.6" fill="rgba(20,8,40,.32)"/>' +
+      '<g fill="none" stroke="rgba(255,255,255,.8)" stroke-width="2.1" stroke-linecap="round"><path d="M29 15q3.2-3.6 0-7.2Q26 4.6 29 1.8"/><path d="M40 13.5q3.2-3.6 0-7.2Q37 3.1 40 .6" opacity=".6"/><path d="M51 15q3.2-3.6 0-7.2Q48 4.6 51 1.8"/></g>' +
+      '<path d="M9 29h62c-1.6 13.5-12.4 23-31 23S10.6 42.5 9 29z" fill="url(#fMealBowl)"/>' +
+      '<ellipse cx="40" cy="52.5" rx="11" ry="2.6" fill="#7c3f10"/>' +
+      '<path d="M13 29c1-9 12.5-15 27-15s26 6 27 15c-8 3.4-17.5 5-27 5s-19-1.6-27-5z" fill="url(#fMealRice)"/>' +
+      '<ellipse cx="27" cy="21" rx="8" ry="4.6" fill="url(#fMealSalmon)" transform="rotate(-18 27 21)"/><path d="M21.5 23.5 32 18" stroke="rgba(255,241,230,.85)" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<ellipse cx="42" cy="17.5" rx="8" ry="4.6" fill="url(#fMealSalmon)" transform="rotate(10 42 17.5)"/><path d="M36 19.5 47.5 15.5" stroke="rgba(255,241,230,.85)" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<path d="M52 24c4.5-4.8 10-5.4 13-4.6-.4 3.4-3.4 8-9 8.6-2.6.3-4.8-1.8-4-4z" fill="#2f9e5f"/><path d="M53 25.5c3-2.2 6.4-3.8 10-4.6" stroke="#b7e4c7" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="34" cy="26" r="5.2" fill="url(#fMealYolk)"/><ellipse cx="32.2" cy="24" rx="1.7" ry="1.1" fill="rgba(255,255,255,.9)" transform="rotate(-28 32.2 24)"/>' +
+      '<g fill="#5b4636"><ellipse cx="20" cy="26" rx="1.3" ry=".8" transform="rotate(24 20 26)"/><ellipse cx="47" cy="25" rx="1.3" ry=".8" transform="rotate(-20 47 25)"/><ellipse cx="58" cy="28" rx="1.3" ry=".8" transform="rotate(18 58 28)"/></g>' +
+      '<path d="M9 29c8 3.6 19 5.4 31 5.4S63 32.6 71 29" fill="none" stroke="#f7cd72" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M15 35c1.4 7 6 12.4 13 15" fill="none" stroke="rgba(255,240,200,.55)" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M13.5 43.5c7 4.6 16 6.8 26.5 6.8s19.5-2.2 26.5-6.8" fill="none" stroke="rgba(120,53,15,.45)" stroke-width="1.8"/>',
+    snack: '<defs><linearGradient id="fSnackWrap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9a8d4"/><stop offset=".6" stop-color="#e7549c"/><stop offset="1" stop-color="#be185d"/></linearGradient><radialGradient id="fSnackFrost" cx=".38" cy=".28" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset=".62" stop-color="#ffe4ef"/><stop offset="1" stop-color="#f9a8d4"/></radialGradient><radialGradient id="fSnackCherry" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fda4af"/><stop offset=".6" stop-color="#e11d48"/><stop offset="1" stop-color="#881337"/></radialGradient></defs>' +
+      '<ellipse cx="40" cy="57" rx="22" ry="3.2" fill="rgba(20,8,40,.32)"/>' +
+      '<path d="M21 35h38l-4.6 19a3 3 0 0 1-3 2.4H28.6a3 3 0 0 1-3-2.4z" fill="url(#fSnackWrap)"/>' +
+      '<path d="M29 36l1.8 19M40 36v20M51 36l-1.8 19" stroke="rgba(255,255,255,.42)" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M19 35c-2-7 5-11 10-10-1-6 4-10 9-9 0-5 5-8 9-6 4-1 8 3 7 7 5 0 8 5 6 9 4 2 3 8-2 9-12 2.4-28 2.4-39 0z" fill="url(#fSnackFrost)"/>' +
+      '<path d="M24 32c4 2.4 10 3.4 16 3.4M30 24c3.4 1.8 8 2.4 12 1.8" fill="none" stroke="rgba(219,39,119,.28)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<ellipse cx="31" cy="19" rx="5" ry="2.6" fill="rgba(255,255,255,.85)" transform="rotate(-24 31 19)"/>' +
+      '<g><rect x="27" y="27.5" width="5" height="1.9" rx=".95" fill="#f59e0b" transform="rotate(24 29.5 28.5)"/><rect x="40" y="29" width="5" height="1.9" rx=".95" fill="#14b8a6" transform="rotate(-18 42.5 30)"/><rect x="33" y="21" width="5" height="1.9" rx=".95" fill="#8b5cf6" transform="rotate(30 35.5 22)"/></g>' +
+      '<path d="M48 6c1.6-3 4.4-4.4 7.4-4.6" fill="none" stroke="#4d7c0f" stroke-width="2" stroke-linecap="round"/>' +
+      '<circle cx="46" cy="10" r="6.4" fill="url(#fSnackCherry)"/><ellipse cx="43.6" cy="7.6" rx="2" ry="1.3" fill="rgba(255,255,255,.9)" transform="rotate(-30 43.6 7.6)"/>'
   };
+  // 餵食選單圖示與舞台食物同圖（漸層 id 換前綴，避免與舞台那份重複）
+  $("mealChoiceIcon").innerHTML = FOOD_SVG.meal.replace(/fMeal/g, "cMeal");
+  $("snackChoiceIcon").innerHTML = FOOD_SVG.snack.replace(/fSnack/g, "cSnack");
   function showFood(kind) {
     var f = $("foodSvg");
     f.innerHTML = FOOD_SVG[kind]; f.style.display = "block";
@@ -2757,7 +2815,8 @@
       S.clean = clamp(S.clean - 6, 0, 100); // 流汗，運動完身上髒一點
       S.fitness = clamp(S.fitness + 6, 0, 100);
       grow(4); animatePet("act-bounce"); fxArcStars(12);
-      say(S.name + " 運動中！二頭肌又大了一點。體力 -8，健康 +4，清潔 -6。");
+      say(S.name + " 運動中！二頭肌又大了一點。", false, false,
+        [["體力", -8], ["飽食", -8], ["心情", 6], ["健康", 4], ["清潔", -6]]);
     }
     if (key === "clean") {
       var hadPoop = S.poops > 0;
@@ -2765,7 +2824,8 @@
       S.clean = clamp(S.clean + 45, 0, 100);
       S.happy = clamp(S.happy + 5, 0, 100);
       grow(2); animatePet("act-spin"); fx("bubble", 13); setTransient("happy", 2000);
-      say(hadPoop ? "便便清掉了，還洗了個香香的澡。" : S.name + " 洗完澡，亮晶晶的。");
+      say(hadPoop ? "便便清掉了，還洗了個香香的澡。" : S.name + " 洗完澡，亮晶晶的。",
+        false, false, [["清潔", 45], ["心情", 5]]);
     }
     if (key === "scold") {
       var naughty = S.hunger > 40 && S.happy > 40 && S.energy > 30 && !S.sick;
@@ -2773,11 +2833,12 @@
       if (naughty) {
         S.happy = clamp(S.happy - 2, 0, 100); grow(2);
         setMoodUntil("angry", 2600);
-        say(S.name + " 乖乖聽話了。管教值上升。");
+        say(S.name + " 乖乖聽話了。", false, false, [["管教", 12], ["心情", -2]]);
       } else {
         S.happy = clamp(S.happy - 8, 0, 100);
         setMoodUntil("sad", 3600);
-        say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。");
+        say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。",
+          false, false, [["管教", 12], ["心情", -8]]);
       }
       animatePet("act-shake");
     }
@@ -2793,10 +2854,11 @@
         S.health = clamp(S.health + 55, 0, 100);
         S.happy = clamp(S.happy + 4, 0, 100);
         grow(3); fx("plus", 9); animatePet("act-bounce"); setTransient("happy", 2400);
-        say("打完針、吃了藥， " + S.name + " 恢復健康！");
+        say("打完針、吃了藥， " + S.name + " 恢復健康！", false, false,
+          [["健康", 55], ["心情", 4]]);
       } else {
         S.health = clamp(S.health + 8, 0, 100);
-        say("治療檢查完成， " + S.name + " 很健康。");
+        say("治療檢查完成， " + S.name + " 很健康。", false, false, [["健康", 8]]);
         fx("plus", 6); setTransient("happy", 1600);
       }
     }
@@ -2933,8 +2995,10 @@
     var gain = tier < 3 ? (strokeMode ? 2 + Math.round(norm * 2) : 3) : 1;
     S.happy = clamp(S.happy + gain, 0, 100);
     // 手摸久了輕微變髒：清潔 -1，10 分鐘冷卻，連摸狂刷也只扣這 1 點
+    var patDirty = 0;
     if (now - lastPatDirtyAt >= 10 * 60000) {
       lastPatDirtyAt = now;
+      patDirty = -1;
       S.clean = clamp(S.clean - 1, 0, 100);
     }
     setTransient("happy", 1800);
@@ -2944,7 +3008,8 @@
       S.name + " 蹭了蹭你的手，超可愛的邪惡。",
       "被摸摸的 " + S.name + " 心情變好了。"
     ];
-    say(patLines[Math.floor(Math.random() * patLines.length)]);
+    say(patLines[Math.floor(Math.random() * patLines.length)], false, false,
+      patDirty ? [["心情", gain], ["清潔", patDirty]] : [["心情", gain]]);
     afterAction();
   }
   /* ---------- 滑動撫摸：滑動等同觸摸，愛心跟著手指跑 ----------
@@ -3056,11 +3121,12 @@
 
   $("feedMeal").addEventListener("click", function () { feed("meal"); });
   $("feedSnack").addEventListener("click", function () { feed("snack"); });
-  // 吃下去的東西消化 1–2 小時後變便便：正餐 90% 排一次，點心只有 30%。
-  // 已有一坨在消化中就排隊（最多再排 2 坨），狂餵也不會一次爆滿地。
+  // 吃下去的東西消化 30–60 分鐘後變便便：正餐必排一次，點心 50%。
+  // 已有一坨在消化中就排隊（最多再排 2 坨），狂餵也不會一次爆滿地；
+  // 到期時就算睡著也照排（見 settle）。
   function schedulePoop(probability) {
     if (Math.random() >= probability) return;
-    if (!S.poopDue) S.poopDue = Date.now() + (60 + Math.random() * 60) * 60000;
+    if (!S.poopDue) S.poopDue = Date.now() + (30 + Math.random() * 30) * 60000;
     else if (S.poopQueue < 2) S.poopQueue++;
   }
   function feed(kind) {
@@ -3070,16 +3136,21 @@
     if (kind === "meal") {
       S.hunger = clamp(S.hunger + 42, 0, 100);
       S.happy = clamp(S.happy + 4, 0, 100);
-      schedulePoop(0.9);
+      schedulePoop(1);
       grow(3);
-      say(S.name + " 大口吃正餐，飽食大增！");
+      say(S.name + " 大口吃正餐，吃得好滿足！", false, false,
+        [["飽食", 42], ["心情", 4]]);
     } else {
       S.snackCount++;
       S.hunger = clamp(S.hunger + 14, 0, 100);
       S.happy = clamp(S.happy + 13, 0, 100);
-      schedulePoop(0.3);
-      if (S.snackCount % 4 === 0) { S.health = clamp(S.health - 6, 0, 100); say("點心吃太多了， " + S.name + " 有點不舒服。健康 -6。"); }
-      else say(S.name + " 吃點心吃得好開心！");
+      schedulePoop(0.5);
+      if (S.snackCount % 4 === 0) {
+        S.health = clamp(S.health - 6, 0, 100);
+        say("點心吃太多了， " + S.name + " 有點不舒服。", false, false,
+          [["飽食", 14], ["心情", 13], ["健康", -6]]);
+      } else say(S.name + " 吃點心吃得好開心！", false, false,
+        [["飽食", 14], ["心情", 13]]);
       grow(1.5);
     }
     afterAction();
@@ -3115,7 +3186,8 @@
         S.energy = clamp(S.energy - 4, 0, 100);
         S.hunger = clamp(S.hunger - 5, 0, 100);
         grow(3 + game.wins);
-        say("陪玩結束，猜中 " + game.wins + " / 5 次。心情 +" + gain + "，體力 -4！");
+        say("陪玩結束，猜中 " + game.wins + " / 5 次！", false, false,
+          [["心情", gain], ["體力", -4], ["飽食", -5]]);
         afterAction();
       } else nextRound();
     }, 950);
