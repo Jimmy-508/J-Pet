@@ -1581,7 +1581,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v13", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v14", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1605,7 +1605,8 @@
       hatched: false, bornAt: 0, lastSeen: Date.now(),
       hunger: 72, happy: 78, energy: 85, clean: 90, health: 100,
       discipline: 30, fitness: 0, growth: 0,
-      careAvg: 75, poops: 0, sleeping: false, sick: false, sickSince: 0,
+      careAvg: 75, poops: 0, poopDue: 0, poopQueue: 0,
+      sleeping: false, sick: false, sickSince: 0, cold: false,
       dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system"
     };
   }
@@ -1743,11 +1744,21 @@
     } else {
       S.hunger = clamp(S.hunger - 6 * hours, floor, 100);
       S.happy = clamp(S.happy - 4 * hours, floor, 100);
-      S.energy = clamp(S.energy - 5 * hours, floor, 100);
+      S.energy = clamp(S.energy - 2.5 * hours, floor, 100);
       S.clean = clamp(S.clean - 3 * hours, floor, 100);
       S.discipline = clamp(S.discipline - 1 * hours, 0, 100);
-      // 便便：吃飽後慢慢累積
-      if (Math.random() < hours * 0.55 && S.poops < 3) { S.poops++; S.clean = clamp(S.clean - 8, floor, 100); }
+      // 便便與餵食連動：正餐／點心消化 1–2 小時後才排（排程見 schedulePoop），
+      // 睡覺不排、消化好也等醒來才上廁所；地上已有 3 坨就先忍著，半小時後再試，
+      // 清掉後不會立刻又拉一坨。離線醒著回來最多先排 1 坨，排隊的重新計時。
+      if (S.poopDue && Date.now() >= S.poopDue) {
+        if (S.poops < 3) {
+          S.poops++; S.clean = clamp(S.clean - 8, floor, 100);
+          if (S.poopQueue > 0) { S.poopQueue--; S.poopDue = Date.now() + (60 + Math.random() * 60) * 60000; }
+          else S.poopDue = 0;
+        } else {
+          S.poopDue = Date.now() + 30 * 60000;
+        }
+      }
     }
     // 健康：長期餓、髒、累或有便便會下降，照顧好會回升
     var strain = 0;
@@ -1759,7 +1770,15 @@
     else S.health = clamp(S.health + 2.2 * hours, 0, 100);
 
     if (S.health <= 0 && !S.sick) { S.sick = true; S.sickSince = Date.now(); }
-    if (S.sick && S.health > 25) { S.sick = false; S.sickSince = 0; }
+    // 偶爾感冒：身上髒（清潔<25）或太累（體力<12）時，每小時約 2% 機率中獎。
+    // 只在前景觸發（離線不感冒、不暴斃，回來仍有搶救窗口）；感冒不會自己好，
+    // 要按「治療」才痊癒，拖太久一樣會變天使。健康歸零的生病照舊，健康回升>25 自癒。
+    if (!offline && !S.sick && (S.clean < 25 || S.energy < 12) &&
+        Math.random() < 1 - Math.exp(-0.02 * hours)) {
+      S.sick = true; S.cold = true; S.sickSince = Date.now();
+      S.health = clamp(S.health - 12, 1, 100);
+    }
+    if (S.sick && !S.cold && S.health > 25) { S.sick = false; S.sickSince = 0; }
     // 前景持續生病太久沒治療 → 變天使（離線結算不觸發，
     // 回前景時 ensureSickRescueWindow 會先保證至少 2 小時搶救時間）
     if (!offline && S.sick && S.sickSince && Date.now() - S.sickSince > SICK_LIMIT_MS) {
@@ -1772,7 +1791,8 @@
     } else if (!offline && !wasSick && S.sick) {
       // 生病發生的當下就主動提醒（離線生病由回來時的搶救訊息負責）
       beep(330, 0.16); setTimeout(function () { beep(262, 0.2); }, 180);
-      say(S.name + " 生病了，快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！拖太久會變成小天使。", true);
+      say(S.name + (S.cold ? " 感冒了，打噴嚏流鼻水，" : " 生病了，") +
+        "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！拖太久會變成小天使。", true);
       save();
     }
     // 成長與照顧品質（指數移動平均）
@@ -2730,13 +2750,14 @@
     if (key === "gym") {
       if (S.energy < 15) { say(S.name + " 太累了，睡一覺補回體力再運動吧。"); animatePet("act-shake"); return; }
       setTransient("exercise", 2600);
-      S.energy = clamp(S.energy - 14, 0, 100);
+      S.energy = clamp(S.energy - 8, 0, 100);
       S.hunger = clamp(S.hunger - 8, 0, 100);
       S.happy = clamp(S.happy + 6, 0, 100);
       S.health = clamp(S.health + 4, 0, 100);
+      S.clean = clamp(S.clean - 6, 0, 100); // 流汗，運動完身上髒一點
       S.fitness = clamp(S.fitness + 6, 0, 100);
       grow(4); animatePet("act-bounce"); fxArcStars(12);
-      say(S.name + " 運動中！二頭肌又大了一點。體力 -14，健康 +4。");
+      say(S.name + " 運動中！二頭肌又大了一點。體力 -8，健康 +4，清潔 -6。");
     }
     if (key === "clean") {
       var hadPoop = S.poops > 0;
@@ -2768,7 +2789,7 @@
     }
     if (key === "doctor") {
       if (S.sick) {
-        S.sick = false; S.sickSince = 0;
+        S.sick = false; S.sickSince = 0; S.cold = false;
         S.health = clamp(S.health + 55, 0, 100);
         S.happy = clamp(S.happy + 4, 0, 100);
         grow(3); fx("plus", 9); animatePet("act-bounce"); setTransient("happy", 2400);
@@ -2784,7 +2805,7 @@
 
   /* ---------- 摸摸：直接觸碰寵物（設備進化，功能進化） ---------- */
   var patLog = []; // 近 30 秒內有計分的摸摸時間，遞減防連點刷數值
-  var lastPatAt = 0, lastPatMsgAt = 0;
+  var lastPatAt = 0, lastPatMsgAt = 0, lastPatDirtyAt = 0;
   function fxAt(kind, x, y, n, spread, sizeRange) {
     var box = $("fx"), rect = $("screen").getBoundingClientRect();
     if (box.childElementCount > 28) return; // 同屏特效上限，避免愛心遮住寵物
@@ -2911,6 +2932,11 @@
     // 仍受上方 350ms 冷卻與 30 秒遞減管制，滑再快也刷不爆
     var gain = tier < 3 ? (strokeMode ? 2 + Math.round(norm * 2) : 3) : 1;
     S.happy = clamp(S.happy + gain, 0, 100);
+    // 手摸久了輕微變髒：清潔 -1，10 分鐘冷卻，連摸狂刷也只扣這 1 點
+    if (now - lastPatDirtyAt >= 10 * 60000) {
+      lastPatDirtyAt = now;
+      S.clean = clamp(S.clean - 1, 0, 100);
+    }
     setTransient("happy", 1800);
     grow(tier < 3 ? (strokeMode ? 0.4 + norm * 0.3 : 0.5) : 0.2);
     var patLines = [
@@ -3030,6 +3056,13 @@
 
   $("feedMeal").addEventListener("click", function () { feed("meal"); });
   $("feedSnack").addEventListener("click", function () { feed("snack"); });
+  // 吃下去的東西消化 1–2 小時後變便便：正餐 90% 排一次，點心只有 30%。
+  // 已有一坨在消化中就排隊（最多再排 2 坨），狂餵也不會一次爆滿地。
+  function schedulePoop(probability) {
+    if (Math.random() >= probability) return;
+    if (!S.poopDue) S.poopDue = Date.now() + (60 + Math.random() * 60) * 60000;
+    else if (S.poopQueue < 2) S.poopQueue++;
+  }
   function feed(kind) {
     closeSheets(); beep(990);
     if (S.hunger > 92 && kind === "meal") { say(S.name + " 吃太飽了，搖搖頭不想吃。"); animatePet("act-shake"); return; }
@@ -3037,12 +3070,14 @@
     if (kind === "meal") {
       S.hunger = clamp(S.hunger + 42, 0, 100);
       S.happy = clamp(S.happy + 4, 0, 100);
+      schedulePoop(0.9);
       grow(3);
       say(S.name + " 大口吃正餐，飽食大增！");
     } else {
       S.snackCount++;
       S.hunger = clamp(S.hunger + 14, 0, 100);
       S.happy = clamp(S.happy + 13, 0, 100);
+      schedulePoop(0.3);
       if (S.snackCount % 4 === 0) { S.health = clamp(S.health - 6, 0, 100); say("點心吃太多了， " + S.name + " 有點不舒服。健康 -6。"); }
       else say(S.name + " 吃點心吃得好開心！");
       grow(1.5);
@@ -3077,10 +3112,10 @@
         closeSheets();
         var gain = 6 + game.wins * 5;
         S.happy = clamp(S.happy + gain, 0, 100);
-        S.energy = clamp(S.energy - 8, 0, 100);
+        S.energy = clamp(S.energy - 4, 0, 100);
         S.hunger = clamp(S.hunger - 5, 0, 100);
         grow(3 + game.wins);
-        say("陪玩結束，猜中 " + game.wins + " / 5 次。心情 +" + gain + "！");
+        say("陪玩結束，猜中 " + game.wins + " / 5 次。心情 +" + gain + "，體力 -4！");
         afterAction();
       } else nextRound();
     }, 950);
