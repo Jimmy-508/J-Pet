@@ -498,6 +498,9 @@
       radial-gradient(105% 88% at 50% 46%, transparent 55%, rgba(8,3,24,.34) 100%);
   }
   .screen.has-nest .nest-veil { opacity: 1; }
+  /* 進場首幀：窩圖解碼完成、正確參數套好之前先藏著，好了才一次淡入，
+     不先用預設 cover 畫一幀再跳到調整後的位置（背景會抖一下） */
+  .screen.nest-pending .nest-bg, .screen.nest-pending .nest-veil { opacity: 0; }
   :root[data-mode="light"] .nest-veil {
     background:
       linear-gradient(180deg, color-mix(in srgb, var(--bg-b) 66%, transparent) 0%, transparent 16%),
@@ -1708,7 +1711,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v26", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v27", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2542,6 +2545,7 @@
     x: 0, y: 0, scale: 1, pointers: new Map(), drag: null, pinch: null, gen: 0
   };
   var appliedNest; // 已套用到舞台的窩，避免每次 render 重設背景
+  var nestBootDone = false; // 進場第一張窩要等解碼完成才露臉，之後換窩直接顯示
   function render() {
     var st = stage();
     $("petName").textContent = S.name;
@@ -2610,8 +2614,14 @@
       $("screen").classList.toggle("has-nest", !!S.nest);
       $("nestBg").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
       nestAspect = S.nestView && S.nestView.ar ? S.nestView.ar : 0;
-      if (S.nest) loadNestAspect(S.nest);
       appliedNestViewKey = "";
+      // 進場第一張窩（或舊存檔缺 ar、還不知道正確取景）先藏著，
+      // 解碼完成＋參數套好才一次淡入，不先畫預設 cover 再跳；
+      // 之後換窩圖已在編輯器解碼過，直接顯示不閃
+      var gateNest = !!S.nest && (!nestBootDone || (!!S.nestView && !nestAspect));
+      nestBootDone = true;
+      $("screen").classList.toggle("nest-pending", gateNest);
+      if (S.nest) loadNestAspect(S.nest, gateNest);
       refreshSky();
     }
     applyNestView(false);
@@ -4382,14 +4392,35 @@
     el.style.backgroundSize = iw.toFixed(1) + "px " + ih.toFixed(1) + "px";
     el.style.backgroundPosition = (v.bx * W - iw / 2).toFixed(1) + "px " + (v.by * H - ih).toFixed(1) + "px";
   }
-  function loadNestAspect(src) {
+  function loadNestAspect(src, gated) {
     var im = new Image();
+    var done = false;
+    function finish() {
+      if (done || S.nest !== src) return;
+      done = true;
+      if (im.naturalHeight) {
+        var ar = im.naturalWidth / im.naturalHeight;
+        if (!nestAspect) {
+          nestAspect = ar;
+          // 舊存檔缺 ar：補存起來，下次進場首幀就能套正確參數
+          if (S.nestView && !S.nestView.ar) {
+            S.nestView.ar = Math.round(ar * 10000) / 10000;
+            saveSoon();
+          }
+          applyNestView(true);
+        }
+        // 已用存好的 ar 畫好就不再重繪：同幾何重畫一次，
+        // 光柵不同看起來就像背景抖了一下
+      }
+      if (gated) $("screen").classList.remove("nest-pending");
+    }
     im.onload = function () {
-      if (S.nest !== src || !im.naturalHeight) return;
-      nestAspect = im.naturalWidth / im.naturalHeight;
-      applyNestView(true);
+      // 等完整解碼再露臉，避免先糊後清的跳動；不支援 decode 就直接露
+      if (im.decode) im.decode().then(finish, finish); else finish();
     };
+    im.onerror = finish;
     im.src = src;
+    if (gated) setTimeout(finish, 900); // 解碼卡住也不能讓窩一直藏著
   }
   function applyNestView(force) {
     var bg = $("nestBg"), v = S.nestView;
@@ -4401,7 +4432,8 @@
       return;
     }
     var sc = $("screen");
-    var key = v.z + "," + v.bx + "," + v.by + "|" + nestAspect + "|" + sc.clientWidth + "x" + sc.clientHeight;
+    // ar 取到小數 4 位比對：存檔值與完整精度差一點點不算變了，不重繪
+    var key = v.z + "," + v.bx + "," + v.by + "|" + Math.round(nestAspect * 10000) + "|" + sc.clientWidth + "x" + sc.clientHeight;
     if (!force && key === appliedNestViewKey) return;
     if (!nestAspect) return; // 等圖片尺寸載入，loadNestAspect 會再套用
     appliedNestViewKey = key;
