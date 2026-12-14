@@ -787,8 +787,9 @@
     18%{opacity:1; transform:translate(calc(var(--tx, 0px) * .22), calc(var(--ty, -76px) * .22)) scale(1.08)}
     100%{opacity:0; transform:translate(var(--tx, 0px), var(--ty, -76px)) scale(1.18) rotate(var(--rot, 10deg))}
   }
-  /* 運動星星：由寵物中央往上半圓方向散開，位移/旋轉由 JS 依角度寫入變數 */
-  .fx i.arc-star { animation: arcstar 1.35s cubic-bezier(.17,.67,.35,1) forwards; }
+  /* 半圓散開特效（運動星星／管教百日草共用）：由寵物中央往上半圓
+     方向散開，位移/旋轉由 JS 依角度寫入變數 */
+  .fx i.arc-star, .fx i.arc-flower { animation: arcstar 1.35s cubic-bezier(.17,.67,.35,1) forwards; }
   @keyframes arcstar {
     0%{opacity:0; transform:translate(0, 0) scale(.35) rotate(0deg)}
     16%{opacity:1}
@@ -805,7 +806,7 @@
     100%{opacity:0; transform:translate(calc(var(--sway, 8px) * -.6), var(--rise, -190px)) scale(1.04)}
   }
   @media (prefers-reduced-motion: reduce) {
-    .fx i.arc-star, .fx i.bubble { animation-duration: .01s; }
+    .fx i.arc-star, .fx i.arc-flower, .fx i.bubble { animation-duration: .01s; }
   }
   .food { position: absolute; z-index: 3; left: 50%; bottom: 34%; transform: translateX(-50%); width: 74px; display: none;
     filter: drop-shadow(0 6px 10px rgba(20,4,55,.5)); animation: foodbob .5s ease-in-out infinite alternate; }
@@ -940,9 +941,11 @@
   .stat.wide { grid-column: 1 / -1; }
 
   /* ---------- 訊息 ---------- */
+  /* 固定高度不跳；內容（訊息＋數值行）整體垂直置中：
+     一行、多行、含不含數值行都置中（沒數值時數值行收起，見 say()） */
   .msg {
-    height: 62px; flex: none; margin: 0; padding: 5px 14px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px;
+    height: 62px; flex: none; margin: 0; padding: 4px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px;
     font-size: 13.5px; font-weight: 800; line-height: 1.3; color: var(--msg-ink);
     /* 深色：深玻璃底板＋近白字；淺色：白底板＋深字（--msg-a 缺漏時退回 --msg-b，底板永不透明消失） */
     background: linear-gradient(180deg, var(--msg-a, var(--msg-b)), var(--msg-b));
@@ -953,7 +956,8 @@
   }
   .msg.long { font-size: 12px; }
   #msgText { display: block; max-width: 100%; text-wrap: balance; }
-  /* 數值增減獨立一行在訊息下方：沒數值時也保留這行高度，訊息框不跳 */
+  /* 數值增減獨立一行在訊息下方；沒數值時整行收起（display:none），
+     單行訊息才會真的垂直置中，框高固定所以周邊不跳 */
   #msgStats {
     display: block; max-width: 100%; min-height: 15px; white-space: nowrap; overflow: hidden;
     font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: .02em;
@@ -1036,7 +1040,7 @@
     transition: transform .12s;
   }
   .hand:active { transform: scale(.93); }
-  .hand svg { width: 42px; height: 42px; }
+  .hand svg { width: 50px; height: 50px; }
   .game-info { text-align: center; font-weight: 900; font-size: 14px; margin-bottom: 4px; text-wrap: balance; }
   .game-score { text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
 
@@ -1436,7 +1440,7 @@
     </div>
   </section>
 
-  <div class="msg" id="msg" role="status"><span id="msgText">……</span><span id="msgStats" aria-label="數值變化">&nbsp;</span></div>
+  <div class="msg" id="msg" role="status"><span id="msgText">……</span><span id="msgStats" style="display:none" aria-label="數值變化"></span></div>
 
   <nav class="actions" id="actions" aria-label="照顧動作"></nav>
 
@@ -1463,11 +1467,11 @@
     <div class="game-info" id="gameInfo">猜猜看，星星藏在哪隻手？</div>
     <div class="game-stage">
       <button class="hand" id="handL" aria-label="猜左邊">
-        <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="handSkinL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcba"/><stop offset="1" stop-color="#eda76a"/></linearGradient><radialGradient id="handBadgeL" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g fill="url(#handSkinL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="11" y="10" width="6.6" height="13" rx="3.3"/><rect x="18.2" y="7.5" width="6.6" height="15.5" rx="3.3"/><rect x="25.4" y="8.5" width="6.6" height="14.5" rx="3.3"/><rect x="32.6" y="11" width="6.2" height="12" rx="3.1"/><path d="M10 20h29v13a9.5 9.5 0 0 1-9.5 9.5h-10A9.5 9.5 0 0 1 10 33z"/></g><path d="M17.6 13v7M24.8 11v8M32 12.5V19" stroke="rgba(146,84,40,.4)" stroke-width="1.1" stroke-linecap="round"/><ellipse cx="36.5" cy="30" rx="5.6" ry="8.6" fill="#f4b57e" stroke="rgba(146,84,40,.42)" stroke-width="1.1" transform="rotate(-24 36.5 30)"/><path d="M33.5 24.5c2.4 2.2 3.6 5 3.8 8.4" fill="none" stroke="rgba(146,84,40,.45)" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="19" cy="27" rx="5" ry="2.6" fill="rgba(255,255,255,.5)" transform="rotate(-22 19 27)"/><circle cx="10" cy="10" r="8.2" fill="url(#handBadgeL)" stroke="rgba(255,255,255,.85)" stroke-width="1.4"/><path d="M13.2 5.8 8.4 10l4.8 4.2" fill="none" stroke="#7c2d12" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="handSkinL" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="handFingerL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><radialGradient id="handStarL" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><ellipse cx="32" cy="58.5" rx="19" ry="3.4" fill="rgba(90,45,10,.20)"/><path d="M13 27c0-3 2.4-5 5.4-5h27.2c3 0 5.4 2 5.4 5v15.5c0 8.3-6.7 14.5-15 14.5h-8c-8.3 0-15-6.2-15-14.5z" fill="url(#handSkinL)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M51 29v13.5c0 8.3-6.7 14.5-15 14.5h-2.6c7.3-2.3 11.7-8.1 12.1-16.1.2-4.1-.5-8.1-1.9-11.9z" fill="rgba(160,90,35,.15)"/><g fill="url(#handFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="13.2" y="16.5" width="8.8" height="19" rx="4.4"/><rect x="22.6" y="13" width="9.2" height="22.5" rx="4.6"/><rect x="32.4" y="14.5" width="9" height="21" rx="4.5"/><rect x="41.9" y="18" width="8.4" height="17.5" rx="4.2"/></g><g fill="rgba(255,255,255,.5)"><ellipse cx="16.4" cy="20" rx="2" ry="3" transform="rotate(-14 16.4 20)"/><ellipse cx="26" cy="16.6" rx="2.1" ry="3.2" transform="rotate(-14 26 16.6)"/><ellipse cx="35.8" cy="18.1" rx="2" ry="3" transform="rotate(-14 35.8 18.1)"/><ellipse cx="45" cy="21.4" rx="1.8" ry="2.7" transform="rotate(-14 45 21.4)"/></g><g fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"><path d="M15 27.5q2.6 1.8 5.2 0"/><path d="M24.5 25.5q2.7 1.9 5.4 0"/><path d="M34.3 26.5q2.6 1.8 5.2 0"/><path d="M43.6 28.5q2.4 1.7 4.8 0"/></g><path d="M13.5 35.8q18.5 4.6 37 0" fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.2" stroke-linecap="round"/><rect x="24" y="44.5" width="26" height="11" rx="5.5" transform="rotate(-22 37 50)" fill="rgba(130,70,25,.20)"/><rect x="24" y="42.5" width="26" height="11" rx="5.5" transform="rotate(-22 37 48)" fill="url(#handFingerL)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M30.5 45.8q8.5-3.2 16.5-6.3" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="27.6" cy="50.8" rx="3.4" ry="2.4" transform="rotate(-22 27.6 50.8)" fill="#ffedd8" fill-opacity=".85" stroke="rgba(146,84,40,.25)" stroke-width=".8"/><circle cx="10.5" cy="10.5" r="8" fill="rgba(255,205,80,.20)"/><path d="M10.5 2.8c.9 4.6 2.3 6.4 7 7.2-4.7.8-6.1 2.6-7 7.2-.9-4.6-2.3-6.4-7-7.2 4.7-.8 6.1-2.6 7-7.2z" fill="url(#handStarL)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/><circle cx="19.5" cy="5.5" r="1.5" fill="#ffd966"/></svg>
         左邊
       </button>
       <button class="hand" id="handR" aria-label="猜右邊">
-        <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="handSkinR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcba"/><stop offset="1" stop-color="#eda76a"/></linearGradient><radialGradient id="handBadgeR" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g fill="url(#handSkinR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="9.2" y="11" width="6.2" height="12" rx="3.1"/><rect x="16" y="8.5" width="6.6" height="14.5" rx="3.3"/><rect x="23.2" y="7.5" width="6.6" height="15.5" rx="3.3"/><rect x="30.4" y="10" width="6.6" height="13" rx="3.3"/><path d="M9 20h29v13a9.5 9.5 0 0 1-9.5 9.5h-10A9.5 9.5 0 0 1 9 33z"/></g><path d="M16 12.5V19M23.2 11v8M30.4 13v7" stroke="rgba(146,84,40,.4)" stroke-width="1.1" stroke-linecap="round"/><ellipse cx="11.5" cy="30" rx="5.6" ry="8.6" fill="#f4b57e" stroke="rgba(146,84,40,.42)" stroke-width="1.1" transform="rotate(24 11.5 30)"/><path d="M14.5 24.5c-2.4 2.2-3.6 5-3.8 8.4" fill="none" stroke="rgba(146,84,40,.45)" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="29" cy="27" rx="5" ry="2.6" fill="rgba(255,255,255,.5)" transform="rotate(22 29 27)"/><circle cx="38" cy="10" r="8.2" fill="url(#handBadgeR)" stroke="rgba(255,255,255,.85)" stroke-width="1.4"/><path d="M34.8 5.8 39.6 10l-4.8 4.2" fill="none" stroke="#7c2d12" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="handSkinR" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#ffe7c7"/><stop offset=".45" stop-color="#f9c48d"/><stop offset="1" stop-color="#e79e63"/></linearGradient><linearGradient id="handFingerR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedcf"/><stop offset=".6" stop-color="#f8bf87"/><stop offset="1" stop-color="#eda76c"/></linearGradient><radialGradient id="handStarR" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd966"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><g transform="translate(64 0) scale(-1 1)"><ellipse cx="32" cy="58.5" rx="19" ry="3.4" fill="rgba(90,45,10,.20)"/><path d="M13 27c0-3 2.4-5 5.4-5h27.2c3 0 5.4 2 5.4 5v15.5c0 8.3-6.7 14.5-15 14.5h-8c-8.3 0-15-6.2-15-14.5z" fill="url(#handSkinR)" stroke="rgba(146,84,40,.38)" stroke-width="1.1"/><path d="M51 29v13.5c0 8.3-6.7 14.5-15 14.5h-2.6c7.3-2.3 11.7-8.1 12.1-16.1.2-4.1-.5-8.1-1.9-11.9z" fill="rgba(160,90,35,.15)"/><g fill="url(#handFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"><rect x="13.2" y="16.5" width="8.8" height="19" rx="4.4"/><rect x="22.6" y="13" width="9.2" height="22.5" rx="4.6"/><rect x="32.4" y="14.5" width="9" height="21" rx="4.5"/><rect x="41.9" y="18" width="8.4" height="17.5" rx="4.2"/></g><g fill="rgba(255,255,255,.5)"><ellipse cx="16.4" cy="20" rx="2" ry="3" transform="rotate(-14 16.4 20)"/><ellipse cx="26" cy="16.6" rx="2.1" ry="3.2" transform="rotate(-14 26 16.6)"/><ellipse cx="35.8" cy="18.1" rx="2" ry="3" transform="rotate(-14 35.8 18.1)"/><ellipse cx="45" cy="21.4" rx="1.8" ry="2.7" transform="rotate(-14 45 21.4)"/></g><g fill="none" stroke="rgba(146,84,40,.34)" stroke-width="1.05" stroke-linecap="round"><path d="M15 27.5q2.6 1.8 5.2 0"/><path d="M24.5 25.5q2.7 1.9 5.4 0"/><path d="M34.3 26.5q2.6 1.8 5.2 0"/><path d="M43.6 28.5q2.4 1.7 4.8 0"/></g><path d="M13.5 35.8q18.5 4.6 37 0" fill="none" stroke="rgba(146,84,40,.30)" stroke-width="1.2" stroke-linecap="round"/><rect x="24" y="44.5" width="26" height="11" rx="5.5" transform="rotate(-22 37 50)" fill="rgba(130,70,25,.20)"/><rect x="24" y="42.5" width="26" height="11" rx="5.5" transform="rotate(-22 37 48)" fill="url(#handFingerR)" stroke="rgba(146,84,40,.42)" stroke-width="1.1"/><path d="M30.5 45.8q8.5-3.2 16.5-6.3" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="27.6" cy="50.8" rx="3.4" ry="2.4" transform="rotate(-22 27.6 50.8)" fill="#ffedd8" fill-opacity=".85" stroke="rgba(146,84,40,.25)" stroke-width=".8"/><circle cx="10.5" cy="10.5" r="8" fill="rgba(255,205,80,.20)"/><path d="M10.5 2.8c.9 4.6 2.3 6.4 7 7.2-4.7.8-6.1 2.6-7 7.2-.9-4.6-2.3-6.4-7-7.2 4.7-.8 6.1-2.6 7-7.2z" fill="url(#handStarR)" stroke="rgba(217,144,10,.55)" stroke-width=".8" stroke-linejoin="round"/><circle cx="19.5" cy="5.5" r="1.5" fill="#ffd966"/></g></svg>
         右邊
       </button>
     </div>
@@ -1592,7 +1596,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v16", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v17", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2319,7 +2323,7 @@
   }
   var transientMood = "", transientUntil = 0, transientTimer = 0;
   var idleMood = "", idleMoodUntil = 0, lastIdleLine = -1; // 輪播句同步表情（最低優先）
-  var sadUntil = 0, angryUntil = 0;
+  var sadUntil = 0, angryUntil = 0, scoldFxUntil = 0; // 管教當下怒氣符號退場，改百日草演出
   function setTransient(mood, ms) {
     ms = Math.max(ms, 2000); // 動作圖至少播滿 2 秒，看得清楚再切回狀態
     transientMood = mood; transientUntil = Date.now() + ms;
@@ -2438,15 +2442,19 @@
     var idleFlex = mood === "exercise" && idleMood === "exercise" && nowMs < idleMoodUntil &&
       !(transientMood === "exercise" && nowMs < transientUntil);
     $("screen").dataset.pose = idleFlex ? "flex" : "";
-    var fxKey = mood + (faceSrc && mood !== "normal" ? "-face" : "") + (idleFlex ? "-flex" : "");
+    // 管教當下不疊怒氣符號（看起來像小花），特效改由百日草半圓散開演出；
+    // 餓到生氣的狀態怒氣符號不受影響，管教時間過了照常出現。
+    var scoldFx = mood === "angry" && nowMs < scoldFxUntil;
+    var fxKey = mood + (faceSrc && mood !== "normal" ? "-face" : "") + (idleFlex ? "-flex" : "") + (scoldFx ? "-scold" : "");
     if (fxKey !== appliedMoodFx) {
       appliedMoodFx = fxKey;
       // 狀態特效不管有沒有上傳專屬圖都給：愛心、怒氣、淚滴、汗珠、
       // 蒼蠅污漬、食物碎屑、疲累鼻涕泡泡一律疊加在寵圖上演出；
       // 有專屬圖時容器加 .has-face，符號縮小一號不遮臉。
-      // 例外：輪播秀二頭肌（idleFlex）不給汗珠，畫面只擺姿勢。
+      // 例外：輪播秀二頭肌（idleFlex）不給汗珠，畫面只擺姿勢；
+      // 管教當下（scoldFx）不給怒氣符號，百日草特效負責演出。
       $("moodFx").className = "mood-fx" + (faceSrc && mood !== "normal" ? " has-face" : "");
-      $("moodFx").innerHTML = idleFlex ? "" :
+      $("moodFx").innerHTML = (idleFlex || scoldFx) ? "" :
         mood === "tired" ? SNOT_HTML : (MOOD_FX[mood] || "");
     }
     img.className = "stage-" + (st === "egg" ? "baby" : st) + (actClass ? " " + actClass : "")
@@ -2559,24 +2567,27 @@
     }).join("");
   }
   // stats：數值增減陣列 [[名稱, 增減], ...]，集中同一行顯示在訊息下方，
-  // 不跟玩家訊息混在同一行；沒給 stats 時該行留空保留高度，訊息框不跳。
+  // 不跟玩家訊息混在同一行。沒給 stats 時數值行整行收起，讓訊息
+  // （一行或多行）連同數值行整體垂直置中於固定高度的訊息欄。
   function say(text, sticky, keepIdle, stats) {
     // 互動訊息一出現，輪播表情就退場，臉跟著當下互動走
     if (!keepIdle && idleMood) { idleMood = ""; idleMoodUntil = 0; render(); }
     var msg = $("msg"), msgText = $("msgText"), msgStats = $("msgStats");
+    var hasStats = !!(stats && stats.length);
     msg.classList.toggle("long", text.length > 46);
     setBalanced(msgText, text);
-    if (stats && stats.length) {
+    if (hasStats) {
       msgStats.innerHTML = stats.map(function (s) {
         var d = s[1];
         return escapeHtml(s[0]) + ' <b class="' + (d >= 0 ? "up" : "down") + '">' +
           (d >= 0 ? "+" : "") + d + "</b>";
       }).join(" · ");
     } else {
-      msgStats.innerHTML = "&nbsp;";
+      msgStats.innerHTML = "";
     }
-    // 段落斷行若擠出第三行，退回平衡斷行，訊息框固定高度不跳、不裁字
-    if (msgText.offsetHeight > msg.clientHeight - 26) msgText.textContent = text;
+    msgStats.style.display = hasStats ? "" : "none";
+    // 段落斷行若擠出框高，退回平衡斷行，訊息框固定高度不跳、不裁字
+    if (msgText.offsetHeight > msg.clientHeight - (hasStats ? 26 : 10)) msgText.textContent = text;
     clearTimeout(msgTimer);
     if (!sticky) msgTimer = setTimeout(idleMessage, 6000);
   }
@@ -2658,36 +2669,104 @@
       setTimeout(function (e) { e.remove(); }, 2150, el);
     }
   }
-  /* 運動星星：從寵物中央出發，沿上半圓方向均勻散開，
-     空心/實心隨機混合，半徑、大小、旋轉各有不同 */
-  function fxArcStars(n) {
-    n = n || 12;
+  /* 半圓散開：從寵物中央出發，沿上半圓方向均勻散開，
+     半徑、大小、旋轉各有不同。運動給星星、管教給百日草，共用同一套幾何。 */
+  function fxArcBurst(n, make) {
     var box = $("fx"), screen = $("screen"), img = $("petImg");
     var cx = img.clientWidth ? img.offsetLeft + img.clientWidth / 2 : screen.clientWidth / 2;
     var cy = img.clientHeight ? img.offsetTop + img.clientHeight * 0.44 : screen.clientHeight * 0.46;
     var maxR = Math.min(screen.clientWidth * 0.44, screen.clientHeight * 0.42, 230);
     for (var i = 0; i < n; i++) {
+      var spec = make(i);
       var el = document.createElement("i");
-      var hollow = Math.random() < 0.5;
-      el.className = "at-point arc-star";
-      el.dataset.kind = "star";
-      if (hollow) el.dataset.hollow = "1";
-      el.innerHTML = hollow ? fxShapes.starHollow : fxShapes.star;
-      var size = hollow ? 26 + Math.random() * 26 : 20 + Math.random() * 30;
-      el.style.width = size + "px"; el.style.height = size + "px";
-      el.style.marginLeft = (-size / 2) + "px";
-      el.style.marginTop = (-size / 2) + "px";
+      el.className = "at-point " + spec.cls;
+      el.dataset.kind = spec.kind;
+      if (spec.hollow) el.dataset.hollow = "1";
+      el.innerHTML = spec.html;
+      el.style.width = spec.size + "px"; el.style.height = spec.size + "px";
+      el.style.marginLeft = (-spec.size / 2) + "px";
+      el.style.marginTop = (-spec.size / 2) + "px";
       el.style.left = cx + "px"; el.style.top = cy + "px";
       var ang = Math.PI * (0.06 + 0.88 * (n > 1 ? i / (n - 1) : 0.5)) + (Math.random() - 0.5) * 0.22;
       var r = maxR * (0.55 + Math.random() * 0.45);
       el.style.setProperty("--dx", (Math.cos(ang) * r) + "px");
       el.style.setProperty("--dy", (-Math.sin(ang) * r * 0.86) + "px");
-      el.style.setProperty("--rot", ((Math.random() * 2 - 1) * 55) + "deg");
+      el.style.setProperty("--rot", ((Math.random() * 2 - 1) * spec.rot) + "deg");
       var delay = Math.random() * 0.16;
       el.style.animationDelay = delay + "s";
       box.appendChild(el);
       setTimeout(function (e) { e.remove(); }, 1600 + delay * 1000, el);
     }
+  }
+  // 運動星星：空心/實心隨機混合
+  function fxArcStars(n) {
+    fxArcBurst(n || 12, function () {
+      var hollow = Math.random() < 0.5;
+      return { cls: "arc-star", kind: "star", hollow: hollow,
+        html: hollow ? fxShapes.starHollow : fxShapes.star,
+        size: hollow ? 26 + Math.random() * 26 : 20 + Math.random() * 30, rot: 55 };
+    });
+  }
+  /* 管教百日草：繽紛多色、實心/空心各半混合。
+     百日草是多層花瓣疊著開：外圈 12 瓣＋內圈 9 瓣錯開＋琥珀花心。 */
+  var ZINNIA = [
+    { deep: "#db2777", main: "#ec4899", light: "#f9a8d4" }, // 粉紅
+    { deep: "#dc2626", main: "#ef4444", light: "#fca5a5" }, // 紅
+    { deep: "#ea580c", main: "#f97316", light: "#fdba74" }, // 橘
+    { deep: "#ca8a04", main: "#eab308", light: "#fde047" }, // 黃
+    { deep: "#7e22ce", main: "#a855f7", light: "#d8b4fe" }, // 紫
+    { deep: "#e11d48", main: "#fb7185", light: "#fecdd3" }, // 珊瑚
+    { deep: "#c026d3", main: "#d946ef", light: "#f0abfc" }  // 洋紅
+  ];
+  var fxUid = 0;
+  function zinniaSvg(c, hollow) {
+    var uid = "zin" + (++fxUid), outer = "", veins = "", inner = "", dots = "", k;
+    for (k = 0; k < 12; k++) {
+      outer += '<path d="M32 32C26.9 24.2 27.3 13.2 32 6.6c4.7 6.6 5.1 17.6 0 25.4z" transform="rotate(' + (k * 30) + ' 32 32)"/>';
+      veins += '<path d="M32 28.5V11.5" transform="rotate(' + (k * 30) + ' 32 32)"/>';
+    }
+    for (k = 0; k < 9; k++)
+      inner += '<path d="M32 32C29.1 26.6 29.3 19.8 32 15.6c2.7 4.2 2.9 11 0 16.4z" transform="rotate(' + (k * 40 + 20) + ' 32 32)"/>';
+    for (k = 0; k < 6; k++) {
+      var a = k * Math.PI / 3;
+      dots += '<circle cx="' + (32 + Math.cos(a) * 3.6).toFixed(1) + '" cy="' + (32 + Math.sin(a) * 3.6).toFixed(1) + '" r="1"/>';
+    }
+    if (hollow) {
+      return '<svg viewBox="0 0 64 64">' +
+        '<g fill="' + c.main + '" fill-opacity=".08" stroke="' + c.main + '" stroke-width="2.1" stroke-linejoin="round">' + outer + "</g>" +
+        '<g fill="none" stroke="' + c.main + '" stroke-opacity=".35" stroke-width="1" stroke-linecap="round">' + veins + "</g>" +
+        '<g fill="none" stroke="' + c.main + '" stroke-opacity=".6" stroke-width="1.5" stroke-linejoin="round">' + inner + "</g>" +
+        '<circle cx="32" cy="32" r="6.2" fill="none" stroke="#d97706" stroke-width="2"/>' +
+        '<g fill="#d97706">' + dots + '<circle cx="32" cy="32" r="1.1"/></g></svg>';
+    }
+    return '<svg viewBox="0 0 64 64"><defs>' +
+      '<radialGradient id="' + uid + '" cx=".5" cy=".5" r=".5">' +
+      '<stop offset="0" stop-color="' + c.light + '"/><stop offset=".52" stop-color="' + c.main + '"/><stop offset="1" stop-color="' + c.deep + '"/></radialGradient>' +
+      '<radialGradient id="' + uid + 'c" cx=".38" cy=".32" r=".95">' +
+      '<stop offset="0" stop-color="#fef3c7"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></radialGradient></defs>' +
+      '<g fill="url(#' + uid + ')" stroke="' + c.deep + '" stroke-opacity=".38" stroke-width=".8" stroke-linejoin="round">' + outer + "</g>" +
+      '<g fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="1.1" stroke-linecap="round">' + veins + "</g>" +
+      '<g fill="' + c.light + '" fill-opacity=".88" stroke="' + c.main + '" stroke-opacity=".45" stroke-width=".7" stroke-linejoin="round">' + inner + "</g>" +
+      '<circle cx="32" cy="32" r="6.2" fill="url(#' + uid + 'c)" stroke="rgba(146,64,14,.5)" stroke-width=".8"/>' +
+      '<g fill="#92400e" fill-opacity=".5">' + dots + '<circle cx="32" cy="32" r="1.1"/></g></svg>';
+  }
+  function fxArcFlowers(n) {
+    n = n || 12;
+    // 顏色洗牌輪流用，保證繽紛；實心/空心各半洗牌，保證兩種都有
+    var colors = ZINNIA.map(function (_, i) { return i; }), hollowFlags = [], i, j, t;
+    for (i = colors.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1)); t = colors[i]; colors[i] = colors[j]; colors[j] = t;
+    }
+    for (i = 0; i < n; i++) hollowFlags.push(i % 2 === 1);
+    for (i = n - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1)); t = hollowFlags[i]; hollowFlags[i] = hollowFlags[j]; hollowFlags[j] = t;
+    }
+    fxArcBurst(n, function (idx) {
+      var hollow = hollowFlags[idx];
+      return { cls: "arc-flower", kind: "flower", hollow: hollow,
+        html: zinniaSvg(ZINNIA[colors[idx % colors.length]], hollow),
+        size: hollow ? 38 + Math.random() * 20 : 34 + Math.random() * 20, rot: 80 };
+    });
   }
   var actClass = "", actTimer = 0;
   function animatePet(cls, durMs) {
@@ -2833,6 +2912,7 @@
       if (naughty) {
         S.happy = clamp(S.happy - 2, 0, 100); grow(2);
         setMoodUntil("angry", 2600);
+        scoldFxUntil = Date.now() + 2600; // 怒氣符號退場，百日草接手演出
         say(S.name + " 乖乖聽話了。", false, false, [["管教", 12], ["心情", -2]]);
       } else {
         S.happy = clamp(S.happy - 8, 0, 100);
@@ -2840,7 +2920,7 @@
         say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。",
           false, false, [["管教", 12], ["心情", -8]]);
       }
-      animatePet("act-shake");
+      animatePet("act-shake"); fxArcFlowers(12); // 像運動星星半圓散開，圖形換繽紛百日草
     }
     if (key === "sleep") {
       S.sleeping = !S.sleeping;
