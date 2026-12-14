@@ -676,40 +676,25 @@
      繞著寵物與便便不規則繞飛；半透明翅膀高速振動、身體微抖，
      新來的淡入、洗澡清便便後往外散去。 */
   .fly-layer { position: absolute; z-index: 5; inset: 0; pointer-events: none; overflow: hidden; }
-  .fly { position: absolute; width: 34px; height: 34px; pointer-events: none;
-    animation: flyorbit-a var(--fd, 2.7s) ease-in-out infinite, flyfade .6s ease both;
-    animation-delay: var(--fdelay, 0s), 0s; }
-  .fly.v2 { animation-name: flyorbit-b, flyfade; }
-  .fly.v3 { animation-name: flyorbit-c, flyfade; }
+  /* 側面蒼蠅：頭朝右（+x）。飛行由 JS 逐隻操控（隨機目標、忽快忽慢、
+     偶爾停頓盤旋），transform 每幀依速度方向寫入：俯仰角＋翻身，
+     身體永遠朝移動方向，不走固定軌道。CSS 只負責淡入與翅膀拍動。 */
+  .fly { position: absolute; left: 0; top: 0; width: 46px; height: 35px; pointer-events: none;
+    will-change: transform; animation: flyfade .6s ease both; }
   .fly svg { display: block; width: 100%; height: 100%; overflow: visible;
     filter: drop-shadow(0 3px 5px rgba(10,2,34,.45));
-    animation: flybuzz .16s ease-in-out infinite alternate; }
-  .fly .wing { transform-box: fill-box; }
-  .fly .wing-l { transform-origin: 94% 90%; animation: flywing-l .085s ease-in-out infinite alternate; }
-  .fly .wing-r { transform-origin: 6% 90%; animation: flywing-r .085s ease-in-out infinite alternate; }
-  /* 散去由內層 svg 飛出，外層繼續繞飛，位置不跳 snap */
+    animation: flybuzz .14s ease-in-out infinite alternate; }
+  .fly .wing { transform-box: fill-box; transform-origin: 100% 92%; }
+  .fly .wing-near { animation: flywing var(--wd, .07s) ease-in-out infinite alternate; }
+  .fly .wing-far { animation: flywing var(--wd, .07s) ease-in-out calc(var(--wd, .07s) * -.5) infinite alternate; }
+  /* 散去由內層 svg 飛出，外層停在原地，位置不跳 snap；--lflip 讓頭朝散去方向 */
   .fly.leaving svg { animation: flyleave .72s ease-in forwards; }
   @keyframes flyfade { from { opacity: 0 } }
-  @keyframes flybuzz { from { transform: translateY(-1.4px) rotate(-3.5deg) } to { transform: translateY(1.4px) rotate(3.5deg) } }
-  @keyframes flywing-l { from { transform: rotate(16deg) scaleY(.5); opacity: .55 } to { transform: rotate(-18deg) scaleY(1.05); opacity: 1 } }
-  @keyframes flywing-r { from { transform: rotate(-16deg) scaleY(.5); opacity: .55 } to { transform: rotate(18deg) scaleY(1.05); opacity: 1 } }
-  @keyframes flyorbit-a {
-    0% { transform: translate(0, 0) rotate(-6deg) } 22% { transform: translate(26px, -16px) rotate(9deg) }
-    45% { transform: translate(6px, -30px) rotate(-3deg) } 68% { transform: translate(-22px, -14px) rotate(-13deg) }
-    86% { transform: translate(-12px, 6px) rotate(5deg) } 100% { transform: translate(0, 0) rotate(-6deg) }
-  }
-  @keyframes flyorbit-b {
-    0% { transform: translate(0, 0) rotate(8deg) } 25% { transform: translate(-28px, -10px) rotate(-11deg) }
-    50% { transform: translate(-8px, -28px) rotate(4deg) } 74% { transform: translate(20px, -18px) rotate(14deg) }
-    100% { transform: translate(0, 0) rotate(8deg) }
-  }
-  @keyframes flyorbit-c {
-    0% { transform: translate(0, 0) rotate(-2deg) scale(.92) } 30% { transform: translate(18px, -24px) rotate(12deg) scale(1.05) }
-    55% { transform: translate(-16px, -32px) rotate(-9deg) scale(.95) } 80% { transform: translate(-26px, -4px) rotate(-16deg) scale(1.02) }
-    100% { transform: translate(0, 0) rotate(-2deg) scale(.92) }
-  }
+  @keyframes flybuzz { from { transform: translateY(-1.1px) rotate(-1.6deg) } to { transform: translateY(1.1px) rotate(1.6deg) } }
+  /* 翅膀繞翅根上下拍：抬起時變淡、壓下時清晰，配靜態殘影就是高速振動的模糊感 */
+  @keyframes flywing { from { transform: rotate(-17deg); opacity: .45 } to { transform: rotate(11deg); opacity: 1 } }
   @keyframes flyleave {
-    to { transform: translate(var(--lx, 90px), -120px) rotate(24deg) scale(.6); opacity: 0 }
+    to { transform: translate(var(--lx, 90px), -120px) rotate(calc(var(--lflip, 1) * -18deg)) scaleX(var(--lflip, 1)) scale(.6); opacity: 0 }
   }
   .mfx.splat { opacity: .88; }
   .mfx.crumb { width: 16px; height: 16px; animation: mfxcrumb .7s ease-out infinite; }
@@ -1630,7 +1615,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v22", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v23", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2601,74 +2586,179 @@
     if (S.clean < 25) return 2;
     return 0;
   }
-  // 精緻蒼蠅：半透明翅膀（脈紋＋高速振動）、深色分節腹、紅色複眼（切面＋高光）、細腳觸角
+  // 側面蒼蠅（頭朝右）：橢圓分節腹、胸部隆起、頭部大紅複眼、
+  // 兩片半透明翅膀在背上拍動（近翅大、遠翅小且錯相位，另加殘影翅）、
+  // 六隻彎折腳（遠側三隻較暗較細）。朝向由繞飛 keyframes 的
+  // 俯仰角＋scaleX 翻身控制，身體永遠朝移動方向。
   function flySvg(i) {
-    return '<svg viewBox="0 0 44 44" aria-hidden="true"><defs>' +
-      '<radialGradient id="flyBody' + i + '" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#5b6b82"/><stop offset=".55" stop-color="#2b3242"/><stop offset="1" stop-color="#10141f"/></radialGradient>' +
-      '<radialGradient id="flyEye' + i + '" cx=".38" cy=".32" r=".95"><stop offset="0" stop-color="#ff9d8a"/><stop offset=".5" stop-color="#e11d48"/><stop offset="1" stop-color="#7f1d2d"/></radialGradient></defs>' +
-      // 細腳（六隻，彎折）
-      '<g fill="none" stroke="#171c28" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M17 20l-7-3-3 4M16.5 24l-8 1-4 5M17.5 28l-7 5-2 6"/>' +
-      '<path d="M27 20l7-3 3 4M27.5 24l8 1 4 5M26.5 28l7 5 2 6"/></g>' +
-      // 翅膀：半透明＋脈紋，根部藏在胸下
-      '<g class="wing wing-l"><ellipse cx="12.5" cy="12" rx="11.5" ry="5" transform="rotate(-34 12.5 12)" fill="rgba(219,240,255,.52)" stroke="rgba(255,255,255,.9)" stroke-width=".9"/>' +
-      '<path d="M20 17.5C15 13.5 9 9.5 3.5 7M20 17.5C14.5 15 8.5 13.5 3 13.5" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-linecap="round"/></g>' +
-      '<g class="wing wing-r"><ellipse cx="31.5" cy="12" rx="11.5" ry="5" transform="rotate(34 31.5 12)" fill="rgba(219,240,255,.52)" stroke="rgba(255,255,255,.9)" stroke-width=".9"/>' +
-      '<path d="M24 17.5C29 13.5 35 9.5 40.5 7M24 17.5C29.5 15 35.5 13.5 41 13.5" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-linecap="round"/></g>' +
-      // 腹部：深色漸層＋分節弧＋虹彩反光
-      '<ellipse cx="22" cy="30.5" rx="7.6" ry="10.2" fill="url(#flyBody' + i + ')"/>' +
-      '<path d="M15.2 26.5q6.8 2.6 13.6 0M14.8 31q7.2 2.8 14.4 0M16 35.5q6 2.4 12 0" fill="none" stroke="rgba(255,255,255,.20)" stroke-width="1.2" stroke-linecap="round"/>' +
-      '<ellipse cx="19" cy="27" rx="2.3" ry="4.6" transform="rotate(-14 19 27)" fill="rgba(147,197,253,.38)"/>' +
-      '<ellipse cx="25.6" cy="34" rx="1.7" ry="3.4" transform="rotate(-14 25.6 34)" fill="rgba(196,181,253,.26)"/>' +
-      // 胸部＋頭
-      '<circle cx="22" cy="19.5" r="6.2" fill="url(#flyBody' + i + ')"/>' +
-      '<ellipse cx="19.6" cy="16.8" rx="2.2" ry="1.5" transform="rotate(-24 19.6 16.8)" fill="rgba(255,255,255,.42)"/>' +
-      '<circle cx="22" cy="12.8" r="5.7" fill="#1c2230"/>' +
-      // 紅色複眼：切面點＋高光
-      '<ellipse cx="18.4" cy="11.8" rx="3.5" ry="4.2" transform="rotate(-10 18.4 11.8)" fill="url(#flyEye' + i + ')"/>' +
-      '<ellipse cx="25.6" cy="11.8" rx="3.5" ry="4.2" transform="rotate(10 25.6 11.8)" fill="url(#flyEye' + i + ')"/>' +
-      '<g fill="rgba(60,4,16,.35)"><circle cx="17.2" cy="10.2" r=".75"/><circle cx="19.4" cy="12.6" r=".75"/><circle cx="17.6" cy="14" r=".65"/>' +
-      '<circle cx="24.6" cy="12.6" r=".75"/><circle cx="26.8" cy="10.2" r=".75"/><circle cx="26.4" cy="14" r=".65"/></g>' +
-      '<circle cx="17.1" cy="9.3" r="1.05" fill="rgba(255,255,255,.92)"/><circle cx="24.3" cy="9.3" r="1.05" fill="rgba(255,255,255,.92)"/>' +
-      // 觸角
-      '<path d="M20 7.8q-2.2-2.6-4.4-3M24 7.8q2.2-2.6 4.4-3" fill="none" stroke="#171c28" stroke-width="1.4" stroke-linecap="round"/>' +
-      '<circle cx="15.4" cy="4.7" r="1.15" fill="#171c28"/><circle cx="28.6" cy="4.7" r="1.15" fill="#171c28"/></svg>';
+    return '<svg viewBox="0 0 56 42" aria-hidden="true"><defs>' +
+      '<linearGradient id="flyBody' + i + '" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#7d8ca3"/><stop offset=".45" stop-color="#39435a"/><stop offset="1" stop-color="#11151f"/></linearGradient>' +
+      '<radialGradient id="flyEye' + i + '" cx=".36" cy=".3" r=".95"><stop offset="0" stop-color="#ffb09a"/><stop offset=".45" stop-color="#e11d48"/><stop offset="1" stop-color="#6d0f24"/></radialGradient>' +
+      '<linearGradient id="flyWing' + i + '" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="rgba(186,230,253,.16)"/><stop offset=".6" stop-color="rgba(219,240,255,.5)"/><stop offset="1" stop-color="rgba(255,255,255,.72)"/></linearGradient></defs>' +
+      // 遠側三隻腳（暗、細，藏在身體後）
+      '<g fill="none" stroke="#0d1119" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".75">' +
+      '<path d="M36 27l4.5 5-1 6M31 28.5l.5 7-3 5M25 28.5l-4 6-5.5 2.5"/></g>' +
+      // 遠翅：較小、較淡，根部在胸背後緣
+      '<g class="wing wing-far"><path d="M30 14.5C24 6.5 17 1.8 11.5 2.2c-1.5.1-1.9 1.8-.8 2.9C15 10.5 23 14.8 30 14.5Z" fill="url(#flyWing' + i + ')" stroke="rgba(255,255,255,.65)" stroke-width=".8" stroke-linejoin="round"/>' +
+      '<path d="M29.4 14C23.5 8.6 17.5 4.8 12.2 3.6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".7" stroke-linecap="round"/></g>' +
+      // 腹部：橢圓、尾端收尖，分節弧＋虹彩反光
+      '<path d="M32.5 17.5C24 13.8 10.5 15 5.8 20.2c-2.9 3.2-1.9 7.6 2.2 10.2C15.5 35 28 34 32.8 28.5c2.6-3 2.4-8.6-.3-11Z" fill="url(#flyBody' + i + ')"/>' +
+      '<path d="M12.5 16.8Q9.8 23.5 12.8 31M18.5 15.6Q16 23.5 18.8 32.4M24.5 15.4Q22.4 23.5 25 32.2" fill="none" stroke="rgba(8,10,16,.5)" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M13.8 16.6Q11.2 23.5 14 30.8M19.8 15.5Q17.4 23.5 20 32.2M25.8 15.4Q23.8 23.5 26.2 32" fill="none" stroke="rgba(190,220,255,.28)" stroke-width=".9" stroke-linecap="round"/>' +
+      '<ellipse cx="17" cy="19.5" rx="6.8" ry="2.2" transform="rotate(-7 17 19.5)" fill="rgba(125,211,252,.24)"/>' +
+      '<ellipse cx="22" cy="29.5" rx="5.5" ry="2" transform="rotate(-6 22 29.5)" fill="rgba(167,139,250,.22)"/>' +
+      // 近翅殘影：拍動範圍中間的淡影，製造高速模糊
+      '<path d="M33.5 16.5C27 7 17 1.8 8.6 2.6c-1.9.2-2.4 2.4-.9 3.9C13.4 12.4 24 17.2 33.5 16.5Z" fill="rgba(219,240,255,.15)" transform="rotate(-10 33.5 16.5)"/>' +
+      // 近翅：大片半透明，脈紋自翅根扇出
+      '<g class="wing wing-near"><path d="M33.5 16.5C27 7 17 1.8 8.6 2.6c-1.9.2-2.4 2.4-.9 3.9C13.4 12.4 24 17.2 33.5 16.5Z" fill="url(#flyWing' + i + ')" stroke="rgba(255,255,255,.85)" stroke-width=".9" stroke-linejoin="round"/>' +
+      '<path d="M32.8 15.8C26 9.6 17.6 5.2 9.8 3.9M32.8 15.8C25 11.2 17.2 8.4 11 7.4M32.8 15.8C26 13.4 19.2 12 13.8 11.8" fill="none" stroke="rgba(255,255,255,.6)" stroke-width=".75" stroke-linecap="round"/></g>' +
+      // 胸部：隆起的背＋絨毛感高光
+      '<ellipse cx="35" cy="22.5" rx="7.6" ry="8.2" transform="rotate(-10 35 22.5)" fill="url(#flyBody' + i + ')"/>' +
+      '<ellipse cx="32.6" cy="17.2" rx="3.6" ry="2" transform="rotate(-22 32.6 17.2)" fill="rgba(255,255,255,.4)"/>' +
+      '<path d="M30.8 15.4l-1.8-1.7M33.6 14.7l-1.2-2.1M36.5 14.9l-.4-2.2" stroke="rgba(20,26,38,.75)" stroke-width=".9" stroke-linecap="round"/>' +
+      // 頭＋大紅複眼（佔頭部大半，側面只看得到一顆）
+      '<circle cx="45" cy="20" r="6.4" fill="#1a2130"/>' +
+      '<ellipse cx="47.2" cy="19.4" rx="4.7" ry="5.7" transform="rotate(9 47.2 19.4)" fill="url(#flyEye' + i + ')"/>' +
+      '<g fill="rgba(60,4,16,.32)"><circle cx="45.6" cy="15.8" r=".8"/><circle cx="48.6" cy="17.4" r=".8"/><circle cx="45.9" cy="19.6" r=".75"/><circle cx="49" cy="21.2" r=".75"/><circle cx="46.6" cy="23" r=".7"/></g>' +
+      '<ellipse cx="45.7" cy="15.4" rx="1.25" ry="1.8" transform="rotate(-18 45.7 15.4)" fill="rgba(255,255,255,.92)"/>' +
+      // 觸角（短，帶芒）＋口器
+      '<path d="M49.5 14.6q2.6-2.2 5-2.2M51.8 13.2l1.6-1.8" fill="none" stroke="#141a26" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<circle cx="54.8" cy="12.4" r="1.25" fill="#141a26"/>' +
+      '<path d="M49.6 25.2q1.4 1.6.7 3.3" fill="none" stroke="#141a26" stroke-width="1.5" stroke-linecap="round"/>' +
+      // 近側三隻腳：自胸腹下緣彎折垂下，末端帶小爪
+      '<g fill="none" stroke="#171d2a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M38.5 28.5l5 5.4-1.2 6.4M33.5 30l.8 7.4-3.4 4.8M27.5 29.8l-4.4 6.2-6 2.6"/></g>' +
+      '<path d="M42.3 40.3l2 .8M42.3 40.3l.4 2.1M30.9 42.2l1.9 1M30.9 42.2l-.2 2.1M17.1 38.6l-2 .6M17.1 38.6l-1.2 1.8" stroke="#171d2a" stroke-width="1.1" stroke-linecap="round"/></svg>';
   }
-  // 蒼蠅錨點：交錯繞寵物與每一坨便便（便便位置與 renderPoops 的 spots 對齊）
-  function flySlots(n) {
-    var pet = ["left:16%;top:14%", "right:14%;top:20%", "left:21%;top:35%",
-               "right:19%;top:41%", "left:29%;top:7%", "right:27%;top:9%"];
-    var spots = [12, 78, 24], order = [], pi = 0, qi = 0;
+  // 蒼蠅飛行引擎：每隻獨立隨機飛行——隨機挑目標點（錨點周圍橢圓範圍，
+  // 錨點交錯在寵物與便便旁）、每段速度隨機（衝刺/巡航/慢漂）、
+  // 抵達後常停下來原地盤旋一會兒再竄出。不走固定圓圈軌道，
+  // 身體俯仰與翻身都由當下速度方向決定。
+  function flyAnchors(n) {
+    var pet = [[.13, .12], [.80, .18], [.18, .33], [.75, .39], [.26, .05], [.68, .07]];
+    var spots = [.10, .74, .22], order = [], pi = 0, qi = 0;
     while (order.length < n) {
       if (pi < pet.length) order.push(pet[pi++]);
       if (order.length >= n) break;
-      if (qi < S.poops && qi < spots.length) {
-        order.push("left:calc(" + spots[qi] + "% + 4px);bottom:calc(10% + 30px)");
-        qi++;
-      } else if (pi >= pet.length) break;
+      if (qi < S.poops && qi < spots.length) order.push([spots[qi++], .74]);
+      else if (pi >= pet.length) break;
     }
     return order.slice(0, n);
   }
+  var flyList = [], flyRaf = 0, flyLastT = 0;
+  var flyReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function flyRand(a, b) { return a + Math.random() * (b - a); }
+  function flyPickTarget(f, W, H) {
+    var ax = f.anchor[0] * W, ay = f.anchor[1] * H, a = Math.random() * Math.PI * 2,
+        r = Math.sqrt(Math.random());
+    f.tx = Math.max(2, Math.min(W - 48, ax + Math.cos(a) * r * 82));
+    f.ty = Math.max(2, Math.min(H - 38, ay + Math.sin(a) * r * 56));
+    // 每段速度隨機：衝刺 / 巡航 / 慢漂，忽快忽慢
+    var roll = Math.random();
+    f.speed = roll < .3 ? flyRand(225, 305) : roll < .75 ? flyRand(135, 190) : flyRand(68, 98);
+    f.resp = f.speed > 200 ? 3.4 : 2.3; // 衝刺轉向俐落，慢漂拖一點
+    f.legT = 0;
+    f.state = "fly";
+  }
+  function flyStep(f, dt, W, H) {
+    f.legT += dt;
+    if (f.state === "hover") {
+      // 停頓盤旋：繞著停下來的點畫小圈，圈速與半徑隨機
+      f.hoverT -= dt;
+      f.hoverA += f.hoverW * dt;
+      var hx = f.hoverX + Math.cos(f.hoverA) * f.hoverR,
+          hy = f.hoverY + Math.sin(f.hoverA) * f.hoverR * .72;
+      var nx = f.x + (hx - f.x) * Math.min(1, dt * 14),
+          ny = f.y + (hy - f.y) * Math.min(1, dt * 14);
+      f.vx = (nx - f.x) / dt; f.vy = (ny - f.y) / dt;
+      f.x = nx; f.y = ny;
+      if (f.hoverT <= 0) flyPickTarget(f, W, H);
+    } else {
+      var dx = f.tx - f.x, dy = f.ty - f.y, dist = Math.hypot(dx, dy) || 1;
+      // 接近目標減速（留一點過衝），途中偶爾突然加速或放慢
+      if (Math.random() < dt * .8) f.speed *= flyRand(.55, 1.65);
+      var arrive = Math.max(.3, Math.min(1, dist / 42));
+      var dvx = dx / dist * f.speed * arrive, dvy = dy / dist * f.speed * arrive;
+      // 隨機擾動：軌跡不規則，不走直線也不走圓
+      f.jx = (f.jx + flyRand(-1, 1) * dt * 260) * Math.pow(.12, dt);
+      f.jy = (f.jy + flyRand(-1, 1) * dt * 260) * Math.pow(.12, dt);
+      var k = Math.min(1, dt * f.resp);
+      f.vx += (dvx + f.jx - f.vx) * k;
+      f.vy += (dvy + f.jy - f.vy) * k;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (dist < 15 || f.legT > 3.2) {
+        if (Math.random() < .38) {
+          f.state = "hover";
+          f.hoverX = f.x; f.hoverY = f.y;
+          f.hoverR = flyRand(5, 11);
+          f.hoverW = flyRand(2.6, 5.2) * (Math.random() < .5 ? -1 : 1);
+          f.hoverA = Math.atan2(f.vy, f.vx);
+          f.hoverT = flyRand(.35, 1.05);
+        } else flyPickTarget(f, W, H);
+      }
+    }
+    // 不飛出舞台
+    f.x = Math.max(0, Math.min(W - 46, f.x));
+    f.y = Math.max(0, Math.min(H - 35, f.y));
+    // 朝向：由速度方向決定俯仰（正值低頭）與翻身，翻身平滑經過側身
+    var sp = Math.hypot(f.vx, f.vy);
+    if (sp > 14 && Math.abs(f.vx) > 9) f.face = f.vx > 0 ? 1 : -1;
+    var pitch = sp > 14 ? Math.max(-30, Math.min(30, Math.atan2(f.vy, Math.abs(f.vx)) * 180 / Math.PI)) : 0;
+    f.pitch += (pitch - f.pitch) * Math.min(1, dt * 9);
+    f.flip += (f.face - f.flip) * Math.min(1, dt * 11);
+    if (Math.abs(f.flip) < .12) f.flip = f.face * .12; // 側身只是一瞬，不卡住
+  }
+  function flyFrame(t) {
+    var layer = $("flyLayer"), W = layer.clientWidth, H = layer.clientHeight;
+    var dt = Math.min(.05, Math.max(.001, (t - flyLastT) / 1000 || .016));
+    flyLastT = t;
+    var alive = 0;
+    flyList.forEach(function (f) {
+      if (f.leaving) return;
+      alive++;
+      flyStep(f, dt, W, H);
+      f.el.style.transform = "translate(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) +
+        "px) rotate(" + (f.flip >= 0 ? f.pitch : -f.pitch).toFixed(1) +
+        "deg) scale(" + (f.flip * f.mag).toFixed(3) + "," + f.mag + ")";
+    });
+    flyRaf = alive ? requestAnimationFrame(flyFrame) : 0;
+  }
   function renderFlies() {
     var layer = $("flyLayer"), want = flyCount();
-    var active = layer.querySelectorAll(".fly:not(.leaving)");
-    if (active.length === want) return; // 數量沒變就不重建，繞飛不中斷
+    var active = flyList.filter(function (f) { return !f.leaving; });
+    if (active.length === want) return; // 數量沒變就不重建，飛行不中斷
     if (want > active.length) {
-      var slots = flySlots(want);
+      var anchors = flyAnchors(want), W = layer.clientWidth, H = layer.clientHeight;
+      var mags = [1, 1.07, .9, 1.03, .94, 1.1];
       for (var i = active.length; i < want; i++) {
-        var f = document.createElement("span");
-        f.className = "fly" + (i % 3 === 1 ? " v2" : i % 3 === 2 ? " v3" : "");
-        f.style.cssText = slots[i] + ";--fd:" + (2.3 + (i % 3) * .45) + "s;--fdelay:-" + (i * .57) + "s";
-        f.innerHTML = flySvg(i);
-        layer.appendChild(f);
+        var el = document.createElement("span");
+        el.className = "fly";
+        el.style.setProperty("--wd", flyRand(.058, .082).toFixed(3) + "s");
+        el.innerHTML = flySvg(i);
+        layer.appendChild(el);
+        var f = { el: el, anchor: anchors[i], mag: mags[i % 6] * flyRand(.96, 1.04),
+          x: anchors[i][0] * W + flyRand(-24, 24), y: anchors[i][1] * H + flyRand(-16, 16),
+          vx: 0, vy: 0, jx: 0, jy: 0, face: 1, flip: 1, pitch: 0,
+          state: "fly", legT: 0, leaving: false };
+        flyPickTarget(f, W, H);
+        if (flyReduced) { // 減少動態：靜置在錨點，不飛行
+          el.style.transform = "translate(" + (anchors[i][0] * W) + "px," + (anchors[i][1] * H) + "px)";
+        }
+        flyList.push(f);
       }
+      if (!flyRaf && !flyReduced) { flyLastT = performance.now(); flyRaf = requestAnimationFrame(flyFrame); }
     } else {
       // 洗澡清便便：多出來的往外飛散再移除，不瞬間消失
       for (var j = active.length - 1; j >= want; j--) {
-        (function (el, k) {
-          el.classList.add("leaving");
-          el.style.setProperty("--lx", (k % 2 ? -110 : 110) + "px");
-          setTimeout(function () { el.remove(); }, 760);
+        (function (f, k) {
+          f.leaving = true;
+          f.el.classList.add("leaving");
+          f.el.style.setProperty("--lx", (k % 2 ? -110 : 110) + "px");
+          f.el.style.setProperty("--lflip", k % 2 ? -1 : 1);
+          setTimeout(function () {
+            f.el.remove();
+            flyList = flyList.filter(function (g) { return g !== f; });
+          }, 760);
         })(active[j], j);
       }
     }
