@@ -1940,7 +1940,7 @@
         <div class="mag-tray turn" id="magTrayPlayer"><span class="mt-light" aria-hidden="true"></span><span class="mt-name">你</span><span class="mt-dots" id="magDotsPlayer" aria-label="你剩餘磁石"></span></div>
       </div>
       <div class="mag-board" id="magBoard" aria-label="磁力對決鐵粉盤，拖曳磁石移動，沿磁石周圍的圈滑動旋轉"></div>
-      <div class="game-status" id="magStatus">拖曳移動 · 繞著磁石畫圈旋轉 · 看鐵粉判斷磁極 · 邊緣碰到也算吸住</div>
+      <div class="game-status" id="magStatus">拖曳移動 · 繞著磁石畫圈旋轉 · 看鐵粉判斷磁極 · 異極吸住、同極彈開，整盤連鎖反應</div>
       <div class="mag-controls">
         <button class="btn mag-place" id="magPlace">放下磁石</button>
       </div>
@@ -2099,7 +2099,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v32", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v33", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4711,22 +4711,34 @@
 
   /* ---------- 磁力對決（成年解鎖） ----------
      墨色不規則磁石，不標 N/S：背景是鐵粉盤，放下（或拖曳）磁石時
-     鐵粉依磁場即時排列，玩家自己由鐵粉紋路判斷磁場與磁極——
-     異極之間鐵粉連成橋、同極之間鐵粉被推開留空隙。
+     鐵粉依磁場即時排列並遷移聚集，玩家自己由鐵粉紋路判斷磁場與
+     磁極——異極之間鐵粉連成橋、同極之間鐵粉被推開留空隙。
      每顆磁石磁力與磁場大小不同（四種強度：越大顆越強、磁場越廣，
      表面金屬光澤與礦物斑點也越明顯）。
-     雙方各 12 顆輪流放：異極太靠近、吸力壓過斥力，那顆和被吸住的
-     磁石先被吸到一起、迸出光環火花，再一起飛回放的人手上；
-     同極靠近則被推開。先把手上的磁石放完的人贏。
-     旋轉不用按鈕：手指沿磁石周圍的圈滑動就轉。
+     物理是相對的、整盤連鎖的：每顆磁石兩端是 N/S 磁極，任兩顆之間
+     四組磁極對逐一算力（異極相吸、同極相斥，作用力與反作用力相等），
+     力作用在磁極上所以還產生力矩——磁石會被拉近、推開、扭轉對齊
+     或扭開。桌面有靜摩擦：力太小只微微顫動，壓過摩擦才滑動；
+     大顆重的動得少、小顆輕的被推得遠。被推擠的磁石撞到下一顆、
+     或被推向異極吸住，都是連鎖反應，位置與角度的改變會留下來。
+     拖曳（或寵飛入）時手上磁石懸在盤面上方，力道較弱但一樣會
+     讓盤上磁石顫動、滑移、轉向，同極推開、異極拉近，貼上就黏住。
+     雙方各 12 顆輪流放：異極吸到接觸就黏成一串，迸出光環火花後
+     一起飛回放的人手上；同極接觸則彼此彈開。先把手上的磁石
+     放完的人贏。旋轉不用按鈕：手指沿磁石周圍的圈滑動就轉。
      寵的強度依養育型態：星辰型最會算安全落點與方向，
      肌肉型中等，慵懶型多半隨手放；照顧品質（careAvg）再微調。 */
   var MAG_EACH = 12;
-  var MAG_SNAP_D = 0.92;   // 異極距離小於 0.92×磁石寬×磁場係數 → 可能被吸走
-  var MAG_SNAP_THR = 0.08; // 吸力淨值要壓過斥力才吸走
-  var MAG_CHAIN_D = 1.02;  // 連鎖吸走的異極距離
+  var MAG_SNAP_D = 0.92;   // 寵評估落點用的異極危險距離（×磁石寬×磁場係數）
+  var MAG_SNAP_THR = 0.08; // 吸力淨值要壓過斥力才算吸住（接觸判定與寵評估共用）
   var MAG_OVERLAP_D = 0.55;
   var MAG_POLE_OFF = 0.30; // 磁極離中心 0.30×磁石寬
+  /* 物理常數（以磁石寬 W=72px 為基準，實際依 W 縮放）：
+     磁極對力 F = K·qa·qb/(d²+soft²)，同號相斥、異號相吸；
+     靜摩擦門檻讓遠處磁石只顫不動，近處壓過摩擦才滑移/吸住。 */
+  var MAG_K = 1050000, MAG_SOFT = 0.25;      // soft = 0.25×W
+  var MAG_STATIC_A = 110, MAG_KIN_DECEL = 95; // 靜摩擦門檻 / 動摩擦減速（px/s²，依 W 縮放）
+  var MAG_KIN_SCALE = 0.7;                    // 手持懸空時的力道比例（拖曳與寵飛入相同）
   /* 四種磁石：strength 磁力、field 磁場範圍、scale 體積，三者連動 */
   var MAG_TYPES = [
     { strength: 0.68, field: 0.76, scale: 0.87, weight: 0.30 },
@@ -4753,6 +4765,7 @@
     "M9 20Q14 6 32 7Q48 2 64 8Q84 4 92 16Q97 28 89 38Q93 52 74 56Q54 62 36 55Q16 58 9 44Q3 32 9 20Z"
   ];
   var mag = null, magGen = 0;
+  var magLoop = { raf: 0, last: 0 }; // 物理＋鐵粉的單一 rAF 迴圈
   function magForm() { return S.form || adultForm(); }
   function magSkill() {
     var f = magForm();
@@ -4804,7 +4817,11 @@
     var gen = magGen;
     return setTimeout(function () { if (gen === magGen && mag) fn(); }, ms);
   }
-  function magStop() { magGen++; mag = null; }
+  function magStop() {
+    magGen++; mag = null;
+    if (magLoop.raf) cancelAnimationFrame(magLoop.raf);
+    magLoop.raf = 0;
+  }
   var magReduced = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   /* 通用動畫器：逐幀更新位置＋重畫鐵粉，鐵粉跟著磁石一起動 */
@@ -4815,7 +4832,7 @@
       if (gen !== magGen || !mag) return;
       var t = Math.min(1, (now - t0) / dur);
       frame(t);
-      magDrawIron();
+      magDrawIron(0.016); // 鐵粉跟著移動中的磁石遷移重排
       if (t < 1) requestAnimationFrame(step);
       else if (done) done();
     }
@@ -4833,7 +4850,7 @@
     mag = { placed: [], hands: { player: MAG_EACH, pet: MAG_EACH },
             turn: Math.random() < 0.5 ? "player" : "pet",
             busy: false, over: false, moves: 0, held: null, aiPiece: null, uid: 0,
-            bw: 0, bh: 0, W: 72, dragging: false };
+            bw: 0, bh: 0, W: 72, dragging: false, aiApproach: false, settle: null };
     var board = $("magBoard");
     board.innerHTML = '<canvas class="mag-iron" id="magIron" aria-hidden="true"></canvas>' +
       '<div class="mag-ring" id="magRing"><span class="mr-knob"></span></div>';
@@ -4852,7 +4869,7 @@
     if (mag.turn === "player") magNewHeld();
     magSync();
     magStatus(mag.turn === "player"
-      ? "你先手：拖曳磁石、繞著它畫圈旋轉，看鐵粉判斷磁極"
+      ? "你先手：拖曳磁石、繞著它畫圈旋轉，看鐵粉判斷磁極；靠近時盤上磁石就會反應"
       : S.name + " 先手，看牠怎麼放……");
     requestAnimationFrame(magLayout);
     if (mag.turn === "pet") magTimer(magAiTurn, 1050);
@@ -4873,7 +4890,8 @@
     if (mag.held) magRenderPiece(mag.held);
     if (mag.aiPiece) magRenderPiece(mag.aiPiece);
     magHeldSync();
-    magDrawIron();
+    magDrawIron(0);
+    magLoopStart(); // 鐵粉遷移到目前磁場的分佈
   }
   window.addEventListener("resize", function () {
     if (overlayGame === "magnet") magLayout();
@@ -4882,8 +4900,10 @@
     var W = mag.W * (p.scale || 1), H = W * 0.64;
     p.el.style.width = W + "px"; p.el.style.height = H + "px";
     p.el.style.opacity = p.opacity == null ? "" : p.opacity;
-    p.el.style.transform = "translate(" + (p.x * mag.bw - W / 2) + "px," +
-      (p.y * mag.bh - H / 2) + "px) rotate(" + (p.angle * 180 / Math.PI) + "deg)" +
+    /* tremX/tremY/tremA：力道未壓過靜摩擦時的微顫（純視覺，不改位置） */
+    p.el.style.transform = "translate(" + (p.x * mag.bw - W / 2 + (p.tremX || 0)) + "px," +
+      (p.y * mag.bh - H / 2 + (p.tremY || 0)) + "px) rotate(" +
+      ((p.angle + (p.tremA || 0)) * 180 / Math.PI) + "deg)" +
       " scale(" + (p.animScale || 1) + "," + ((p.animScale || 1) * (p.sy || 1)) + ")";
   }
   function magMakePiece(owner, x, y, angle) {
@@ -4896,12 +4916,14 @@
     return { x: x, y: y, angle: angle, shape: shape, type: type,
              strength: t.strength, field: t.field, scale: t.scale,
              sy: 0.92 + Math.random() * 0.16, owner: owner, el: el,
-             animScale: 1, opacity: null, gone: false, pushes: 0 };
+             animScale: 1, opacity: null, gone: false,
+             vx: 0, vy: 0, va: 0, mass: t.scale * t.scale,
+             fxNet: 0, fyNet: 0, tremX: 0, tremY: 0, tremA: 0, cling: null };
   }
   function magNewHeld() {
     mag.held = magMakePiece("player", 0.5, 0.74, -0.35 + Math.random() * 0.7);
     mag.held.el.classList.add("held");
-    if (mag.bw) { magRenderPiece(mag.held); magHeldSync(); magDrawIron(); }
+    if (mag.bw) { magRenderPiece(mag.held); magHeldSync(); magLoopStart(); }
   }
   function magSync() {
     if (!mag) return;
@@ -4951,10 +4973,10 @@
     if (Math.hypot(A.x - B.x, A.y - B.y) > A.a + B.a + tol) return false;
     return magBoundaryIn(A, B, tol) || magBoundaryIn(B, A, tol);
   }
-  /* 兩顆磁石的磁力：異極相吸、同極相斥，距離越近越強；
-     磁力與磁場範圍依兩顆的強度型別縮放（強磁石吸得更遠、更用力）。
-     回傳最近異極距離、吸力淨值（正＝吸）、中心距、淨力向量、邊緣是否接觸，
-     以及依磁場係數縮放後的吸走/連鎖/重疊距離門檻。 */
+  /* 兩顆磁石的相對關係（給接觸吸住判定與寵評估落點用）：
+     回傳最近異極/同極距離、吸力淨值（正＝吸、負＝斥）、中心距、
+     邊緣是否接觸，以及依磁場係數縮放後的危險/重疊距離門檻。
+     真正的運動由下面的物理引擎逐幀算，這裡只做關係判讀。 */
   function magPair(cand, other) {
     var sFac = Math.sqrt((cand.strength || 1) * (other.strength || 1));
     var fFac = ((cand.field || 1) + (other.field || 1)) / 2;
@@ -4975,49 +4997,264 @@
              contact: magContact(cand, other),
              centerDist: Math.hypot((cand.x - other.x) * mag.bw, (cand.y - other.y) * mag.bh),
              snapD: MAG_SNAP_D * mag.W * fFac,
-             chainD: MAG_CHAIN_D * mag.W * fFac,
              overlapD: MAG_OVERLAP_D * mag.W *
                ((cand.scale || 1) + (other.scale || 1)) / 2 };
   }
-  /* 放下判定：異極太近且吸力壓過斥力 → 被吸走（含連鎖）；
-     沒被吸走但同極斥力強 → 被推開一小段。 */
-  function magSnapInfo(cand) {
-    var hit = [], overlap = false, fx = 0, fy = 0, nearest = Infinity;
-    var repel = 0, repelFrom = null;
-    mag.placed.forEach(function (q) {
-      if (q === cand) return;
-      var r = magPair(cand, q);
-      fx += r.fx; fy += r.fy;
-      nearest = Math.min(nearest, r.centerDist);
-      if (r.centerDist < r.overlapD) overlap = true;
-      /* 邊緣碰到就判定吸走（不看分數）；沒碰到才看異極吸力 */
-      if (r.contact || (r.minOpp < r.snapD && r.score > MAG_SNAP_THR)) hit.push(q);
-      /* 同極相斥：同極夠近且斥力壓過吸力。只看淨力向量會被遠端
-         異極的吸力抵消（正對同極時幾乎歸零），所以排斥用分數判定；
-         同極貼得越近，近場排斥越強（額外加權），不會貼臉沒反應。 */
-      var rep = -r.score +
-        Math.max(0, (mag.W * 0.35 - r.minSame) / (mag.W * 0.35)) * 0.35;
-      if (r.minSame < r.snapD * 1.15 && rep > repel && !r.contact &&
-          !(r.minOpp < r.snapD && r.score > MAG_SNAP_THR)) {
-        repel = rep; repelFrom = q;
+  /* ---------- 磁力物理引擎（相對作用＋連鎖反應） ----------
+     每顆磁石是自由剛體：位置、角度、速度、角速度、質量（∝體積²）。
+     任兩顆之間四組磁極對逐一算力，作用力與反作用力相等，所以
+     受影響的每一顆都會動：異極拉近、同極推開，力作用在磁極上
+     還產生力矩，磁石會扭轉對齊或扭開。桌面摩擦分靜/動：力未
+     壓過靜摩擦只微顫，壓過才滑移；滑移中撞到下一顆會推擠傳遞，
+     被推向異極就吸住——連鎖反應由此自然發生，不是腳本動畫。
+     kin 是手持磁石（拖曳中或寵飛入中）：位置由手指/動畫決定，
+     但它對盤上磁石的力照算（懸空力道 MAG_KIN_SCALE），盤上磁石
+     因此即時顫動、滑移、轉向；異極貼上接觸就黏住跟著走。 */
+  function magCharge(p) { return (p.strength || 1) * (0.8 + 0.2 * (p.field || 1)); }
+  function magPolePts(p) {
+    var cx = p.x * mag.bw, cy = p.y * mag.bh, q = magCharge(p);
+    var dx = Math.cos(p.angle) * MAG_POLE_OFF * mag.W * (p.scale || 1);
+    var dy = Math.sin(p.angle) * MAG_POLE_OFF * mag.W * (p.scale || 1);
+    return [{ x: cx + dx, y: cy + dy, q: q }, { x: cx - dx, y: cy - dy, q: -q }];
+  }
+  /* 橢圓在方向 (ux,uy) 上的支撐半徑（碰撞判定用） */
+  function magSupport(p, ux, uy) {
+    var e = magEllipse(p);
+    var lx = ux * e.cos + uy * e.sin, ly = -ux * e.sin + uy * e.cos;
+    return 1 / Math.sqrt((lx / e.a) * (lx / e.a) + (ly / e.b) * (ly / e.b));
+  }
+  function magBodies() {
+    var list = mag.placed.filter(function (p) { return !p.gone; });
+    if (mag.held) list.push(mag.held);
+    if (mag.aiPiece) list.push(mag.aiPiece);
+    return list;
+  }
+  function magIsKin(p, kin) {
+    return p === kin || (kin && p.cling && p.cling.to === kin);
+  }
+  /* 推進一小步物理；回傳這一步新成立的「接觸且吸力主導」連結
+     （settle 時是吸住判定，拖曳時是黏住判定）。 */
+  function magStep(dt, kin) {
+    var bodies = magBodies(), n = bodies.length, i, j;
+    var wFac = mag.W / 72, K = MAG_K * wFac * wFac, soft = MAG_SOFT * mag.W;
+    var staticA = MAG_STATIC_A * wFac, kinDecel = MAG_KIN_DECEL * wFac;
+    /* 黏住的磁石先跟上手指磁石的變換（位置與角度一起轉） */
+    if (kin) bodies.forEach(function (p) {
+      if (p.cling && p.cling.to === kin) {
+        var c = Math.cos(kin.angle), s = Math.sin(kin.angle);
+        p.x = kin.x + (p.cling.dx * c - p.cling.dy * s) / mag.bw;
+        p.y = kin.y + (p.cling.dx * s + p.cling.dy * c) / mag.bh;
+        p.angle = kin.angle + p.cling.da;
+        p.vx = kin.vx || 0; p.vy = kin.vy || 0; p.va = 0;
       }
     });
-    if (hit.length) { // 連鎖：被吸走的磁石再拉走旁邊吸力夠強的
-      var changed = true;
-      while (changed) {
-        changed = false;
-        mag.placed.forEach(function (q) {
-          if (q === cand || hit.indexOf(q) >= 0) return;
-          var pulled = hit.concat([cand]).some(function (h) {
-            var r = magPair(h, q);
-            return r.contact || (r.minOpp < r.chainD && r.score > 0.1);
-          });
-          if (pulled) { hit.push(q); changed = true; }
+    var F = bodies.map(function () { return { fx: 0, fy: 0, t: 0 }; });
+    var poles = bodies.map(magPolePts);
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var A = bodies[i], B = bodies[j];
+      var scale = (A === kin || B === kin) ? MAG_KIN_SCALE : 1;
+      poles[i].forEach(function (a) {
+        poles[j].forEach(function (b) {
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy + soft * soft;
+          /* 同號（同極）力沿遠離方向＝相斥；異號沿靠近方向＝相吸 */
+          var m = K * a.q * b.q * scale / (d2 * Math.sqrt(d2));
+          var fx = dx * m, fy = dy * m;
+          var fl = Math.hypot(fx, fy), cap = 1150 * wFac * wFac;
+          if (fl > cap) { fx *= cap / fl; fy *= cap / fl; }
+          F[i].fx += fx; F[i].fy += fy;
+          F[i].t += (a.x - A.x * mag.bw) * fy - (a.y - A.y * mag.bh) * fx;
+          F[j].fx -= fx; F[j].fy -= fy;
+          F[j].t += (b.x - B.x * mag.bw) * (-fy) - (b.y - B.y * mag.bh) * (-fx);
         });
+      });
+      /* 已吸成一串的磁石彼此黏著：接觸距離外有彈簧拉回，不會散開 */
+      var st = mag.settle;
+      if (st && st.phase === "cling" && st.cluster &&
+          st.cluster.indexOf(A) >= 0 && st.cluster.indexOf(B) >= 0) {
+        var cdx = (B.x - A.x) * mag.bw, cdy = (B.y - A.y) * mag.bh;
+        var cd = Math.hypot(cdx, cdy) || 1;
+        var target = magSupport(A, cdx / cd, cdy / cd) +
+                     magSupport(B, cdx / cd, cdy / cd);
+        if (cd > target) {
+          var pull = Math.min(2600 * wFac, (cd - target) * 90 * wFac);
+          F[i].fx += cdx / cd * pull * A.mass; F[i].fy += cdy / cd * pull * A.mass;
+          F[j].fx -= cdx / cd * pull * B.mass; F[j].fy -= cdy / cd * pull * B.mass;
+        }
       }
     }
-    return { hit: hit, overlap: overlap, fx: fx, fy: fy, nearest: nearest,
-             repel: repel, repelFrom: repelFrom };
+    /* 積分：靜摩擦門檻、動摩擦、角摩擦、競技場牆面反彈 */
+    bodies.forEach(function (p, idx) {
+      if (magIsKin(p, kin)) { p.fxNet = 0; p.fyNet = 0; return; }
+      var ax = F[idx].fx / p.mass, ay = F[idx].fy / p.mass;
+      p.fxNet = ax; p.fyNet = ay;
+      var ea = mag.W * 0.48 * (p.scale || 1), eb = mag.W * 0.305 * (p.scale || 1);
+      var inertia = p.mass * (ea * ea + eb * eb) / 4 * 1.7;
+      var aa = F[idx].t / inertia;
+      var sp = Math.hypot(p.vx, p.vy), aMag = Math.hypot(ax, ay);
+      if (sp < 7 * wFac && aMag < staticA) { p.vx *= 0.6; p.vy *= 0.6; }
+      else {
+        p.vx += ax * dt; p.vy += ay * dt;
+        var s2 = Math.hypot(p.vx, p.vy);
+        if (s2 > 0) {
+          var dec = Math.min(s2, kinDecel * dt);
+          p.vx -= p.vx / s2 * dec; p.vy -= p.vy / s2 * dec;
+        }
+        var damp = Math.exp(-1.7 * dt); p.vx *= damp; p.vy *= damp;
+      }
+      if (Math.abs(p.va) < 0.08 && Math.abs(aa) < 5) p.va *= 0.6;
+      else {
+        p.va += aa * dt;
+        p.va *= Math.exp(-(Math.abs(p.va) < 0.35 ? 10 : 6.2) * dt);
+        p.va = clamp(p.va, -2.6, 2.6);
+      }
+      var vmax = 520 * wFac, s3 = Math.hypot(p.vx, p.vy);
+      if (s3 > vmax) { p.vx *= vmax / s3; p.vy *= vmax / s3; }
+      p.x += p.vx * dt / mag.bw; p.y += p.vy * dt / mag.bh;
+      p.angle += p.va * dt;
+      var nx = (p.x - 0.5) / 0.455, ny = (p.y - 0.5) / 0.455;
+      var r = Math.hypot(nx, ny);
+      if (r > 1) {
+        nx /= r; ny /= r;
+        p.x = 0.5 + nx * 0.455; p.y = 0.5 + ny * 0.455;
+        var vn = p.vx * nx + p.vy * ny;
+        if (vn > 0) { p.vx -= 1.35 * vn * nx; p.vy -= 1.35 * vn * ny; p.va *= 0.6; }
+      }
+    });
+    /* 碰撞：橢圓支撐半徑判定，分離＋衝量交換（依質量分配），
+       切向摩擦帶出旋轉——推擠連鎖靠這裡傳遞。 */
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var P = bodies[i], Q = bodies[j];
+      var dx2 = (Q.x - P.x) * mag.bw, dy2 = (Q.y - P.y) * mag.bh;
+      var d = Math.hypot(dx2, dy2) || 0.001, ux = dx2 / d, uy = dy2 / d;
+      var rr = magSupport(P, ux, uy) + magSupport(Q, ux, uy);
+      if (d >= rr) continue;
+      var pen = rr - d;
+      var ima = magIsKin(P, kin) ? 0 : 1 / P.mass;
+      var imb = magIsKin(Q, kin) ? 0 : 1 / Q.mass;
+      var tot = ima + imb;
+      if (!tot) continue;
+      P.x -= ux * pen * ima / tot / mag.bw; P.y -= uy * pen * ima / tot / mag.bh;
+      Q.x += ux * pen * imb / tot / mag.bw; Q.y += uy * pen * imb / tot / mag.bh;
+      var rvx = Q.vx - P.vx, rvy = Q.vy - P.vy, vn2 = rvx * ux + rvy * uy;
+      if (vn2 < 0) {
+        var imp = -(1 + 0.35) * vn2 / tot;
+        if (ima) { P.vx -= imp * ima * ux; P.vy -= imp * ima * uy; }
+        if (imb) { Q.vx += imp * imb * ux; Q.vy += imp * imb * uy; }
+        var vt = rvx * (-uy) + rvy * ux;
+        if (ima) P.va += vt * 0.004;
+        if (imb) Q.va -= vt * 0.004;
+      }
+    }
+    /* 接觸吸住連結：邊緣碰到且吸力主導才吸住；同極接觸吸力不主導，
+       由上面的斥力把彼此彈開——邊緣碰到一定有判定，方向看磁極。 */
+    var links = [];
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var U = bodies[i], V = bodies[j];
+      var cdist = Math.hypot((U.x - V.x) * mag.bw, (U.y - V.y) * mag.bh);
+      if (cdist > mag.W * 1.3) continue;
+      var pr = magPair(U, V);
+      if (pr.contact && pr.score > MAG_SNAP_THR) links.push([U, V]);
+    }
+    return links;
+  }
+  /* 手上磁石感受到的淨力（拖曳手感）＋最近距離/重疊判讀 */
+  function magProbe(cand) {
+    var wFac = mag.W / 72, K = MAG_K * wFac * wFac, soft = MAG_SOFT * mag.W;
+    var fx = 0, fy = 0, nearest = Infinity, overlap = false;
+    var cp = magPolePts(cand);
+    mag.placed.forEach(function (q) {
+      if (q === cand || q.gone || q.cling) return;
+      var pr = magPair(cand, q);
+      nearest = Math.min(nearest, pr.centerDist);
+      if (pr.centerDist < pr.overlapD) overlap = true;
+      magPolePts(q).forEach(function (b) {
+        cp.forEach(function (a) {
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy + soft * soft;
+          var m = K * a.q * b.q * MAG_KIN_SCALE / (d2 * Math.sqrt(d2));
+          fx += dx * m; fy += dy * m;
+        });
+      });
+    });
+    return { ax: fx / cand.mass, ay: fy / cand.mass,
+             nearest: nearest, overlap: overlap };
+  }
+  function magAnyMoving() {
+    return mag.placed.some(function (p) {
+      return !p.gone && (Math.hypot(p.vx, p.vy) > 8 || Math.abs(p.va) > 0.1);
+    });
+  }
+  /* 微顫：力道接近靜摩擦門檻時磁石先抖起來，玩家看得出哪邊在拉/推 */
+  function magTremble(now) {
+    var wFac = mag.W / 72;
+    magBodies().forEach(function (p) {
+      var a = Math.hypot(p.fxNet || 0, p.fyNet || 0);
+      var sp = Math.hypot(p.vx || 0, p.vy || 0);
+      if (sp < 10 * wFac && a > 26 * wFac && !p.cling) {
+        var amp = Math.min(2.4, (a - 26 * wFac) / (70 * wFac));
+        var ph = p.x * 37 + p.y * 53;
+        p.tremX = p.fxNet / a * amp * Math.sin(now * 0.085 + ph);
+        p.tremY = p.fyNet / a * amp * Math.sin(now * 0.085 + ph);
+        p.tremA = amp * 0.009 * Math.sin(now * 0.11 + ph);
+      } else { p.tremX = 0; p.tremY = 0; p.tremA = 0; }
+    });
+  }
+  function magRenderAll() {
+    mag.placed.forEach(magRenderPiece);
+    if (mag.held) magRenderPiece(mag.held);
+    if (mag.aiPiece) magRenderPiece(mag.aiPiece);
+    magHeldSync();
+  }
+  /* 拖曳/飛入時異極貼上就黏住：黏住的磁石跟著手持磁石走，
+     它再吸住旁邊的也一起黏（連鎖黏附），放下時整串一起判定。 */
+  function magFormClings(kin, links) {
+    links.forEach(function (link) {
+      var a = link[0], b = link[1], other = null;
+      if (magIsKin(a, kin) && !magIsKin(b, kin)) other = b;
+      else if (magIsKin(b, kin) && !magIsKin(a, kin)) other = a;
+      if (!other || other.cling || mag.placed.indexOf(other) < 0) return;
+      var dx = (other.x - kin.x) * mag.bw, dy = (other.y - kin.y) * mag.bh;
+      var c = Math.cos(-kin.angle), s = Math.sin(-kin.angle);
+      other.cling = { to: kin, dx: dx * c - dy * s, dy: dx * s + dy * c,
+                      da: other.angle - kin.angle };
+      other.vx = 0; other.vy = 0; other.va = 0;
+      magBurst(other.x, other.y, mag.W * 0.85);
+      beep(1568, 0.09);
+      if (navigator.vibrate) navigator.vibrate(20);
+      magStatus("黏住了！異極貼上就吸成一串，放下會一起回到手上");
+    });
+  }
+  /* 物理＋鐵粉共用迴圈：拖曳、寵飛入、放下結算、滑移未停、
+     鐵粉遷移中，任一成立就持續逐幀推進；全靜止就停，不耗電。 */
+  function magLoopStart() {
+    if (magLoop.raf || !mag) return;
+    magLoop.last = performance.now();
+    magLoop.raf = requestAnimationFrame(magLoopFrame);
+  }
+  function magLoopFrame(now) {
+    magLoop.raf = 0;
+    if (!mag || overlayGame !== "magnet" || !mag.bw) return;
+    var dt = clamp((now - magLoop.last) / 1000, 0.001, 0.033);
+    magLoop.last = now;
+    if (mag.settle) { magSettleFrame(dt, now); return; }
+    var kin = mag.dragging && mag.held ? mag.held
+            : mag.aiApproach && mag.aiPiece ? mag.aiPiece : null;
+    if (kin || magAnyMoving()) {
+      var sub = 3, links = [];
+      for (var i = 0; i < sub; i++) links = links.concat(magStep(dt / sub, kin));
+      if (kin) magFormClings(kin, links);
+    }
+    magTremble(now);
+    magRenderAll();
+    magDrawIron(dt);
+    if (mag.dragging || mag.aiApproach || magAnyMoving() || ironMoving > 0.02)
+      magLoopStart();
+    else {
+      magBodies().forEach(function (p) { p.tremX = 0; p.tremY = 0; p.tremA = 0; });
+      magRenderAll();
+      magDrawIron(0);
+    }
   }
   /* 旋轉圈同步：圈繞著手上磁石，把手在目前方向上；
      手指沿圈滑動旋轉，不需要旋轉按鈕。 */
@@ -5038,22 +5275,23 @@
     ring.classList.add("on");
   }
   /* ---------- 鐵粉盤 ----------
-     鐵粉是固定灑在盤面上的小段：沒有磁場時方向隨機、淡淡的；
-     磁石靠近時依偶極磁場方向排列、變長變亮——異極之間連成橋、
-     同極之間被推開、磁極附近最密最亮。手上與移動中的磁石也算，
-     拖曳/旋轉時即時預覽，玩家靠紋路判斷磁極再決定放不放。 */
-  var ironPts = null, ironQueued = false;
+     鐵粉是灑在盤面上的小段粒子，有自己的位置與速度：沒有磁場時
+     散亂淡淡的；磁場出現時一邊沿磁場線排列、變長變亮，一邊被
+     拉向磁場強處遷移聚集——異極之間連成橋、同極之間中點磁場
+     抵消，鐵粉被拉向兩邊留出空隙、磁極附近最密最亮。磁石移動
+     或被吸走後，鐵粉流動重排、慢慢放鬆回散亂。手上與移動中的
+     磁石也算，拖曳/旋轉時即時預覽，玩家靠紋路判斷磁極。 */
+  var ironPts = null, ironMoving = 0;
   function magIronInit() {
     if (ironPts) return;
     ironPts = [];
     var nx = 30, ny = 38, i, j;
     for (i = 0; i < nx; i++) for (j = 0; j < ny; j++) {
-      ironPts.push({
-        x: (i + 0.5 + (Math.random() - 0.5) * 0.8) / nx,
-        y: (j + 0.5 + (Math.random() - 0.5) * 0.8) / ny,
-        a0: Math.random() * Math.PI,
-        len: 0.75 + Math.random() * 0.55
-      });
+      var hx = (i + 0.5 + (Math.random() - 0.5) * 0.8) / nx;
+      var hy = (j + 0.5 + (Math.random() - 0.5) * 0.8) / ny;
+      ironPts.push({ x: hx, y: hy, hx: hx, hy: hy, vx: 0, vy: 0,
+                     a0: Math.random() * Math.PI,
+                     len: 0.75 + Math.random() * 0.55 });
     }
   }
   function magFieldSources() {
@@ -5062,12 +5300,8 @@
     if (mag.aiPiece) list.push(mag.aiPiece);
     return list;
   }
-  function magQueueIron() {
-    if (ironQueued) return;
-    ironQueued = true;
-    requestAnimationFrame(function () { ironQueued = false; magDrawIron(); });
-  }
-  function magDrawIron() {
+  function magQueueIron() { magLoopStart(); }
+  function magDrawIron(dt) {
     if (!mag || !mag.bw || !mag.bh) return;
     var canvas = $("magIron");
     if (!canvas || !canvas.width) return;
@@ -5077,22 +5311,52 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, mag.bw, mag.bh);
     var light = document.documentElement.dataset.mode === "light";
-    /* 磁極清單：N 極電荷 +strength、S 極 -strength */
+    /* 磁極清單：N 極電荷 +q、S 極 -q（q 含強度與磁場係數） */
     var poles = [];
     magFieldSources().forEach(function (p) {
-      var pp = magPoles(p);
-      poles.push({ x: pp[0].x, y: pp[0].y, q: p.strength || 1 });
-      poles.push({ x: pp[1].x, y: pp[1].y, q: -(p.strength || 1) });
+      var pp = magPolePts(p);
+      poles.push(pp[0]); poles.push(pp[1]);
     });
     var buckets = [[], [], [], []];
+    var maxSpeed = 0;
     ironPts.forEach(function (pt) {
       var px = pt.x * mag.bw, py = pt.y * mag.bh;
-      var fx = 0, fy = 0, i, dx, dy, d2, den;
+      var fx = 0, fy = 0, mx = 0, my = 0, i, dx, dy, d2, den;
+      var jxx = 0, jxy = 0, jyy = 0; // 磁場梯度張量（遷移用）
       for (i = 0; i < poles.length; i++) {
         dx = px - poles[i].x; dy = py - poles[i].y;
         d2 = dx * dx + dy * dy + 210; // 正則化：貼著磁極不爆衝
         den = poles[i].q / (d2 * Math.sqrt(d2));
         fx += dx * den; fy += dy * den;
+        var inv5 = den / (poles[i].q * d2);
+        jxx += poles[i].q * (den / poles[i].q - 3 * dx * dx * inv5);
+        jxy += poles[i].q * (-3 * dx * dy * inv5);
+        jyy += poles[i].q * (den / poles[i].q - 3 * dy * dy * inv5);
+      }
+      /* 遷移：感應偶極受力 ∝ ∇(B²)，往磁場強處聚集。
+         異極之間磁場強，鐵粉被拉向橋面連成橋；同極之間中點
+         磁場抵消為零又不穩定，鐵粉散向兩極留出空隙。 */
+      mx = 9000000000 * (jxx * fx + jxy * fy);
+      my = 9000000000 * (jxy * fx + jyy * fy);
+      if (dt > 0) {
+        /* 回家彈簧＋阻尼：沒有磁場時放鬆回原本灑落的位置 */
+        mx += (pt.hx * mag.bw - px) * 22;
+        my += (pt.hy * mag.bh - py) * 22;
+        pt.vx = (pt.vx + mx * dt) * Math.exp(-6 * dt);
+        pt.vy = (pt.vy + my * dt) * Math.exp(-6 * dt);
+        var spd = Math.hypot(pt.vx, pt.vy);
+        if (spd > 95) { pt.vx *= 95 / spd; pt.vy *= 95 / spd; spd = 95; }
+        maxSpeed = Math.max(maxSpeed, spd);
+        pt.x += pt.vx * dt / mag.bw;
+        pt.y += pt.vy * dt / mag.bh;
+        /* 遷移距離上限：聚集但不全部塌到磁極上 */
+        var ox = (pt.x - pt.hx) * mag.bw, oy = (pt.y - pt.hy) * mag.bh;
+        var od = Math.hypot(ox, oy);
+        if (od > 16) {
+          pt.x = pt.hx + ox / od * 16 / mag.bw;
+          pt.y = pt.hy + oy / od * 16 / mag.bh;
+        }
+        px = pt.x * mag.bw; py = pt.y * mag.bh;
       }
       var m = Math.hypot(fx, fy);
       var t = m / (m + 0.00034); // 磁場強度正規化 0..1
@@ -5109,6 +5373,7 @@
       buckets[b].push(px - ux * len / 2, py - uy * len / 2,
                       px + ux * len / 2, py + uy * len / 2);
     });
+    if (dt > 0) ironMoving = maxSpeed;
     var alphas = [0.16, 0.36, 0.60, 0.88], widths = [1, 1.15, 1.4, 1.7];
     ctx.lineCap = "round";
     for (var b = 0; b < 4; b++) {
@@ -5146,20 +5411,30 @@
                w: rect.width, h: rect.height };
     }
     function moveHeldTo(pos) {
+      var prevX = mag.held.x * mag.bw, prevY = mag.held.y * mag.bh;
+      var now = performance.now();
       mag.held.x = pos.x / pos.w + drag.offX;
       mag.held.y = pos.y / pos.h + drag.offY;
       magClampArena(mag.held);
-      // 磁力拉扯感：靠近異極被吸過去、靠近同極被推開，手感就是物理
+      /* 磁力拉扯感：手上磁石感受到的淨力就是盤上磁石受力的反作用——
+         靠近異極被吸過去、靠近同極被推開，推力與吸力同量級。
+         同時物理迴圈讓盤上磁石相對反應（顫動/滑移/轉向/黏住）。 */
       if (mag.placed.length) {
-        var info = magSnapInfo(mag.held);
-        var fx = info.fx * 17, fy = info.fy * 17;
+        var probe = magProbe(mag.held);
+        var fx = probe.ax * 0.055, fy = probe.ay * 0.055;
         var len = Math.hypot(fx, fy);
-        if (len > 21) { fx *= 21 / len; fy *= 21 / len; }
+        if (len > 26) { fx *= 26 / len; fy *= 26 / len; }
         mag.held.x += fx / mag.bw; mag.held.y += fy / mag.bh;
         magClampArena(mag.held);
-        if (len > 15 && navigator.vibrate) navigator.vibrate(8);
+        if (len > 17 && navigator.vibrate) navigator.vibrate(8);
       }
-      magRenderPiece(mag.held); magHeldSync(); magQueueIron();
+      if (drag.lastT) {
+        var dt = Math.max(8, now - drag.lastT) / 1000;
+        mag.held.vx = (mag.held.x * mag.bw - prevX) / dt;
+        mag.held.vy = (mag.held.y * mag.bh - prevY) / dt;
+      }
+      drag.lastT = now;
+      magRenderAll(); magLoopStart();
     }
     board.addEventListener("pointerdown", function (e) {
       if (!canDrag() || drag) return;
@@ -5175,9 +5450,10 @@
         drag = { id: e.pointerId, mode: "move",
                  offX: d <= bodyR ? mag.held.x - pos.x / pos.w : 0,
                  offY: d <= bodyR ? mag.held.y - pos.y / pos.h : 0 };
-        moveHeldTo(pos);
       }
       mag.dragging = true;
+      if (drag.mode === "move") moveHeldTo(pos);
+      magLoopStart();
       try { board.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
       e.preventDefault();
     });
@@ -5195,14 +5471,18 @@
           drag.lastTick = mag.held.angle;
           if (navigator.vibrate) navigator.vibrate(4);
         }
-        magRenderPiece(mag.held); magHeldSync(); magQueueIron();
+        magRenderAll(); magLoopStart();
       } else moveHeldTo(pos);
       e.preventDefault();
     });
     ["pointerup", "pointercancel"].forEach(function (ev) {
       board.addEventListener(ev, function (e) {
         if (drag && e.pointerId === drag.id) drag = null;
-        if (mag) mag.dragging = false;
+        if (mag) {
+          mag.dragging = false;
+          if (mag.held) { mag.held.vx = 0; mag.held.vy = 0; }
+          magLoopStart(); // 被推擠的磁石滑到停、鐵粉放鬆，都由迴圈收尾
+        }
       });
     });
   })();
@@ -5223,7 +5503,13 @@
     else if (e.key === "Enter" && e.target === document.body) magResolve("player", mag.held);
     else used = false;
     if (used) {
-      magClampArena(mag.held); magRenderPiece(mag.held); magHeldSync(); magQueueIron();
+      magClampArena(mag.held); magRenderAll();
+      /* 鍵盤移動也算手持：短暫啟動物理，盤上磁石一樣相對反應 */
+      mag.dragging = true; magLoopStart();
+      clearTimeout(mag.kbTimer);
+      mag.kbTimer = setTimeout(function () {
+        if (mag) { mag.dragging = false; magLoopStart(); }
+      }, 380);
       e.preventDefault();
     }
   });
@@ -5253,10 +5539,19 @@
       setTimeout(function (e) { e.remove(); }, 720, sp);
     }
   }
-  /* 放下一顆：判定吸走／推開／安全，然後換手或結束 */
-  function magResolve(who, piece, force) {
-    var info = magSnapInfo(piece);
-    if (!force && who === "player" && info.overlap && !info.hit.length) {
+  /* 放下一顆：整盤進入物理結算——新磁石與盤上每一顆相對作用，
+     吸近、推開、扭轉、推擠連鎖都逐幀發生，直到全盤靜止或
+     異極接觸吸成一串。吸住的整串飛回放的人手上；沒吸住的
+     位移與轉向就留在盤面上，成為下一手的局面。 */
+  function magResolve(who, piece) {
+    var probe = magProbe(piece);
+    var clung = mag.placed.filter(function (p) { return p.cling && p.cling.to === piece; });
+    var willSnap = clung.length > 0 || mag.placed.some(function (q) {
+      if (q === piece || q.gone) return false;
+      var pr = magPair(piece, q);
+      return pr.contact && pr.score > MAG_SNAP_THR;
+    });
+    if (who === "player" && probe.overlap && !willSnap) {
       beep(330, 0.12);
       magStatus("太擠了，跟場上的磁石重疊，換個位置或轉個方向");
       petReact("gamePetImg", "gamePetLine", "normal",
@@ -5267,65 +5562,181 @@
     mag.hands[who]--;
     if (who === "player") mag.held = null;
     if (mag.aiPiece === piece) mag.aiPiece = null;
+    mag.dragging = false; mag.aiApproach = false;
     piece.owner = who;
     piece.el.classList.remove("held");
+    piece.vx = (piece.vx || 0) * 0.35; piece.vy = (piece.vy || 0) * 0.35;
+    clung.forEach(function (p) { p.cling = null; });
     mag.placed.push(piece);
-    magRenderPiece(piece); magHeldSync(); magSync(); magDrawIron();
+    magRenderAll(); magSync();
     beep(who === "player" ? 880 : 660, 0.08);
-    if (info.hit.length) { magSnapRitual(who, piece, info.hit); return; }
-    /* 同極相斥：先被推開一段（帶回彈），鐵粉跟著動，推完再驗一次吸力。
-       推開距離依排斥強度；方向用淨力，淨力被抵消時用遠離對方中心。 */
-    if (info.repel > 0.10 && piece.pushes < 2) {
-      piece.pushes++;
-      var push = clamp(9 + info.repel * 52, 11, 27);
-      var dirX = info.fx, dirY = info.fy, dirLen = Math.hypot(dirX, dirY);
-      if (dirLen < 0.03 && info.repelFrom) {
-        dirX = (piece.x - info.repelFrom.x) * mag.bw;
-        dirY = (piece.y - info.repelFrom.y) * mag.bh;
-        dirLen = Math.hypot(dirX, dirY) || 1;
-      }
-      var sx = piece.x, sy = piece.y, sa = piece.angle;
-      var tx = sx + dirX / dirLen * push / mag.bw;
-      var ty = sy + dirY / dirLen * push / mag.bh;
-      var probe = { x: tx, y: ty }; magClampArena(probe); tx = probe.x; ty = probe.y;
-      magStatus("同極相斥，磁石被推開了");
-      beep(520, 0.1);
-      magBurst(sx, sy, mag.W * 0.9, "rgba(125,211,252,.9)");
-      magAnimate(480, function (t) {
-        var e = easeOutBack(t);
-        piece.x = sx + (tx - sx) * e;
-        piece.y = sy + (ty - sy) * e;
-        piece.angle = sa + Math.sin(t * Math.PI) * 0.09;
-        magRenderPiece(piece);
-      }, function () {
-        piece.angle = sa; magRenderPiece(piece);
-        var again = magSnapInfo(piece);
-        if (again.hit.length) {
-          // 推開後反而被異極吸住：比照吸走處理（這顆還沒換手）
-          mag.placed.splice(mag.placed.indexOf(piece), 1);
-          mag.hands[who]++; mag.moves--;
-          magResolve(who, piece, true);
+    var minScore = Infinity;
+    mag.placed.forEach(function (q) {
+      if (q !== piece) minScore = Math.min(minScore, magPair(piece, q).score);
+    });
+    mag.settle = {
+      who: who, piece: piece, t: 0, quiet: 0, phase: "settle",
+      cluster: null, clingT: 0, rounds: 0,
+      forced: clung.length ? clung.concat([piece]) : [],
+      minScore: minScore, nearest: probe.nearest,
+      start: mag.placed.map(function (p) {
+        return { p: p, x: p.x, y: p.y, a: p.angle };
+      })
+    };
+    magStatus("放下了——看整盤磁石怎麼反應……");
+    if (magReduced) {
+      var guard = 0;
+      while (mag.settle && guard++ < 600) magSettleFrame(1 / 60, performance.now());
+    } else magLoopStart();
+  }
+  /* 由吸住連結找出整串（連通元件）；連鎖造成兩處同時吸住就一起算 */
+  function magClusterFromLinks(links, forced) {
+    var inCluster = [], changed = true;
+    links.forEach(function (link) {
+      if (inCluster.indexOf(link[0]) < 0) inCluster.push(link[0]);
+      if (inCluster.indexOf(link[1]) < 0) inCluster.push(link[1]);
+    });
+    if (forced && forced.length) {
+      var touches = forced.some(function (p) { return inCluster.indexOf(p) >= 0; });
+      if (touches || !inCluster.length)
+        forced.forEach(function (p) {
+          if (inCluster.indexOf(p) < 0) inCluster.push(p);
+        });
+    }
+    return inCluster.length >= 2 ? inCluster : null;
+  }
+  function magSettleFrame(dt, now) {
+    var st = mag.settle;
+    if (!st) return;
+    st.t += dt;
+    var links = [], sub = 4, i;
+    for (i = 0; i < sub; i++) links = links.concat(magStep(dt / sub, null));
+    magTremble(now);
+    magRenderAll();
+    if (!magReduced) magDrawIron(dt);
+    if (st.phase === "settle") {
+      var cluster = magClusterFromLinks(links, st.forced);
+      if (cluster) {
+        st.phase = "cling"; st.cluster = cluster; st.clingT = 0;
+        var cx = 0, cy = 0;
+        cluster.forEach(function (p) { cx += p.x; cy += p.y; });
+        magBurst(cx / cluster.length, cy / cluster.length, mag.W * 1.1);
+        beep(1245, 0.1);
+        if (navigator.vibrate) navigator.vibrate(24);
+        magStatus(cluster.length >= 3
+          ? "連鎖吸住！一串 " + cluster.length + " 顆黏在一起了"
+          : "吸住了！異極貼上就成串");
+      } else {
+        var wFac = mag.W / 72, maxSp = 0, maxVa = 0;
+        mag.placed.forEach(function (p) {
+          if (p.gone) return;
+          maxSp = Math.max(maxSp, Math.hypot(p.vx, p.vy));
+          maxVa = Math.max(maxVa, Math.abs(p.va));
+        });
+        if (maxSp < 9 * wFac && maxVa < 0.09) st.quiet += dt;
+        else st.quiet = 0;
+        if ((st.t > 0.55 && st.quiet > 0.3) || st.t > 2.6) {
+          mag.settle = null;
+          magSettleDone(st);
           return;
         }
-        magAfterTurn(who);
+      }
+    } else { /* cling：整串黏著，旁邊被拉進來接觸的也加入連鎖 */
+      st.clingT += dt;
+      links.forEach(function (link) {
+        var aIn = st.cluster.indexOf(link[0]) >= 0;
+        var bIn = st.cluster.indexOf(link[1]) >= 0;
+        if (aIn && !bIn) st.cluster.push(link[1]);
+        else if (bIn && !aIn) st.cluster.push(link[0]);
       });
-      return;
+      if (st.clingT >= 0.34) {
+        var who = st.who, taken = st.cluster.slice(), rounds = st.rounds;
+        mag.settle = null;
+        magSnapRitual(who, taken, function () {
+          /* 整串飛走後，盤上被擾動的磁石可能再連鎖吸住：續結算 */
+          var again = magAnyMoving() || mag.placed.some(function (p, i2) {
+            return mag.placed.slice(i2 + 1).some(function (q) {
+              if (Math.hypot((p.x - q.x) * mag.bw, (p.y - q.y) * mag.bh) >
+                  mag.W * 1.3) return false;
+              var pr = magPair(p, q);
+              return pr.contact && pr.score > MAG_SNAP_THR;
+            });
+          });
+          if (again && rounds < 3 && mag.placed.length >= 2) {
+            mag.settle = {
+              who: who, piece: null, t: 0, quiet: 0, phase: "settle",
+              cluster: null, clingT: 0, rounds: rounds + 1, forced: [],
+              minScore: 0, nearest: Infinity,
+              start: mag.placed.map(function (p) {
+                return { p: p, x: p.x, y: p.y, a: p.angle };
+              })
+            };
+            magStatus("還有連鎖反應，磁石還在互相拉扯……");
+            if (magReduced) {
+              var guard = 0;
+              while (mag.settle && guard++ < 600)
+                magSettleFrame(1 / 60, performance.now());
+            } else magLoopStart();
+          } else magAfterTurn(who);
+        });
+        return;
+      }
     }
-    magStatus(who === "player" ? "放好了，安全！" : S.name + " 放好了，換你了");
-    if (info.nearest < mag.W * 1.5) magBurst(piece.x, piece.y, mag.W * 0.7, "rgba(203,213,225,.55)");
-    if (who === "player" && info.nearest < mag.W * 1.35)
-      petReact("gamePetImg", "gamePetLine", "normal",
-        "好險，差一點就吸住了……你很會算喔。", "");
-    magTimer(function () { magAfterTurn(who); }, 360);
+    if (!magReduced) magLoopStart();
   }
-  /* 吸走儀式：先加速吸到一起（鐵粉跟著聚攏）→ 接觸光環火花＋喀聲
-     → 整串旋轉縮小飛回放的人那一側，鐵粉隨之放鬆——不直接消失。 */
-  function magSnapRitual(who, piece, hit) {
-    var taken = hit.concat([piece]);
+  /* 結算完成沒吸住：依實際位移/轉向回報發生了什麼，局面留下來 */
+  function magSettleDone(st) {
+    var who = st.who, moved = 0, turned = 0, pieceMoved = 0;
+    st.start.forEach(function (s) {
+      if (mag.placed.indexOf(s.p) < 0) return;
+      var d = Math.hypot((s.p.x - s.x) * mag.bw, (s.p.y - s.y) * mag.bh);
+      var da = Math.abs(s.p.angle - s.a);
+      if (s.p === st.piece) pieceMoved = d;
+      else {
+        if (d > 7) moved++;
+        if (da > 0.13) turned++;
+      }
+    });
+    mag.placed.forEach(function (p) { p.vx = 0; p.vy = 0; p.va = 0; });
+    magRenderAll(); magDrawIron(0); magLoopStart();
+    if (moved >= 2) {
+      magStatus("連鎖反應！周圍 " + moved + " 顆磁石都被推擠移位了");
+      petReact("gamePetImg", "gamePetLine", "happy",
+        "哇，整盤都動了！磁力就是這樣互相影響的。", "gp-bounce");
+      beep(740, 0.12);
+    } else if (st.minScore < -0.1 && (moved >= 1 || pieceMoved > 9)) {
+      magStatus("同極相斥，彼此被推開了");
+      if (st.piece) magBurst(st.piece.x, st.piece.y, mag.W * 0.9,
+                              "rgba(125,211,252,.9)");
+      beep(520, 0.1);
+      if (who === "player")
+        petReact("gamePetImg", "gamePetLine", "normal",
+          "同極相斥！你用斥力把局面推開了。", "");
+    } else if (turned >= 1) {
+      magStatus("磁力把磁石扭轉了方向，局面變了");
+      beep(660, 0.1);
+    } else if (moved >= 1 || pieceMoved > 9) {
+      magStatus("磁石互相拉扯後穩住了，沒有吸住");
+      beep(660, 0.1);
+    } else {
+      magStatus(who === "player" ? "放好了，安全！" : S.name + " 放好了，換你了");
+      if (st.piece && st.nearest < mag.W * 1.5)
+        magBurst(st.piece.x, st.piece.y, mag.W * 0.7, "rgba(203,213,225,.55)");
+      if (who === "player" && st.nearest < mag.W * 1.35)
+        petReact("gamePetImg", "gamePetLine", "normal",
+          "好險，差一點就吸住了……你很會算喔。", "");
+    }
+    magTimer(function () { magAfterTurn(who); }, 420);
+  }
+  /* 吸走儀式：整串已在物理結算中吸到一起 → 接觸光環火花＋喀聲
+     → 旋轉縮小飛回放的人那一側，鐵粉隨之放鬆——不直接消失。 */
+  function magSnapRitual(who, taken, done) {
     magStatus((who === "player" ? "你" : S.name) + " 的磁石被吸走了 " +
       taken.length + " 顆，全部回到手上！");
     petReact("gamePetImg", "gamePetLine", who === "player" ? "happy" : "sad",
-      who === "player" ? "吸住了！異極靠太近、邊緣碰到都會這樣，哈哈！"
+      who === "player"
+        ? (taken.length >= 3 ? "連鎖吸住！一串全回你手上了，哈哈！"
+                              : "吸住了！異極一貼上就成串，哈哈！")
         : "哇，被吸走了……" + S.name + " 要更小心了。",
       who === "player" ? "gp-bounce" : "gp-shake");
     beep(392, 0.18);
@@ -5333,14 +5744,14 @@
     taken.forEach(function (p) { cx += p.x; cy += p.y; });
     cx /= taken.length; cy /= taken.length;
     var starts = taken.map(function (p, i) {
-      var a = i * 2.39996, r = i === taken.length - 1 ? 0 : mag.W * 0.30;
+      var a = i * 2.39996, r = i === 0 ? 0 : mag.W * 0.30;
       return { p: p, sx: p.x, sy: p.y, sa: p.angle,
                tx: cx + Math.cos(a) * r / mag.bw,
                ty: cy + Math.sin(a) * r / mag.bh,
                ta: p.angle + (i % 2 ? 0.55 : -0.55) };
     });
-    magAnimate(540, function (t) {
-      var e = easeInQuad(t); // 越吸越快
+    magAnimate(400, function (t) {
+      var e = easeInQuad(t); // 黏緊收束，越吸越快
       starts.forEach(function (s) {
         s.p.x = s.sx + (s.tx - s.sx) * e;
         s.p.y = s.sy + (s.ty - s.sy) * e;
@@ -5356,6 +5767,7 @@
         var homeX = who === "player" ? 0.93 : 0.07;
         var from = taken.map(function (p, i) {
           p.gone = true; // 飛走途中不再影響鐵粉，紋路放鬆回散亂
+          p.cling = null;
           p.el.classList.add("vanishing");
           return { p: p, sx: p.x, sy: p.y, sa: p.angle,
                    tx: homeX + (i % 3 - 1) * 0.035, ty: -0.07 - Math.floor(i / 3) * 0.04 };
@@ -5377,8 +5789,10 @@
             if (idx >= 0) mag.placed.splice(idx, 1);
           });
           mag.hands[who] += taken.length;
-          magDrawIron();
-          magAfterTurn(who);
+          magSync();
+          magLoopStart(); // 鐵粉放鬆回散亂
+          if (done) done();
+          else magAfterTurn(who);
         });
       }, 170);
     });
@@ -5399,7 +5813,7 @@
       magTimer(magAiTurn, 780);
     } else {
       magNewHeld(); magSync();
-      magStatus("換你了：拖曳移動、繞圈旋轉，看鐵粉判斷磁極");
+      magStatus("換你了：拖曳移動、繞圈旋轉，看鐵粉判斷磁極；異極吸住、同極彈開");
     }
   }
   function magRandomSpot(piece) {
@@ -5438,7 +5852,12 @@
           var pr = magPair(cand, mag.placed[j]);
           if (pr.centerDist < pr.overlapD) { valid = false; break; }
           nearest = Math.min(nearest, pr.centerDist);
-          if (pr.contact || (pr.minOpp < pr.snapD && pr.score > MAG_SNAP_THR)) score -= 600;
+          /* 接觸且吸力主導、或異極近到會被拉進去接觸，都會吸成串：避開。
+             同極接觸不會吸住而是彈開，但強斥力會推擠整盤、局面難料，
+             星辰型也會扣分避開；輕微斥力則是安全的卡位。 */
+          if ((pr.contact || pr.minOpp < pr.snapD) && pr.score > MAG_SNAP_THR)
+            score -= 600;
+          if (pr.score < -0.16) score -= (-pr.score - 0.16) * 1.6;
           score += Math.min(pr.minOpp, mag.W * 1.7) * 0.03 - Math.max(0, pr.score) * 2.4;
           if (pr.centerDist > mag.W * 1.15 && pr.centerDist < mag.W * 1.95) score += trap;
         }
@@ -5456,23 +5875,34 @@
     var spot = magAiSpot(piece);
     var sx = piece.x, sy = piece.y, sa = spot.angle - 0.9;
     piece.angle = sa;
-    magRenderPiece(piece); magDrawIron();
+    magRenderPiece(piece);
+    /* 飛入途中一樣是手持磁石：盤上磁石即時相對反應，
+       異極貼上會黏住跟著走（跟玩家拖曳完全對稱） */
+    mag.aiApproach = true;
+    magLoopStart();
+    var lastT = performance.now(), lastX = piece.x * mag.bw, lastY = piece.y * mag.bh;
     magAnimate(720, function (t) {
       var e = easeInOut(t);
       piece.x = sx + (spot.x - sx) * e;
       piece.y = sy + (spot.y - sy) * e;
       piece.angle = sa + 0.9 * e;
-      magRenderPiece(piece);
+      var now = performance.now(), dt = Math.max(8, now - lastT) / 1000;
+      piece.vx = (piece.x * mag.bw - lastX) / dt;
+      piece.vy = (piece.y * mag.bh - lastY) / dt;
+      lastT = now; lastX = piece.x * mag.bw; lastY = piece.y * mag.bh;
+      magRenderAll();
     }, function () {
       piece.angle = spot.angle;
+      mag.aiApproach = false;
       magResolve("pet", piece);
     });
   }
   function finishMagnet(winner) {
     mag.over = true; mag.busy = false; overlaySettled = true;
+    mag.settle = null; mag.dragging = false; mag.aiApproach = false;
     if (mag.held) { mag.held.el.remove(); mag.held = null; }
     if (mag.aiPiece) { mag.aiPiece.el.remove(); mag.aiPiece = null; }
-    magHeldSync(); magSync(); magDrawIron();
+    magHeldSync(); magSync(); magLoopStart();
     var gain = winner === "player" ? 30 : winner === "draw" ? 20 : 14;
     var growth = winner === "player" ? 7 : winner === "draw" ? 5 : 4;
     var line = winner === "player"
