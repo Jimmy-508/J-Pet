@@ -1268,6 +1268,36 @@
   .cutout-sliders input[type="range"]:disabled { opacity: .35; pointer-events: none; }
   .sheet.cutout .row .btn { flex: 1; min-height: 48px; }
   .sheet.cutout .stack { margin-top: 9px; }
+  /* ---------- 窩背景調整：預覽即舞台比例，拖曳移位、雙指/滑桿縮放 ---------- */
+  .sheet.nest-edit { z-index: 35; max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sheet.nest-edit::-webkit-scrollbar { display: none; }
+  .nest-edit-stage {
+    position: relative; width: 100%; aspect-ratio: 4 / 5; margin: 0 auto;
+    border-radius: 18px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    background:
+      radial-gradient(92% 70% at 50% 58%, color-mix(in srgb, var(--screen-d) 52%, transparent) 0%, color-mix(in srgb, var(--screen-c) 36%, transparent) 48%, transparent 80%),
+      linear-gradient(180deg, var(--screen-a), var(--screen-b) 56%, var(--screen-c));
+    touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: rgba(0,0,0,0);
+  }
+  .nest-edit-stage:active { cursor: grabbing; }
+  /* 預覽的窩圖層：跟舞台同樣的柔焦與上方淡出，看到的就是舞台效果 */
+  .nest-edit-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background-repeat: no-repeat;
+    filter: blur(1.2px) saturate(.95) brightness(.96);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 100%);
+  }
+  .nest-edit-pet {
+    position: absolute; left: 50%; bottom: 5%; height: 90%; max-width: 88%;
+    transform: translateX(-50%); object-fit: contain; pointer-events: none;
+    filter: drop-shadow(0 8px 14px rgba(20,4,55,.45));
+  }
+  .nest-zoom-row { grid-template-columns: 1fr; margin-bottom: 4px; }
+  .sheet.nest-edit .row .btn { flex: 1; min-height: 48px; }
+  .sheet.nest-edit .stack { margin-top: 9px; }
   @media (prefers-reduced-motion: reduce) { .cutout-progress.busy i { animation: none; } .cutout-progress i { transition: none; } }
 
   @media (max-height: 640px) {
@@ -1534,10 +1564,11 @@
         <div class="nest-preview" id="nestPreview"><span class="nest-tag" id="nestTag">目前：預設背景</span></div>
         <div class="stack">
           <button class="btn" id="nestUploadBtn">上傳窩的背景圖</button>
+          <button class="btn ghost" id="nestAdjustBtn">調整大小與位置</button>
           <button class="btn ghost" id="nestRemoveBtn">移除窩，回到預設背景</button>
         </div>
         <input type="file" id="nestFileInput" accept="image/*" hidden>
-        <p class="note">窩會鋪滿互動區，存在這台裝置。可以請你的Muse畫一間專屬的窩再上傳，直式圖效果最好。關燈睡覺時，星空會出現在窩的上方。</p>
+        <p class="note">窩會鋪滿互動區，存在這台裝置。可以請你的Muse畫一間專屬的窩再上傳，直式圖效果最好。上傳時就能拖曳、縮放調整大小與位置，之後也能隨時再調。關燈睡覺時，星空會出現在窩的上方。</p>
       </div></div></div>
     </section>
     <section class="set-section" data-acc="mode">
@@ -1602,6 +1633,27 @@
     <p class="note">去背在這台裝置的瀏覽器裡運算，圖片不會上傳。第一次需要下載去背模型約 54MB，之後會快取在本機，下次就快了。</p>
   </div>
 
+  <!-- 窩背景調整：上傳時與上傳後都能拖曳移位、雙指或滑桿縮放，預覽即舞台比例 -->
+  <div class="sheet nest-edit" id="nestEditSheet" role="dialog" aria-label="調整窩的大小與位置">
+    <button class="close" id="nestEditClose" aria-label="取消調整">✕</button>
+    <h3>調整窩的大小與位置</h3>
+    <div class="nest-edit-stage" id="nestEditStage">
+      <div class="nest-edit-bg" id="nestEditBg" aria-hidden="true"></div>
+      <img class="nest-edit-pet" id="nestEditPet" alt="" draggable="false" hidden>
+    </div>
+    <p class="cutout-status">拖曳移動背景，雙指捏合或拉滑桿縮放。預覽和舞台同比例，寵物站的位置也照舞台，調好按「就這樣」。</p>
+    <div class="cutout-sliders nest-zoom-row">
+      <label>背景大小<input type="range" id="nestZoom" min="35" max="350" value="100" step="1" aria-label="背景大小"></label>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="nestEditReset">重置</button>
+      <button class="btn" id="nestEditApply">就這樣</button>
+    </div>
+    <div class="stack">
+      <button class="btn ghost" id="nestEditCancel">取消</button>
+    </div>
+  </div>
+
   <div class="hatch-flash" id="hatchFlash" aria-hidden="true"></div>
 
   <div class="celebrate" id="celebrate">
@@ -1615,7 +1667,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v23", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v24", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1635,7 +1687,7 @@
   /* ---------- 狀態 ---------- */
   function freshState() {
     return {
-      name: "Jolly", img: null, custom: false, nest: null, faces: {},
+      name: "Jolly", img: null, custom: false, nest: null, nestView: null, faces: {},
       hatched: false, bornAt: 0, lastSeen: Date.now(),
       hunger: 72, happy: 78, energy: 85, clean: 90, health: 100,
       discipline: 30, fitness: 0, growth: 0,
@@ -1678,6 +1730,17 @@
   S.sleepPatLog = S.sleepPatLog.filter(function (t) {
     return typeof t === "number" && isFinite(t);
   }).slice(-10);
+  // 窩背景調整參數消毒：舊存檔沒有 nestView＝預設 cover 底部對齊，完全不變
+  if (!S.nestView || typeof S.nestView !== "object" ||
+      typeof S.nestView.z !== "number" || !isFinite(S.nestView.z) ||
+      typeof S.nestView.bx !== "number" || !isFinite(S.nestView.bx) ||
+      typeof S.nestView.by !== "number" || !isFinite(S.nestView.by)) S.nestView = null;
+  else S.nestView = {
+    z: clamp(S.nestView.z, 0.35, 3.5),
+    bx: clamp(S.nestView.bx, -0.75, 1.75),
+    by: clamp(S.nestView.by, -0.5, 1.6),
+    ar: typeof S.nestView.ar === "number" && isFinite(S.nestView.ar) && S.nestView.ar > 0 ? S.nestView.ar : 0
+  };
   // 預設寵定案 Jolly：舊存檔還是預設名 Aether 且沒上傳自訂圖/表情包者，名字跟著換 Jolly；
   // 已改名或已上傳自己的 Muse 圖者完全不受影響。
   if (S.name === "Aether" && !S.custom && !S.img && !Object.keys(S.faces).length) S.name = "Jolly";
@@ -2505,8 +2568,12 @@
       appliedNest = S.nest;
       $("screen").classList.toggle("has-nest", !!S.nest);
       $("nestBg").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
+      nestAspect = S.nestView && S.nestView.ar ? S.nestView.ar : 0;
+      if (S.nest) loadNestAspect(S.nest);
+      appliedNestViewKey = "";
       refreshSky();
     }
+    applyNestView(false);
     if (ar.on && (!S.hatched || S.dead)) stopAR({ render: false });
     syncStarfield();
     applyArTransform();
@@ -2552,6 +2619,8 @@
   window.addEventListener("resize", function () {
     if ($("halo").style.display === "block") syncAngelOverlay();
     syncTiredBubble();
+    applyNestView(false);
+    if (typeof nestEdit === "object" && nestEdit && nestEdit.open) layoutNestEditor();
   });
   function renderPoops() {
     var box = $("poops");
@@ -3542,7 +3611,8 @@
   function closeSheets() {
     // 去背面板被任何路徑關掉，都作廢進行中的下載/推論，不在背景偷偷完成
     if ($("cutoutSheet").classList.contains("open")) cancelCutout();
-    ["feedSheet", "gameSheet", "myPetSheet", "cutoutSheet"].forEach(function (id) { $(id).classList.remove("open"); });
+    if (typeof nestEdit === "object" && nestEdit) nestEdit.open = false;
+    ["feedSheet", "gameSheet", "myPetSheet", "cutoutSheet", "nestEditSheet"].forEach(function (id) { $(id).classList.remove("open"); });
   }
   document.querySelectorAll("[data-close]").forEach(function (b) {
     b.addEventListener("click", function () { closeSheets(); beep(550); });
@@ -3616,8 +3686,13 @@
   function syncMyPetSheet() {
     $("nameInput").value = S.name;
     syncFaces();
-    $("nestPreview").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
+    var nestPrev = $("nestPreview");
+    nestPrev.style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
+    if (S.nest && S.nestView && nestAspect && nestPrev.clientWidth)
+      paintNestBg(nestPrev, nestPrev.clientWidth, nestPrev.clientHeight || 96, S.nestView, nestAspect);
+    else { nestPrev.style.backgroundSize = ""; nestPrev.style.backgroundPosition = ""; }
     $("nestTag").textContent = S.nest ? "目前：自訂的窩" : "目前：預設背景";
+    $("nestAdjustBtn").disabled = !S.nest;
     $("nestRemoveBtn").disabled = !S.nest;
     $("soundBtn").textContent = "音效：" + (S.sound ? "開" : "關");
     $("aboutGen").textContent = "第" + S.generation + "代 · 狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
@@ -4237,30 +4312,242 @@
         w = Math.max(1, Math.round(w * 0.72));
         h = Math.max(1, Math.round(h * 0.72));
       }
-      var prevNest = S.nest;
-      S.nest = data;
-      try {
-        S.lastSeen = Date.now();
-        localStorage.setItem(KEY, JSON.stringify(S));
-      } catch (e) {
-        S.nest = prevNest;
-        say("儲存空間不夠，這間窩存不進去。換一張小一點的圖試試。");
-        render();
-        return;
-      }
-      closeSheets(); fx("star", 11); animatePet("act-bounce"); beep(1318, 0.14);
-      say("窩換好了！" + S.name + " 住進新家，開心地東張西望。");
-      render();
+      openNestEditor(data, img.width / Math.max(1, img.height), null, true);
     };
     img.onerror = function () { URL.revokeObjectURL(url); say("這張圖讀不到，換一張試試。"); };
     img.src = url;
   });
   $("nestRemoveBtn").addEventListener("click", function () {
     if (!S.nest) return;
-    S.nest = null;
+    S.nest = null; S.nestView = null;
     closeSheets(); beep(990); fx("star", 8);
     say("窩收起來了，" + S.name + " 回到預設背景，關燈才有星空。");
     afterAction();
+  });
+  /* ---------- 窩背景調整：拖曳移位、雙指捏合/滑桿縮放 ----------
+     參數存正規化座標：z＝相對預設 cover 的縮放（1＝原本的鋪滿底部對齊，
+     含原本 1.04 柔焦放大）、bx/by＝圖的底邊中心落在舞台寬/高的比例、
+     ar＝圖的寬高比（套用時不用等圖片載入）。換裝置、轉方向都用同一組
+     參數重算，取景不跑掉；舊存檔沒有參數＝預設 cover，完全不變。 */
+  var nestAspect = 0, appliedNestViewKey = "";
+  function paintNestBg(el, W, H, v, ar) {
+    if (!W || !H || !ar || !v) return;
+    var coverW = Math.max(W, H * ar), coverH = coverW / ar;
+    var iw = coverW * 1.04 * v.z, ih = coverH * 1.04 * v.z;
+    el.style.backgroundSize = iw.toFixed(1) + "px " + ih.toFixed(1) + "px";
+    el.style.backgroundPosition = (v.bx * W - iw / 2).toFixed(1) + "px " + (v.by * H - ih).toFixed(1) + "px";
+  }
+  function loadNestAspect(src) {
+    var im = new Image();
+    im.onload = function () {
+      if (S.nest !== src || !im.naturalHeight) return;
+      nestAspect = im.naturalWidth / im.naturalHeight;
+      applyNestView(true);
+    };
+    im.src = src;
+  }
+  function applyNestView(force) {
+    var bg = $("nestBg"), v = S.nestView;
+    if (!S.nest || !v) {
+      if (appliedNestViewKey !== "def") {
+        appliedNestViewKey = "def";
+        bg.style.backgroundSize = ""; bg.style.backgroundPosition = ""; bg.style.transform = "";
+      }
+      return;
+    }
+    var sc = $("screen");
+    var key = v.z + "," + v.bx + "," + v.by + "|" + nestAspect + "|" + sc.clientWidth + "x" + sc.clientHeight;
+    if (!force && key === appliedNestViewKey) return;
+    if (!nestAspect) return; // 等圖片尺寸載入，loadNestAspect 會再套用
+    appliedNestViewKey = key;
+    bg.style.transform = "none"; // 1.04 已算進參數，關掉 CSS 的放大避免疊加
+    paintNestBg(bg, sc.clientWidth, sc.clientHeight, v, nestAspect);
+  }
+  var nestEdit = { open: false, data: null, ar: 0, view: null, isNew: false, pointers: {} };
+  function defaultNestView() { return { z: 1, bx: 0.5, by: 1 }; }
+  function clampNestView(v) {
+    v.z = clamp(v.z, 0.35, 3.5);
+    v.bx = clamp(v.bx, -0.75, 1.75);
+    v.by = clamp(v.by, -0.5, 1.6);
+    return v;
+  }
+  function openNestEditor(data, ar, view, isNew) {
+    nestEdit.open = true;
+    nestEdit.data = data;
+    nestEdit.ar = ar;
+    nestEdit.isNew = !!isNew;
+    nestEdit.view = clampNestView(view ? { z: view.z, bx: view.bx, by: view.by } : defaultNestView());
+    nestEdit.pointers = {};
+    $("nestEditBg").style.backgroundImage = 'url("' + data + '")';
+    var pet = $("nestEditPet");
+    if (S.hatched && !S.dead) {
+      pet.src = $("petImg").src;
+      pet.style.height = (stage() === "baby" ? 60 : stage() === "teen" ? 80 : 90) + "%";
+      pet.hidden = false;
+    } else pet.hidden = true;
+    openSheet("nestEditSheet");
+    layoutNestEditor();
+    syncNestZoom();
+    beep(990);
+  }
+  function layoutNestEditor() {
+    // 預覽框跟舞台同比例，太高就等比縮小置中，取景跟舞台一模一樣
+    var stageEl = $("nestEditStage"), sc = $("screen");
+    var availW = stageEl.parentElement.clientWidth - 32;
+    var ratio = sc.clientWidth / Math.max(1, sc.clientHeight);
+    var w = availW, h = w / ratio;
+    var maxH = Math.round(window.innerHeight * 0.46);
+    if (h > maxH) { h = maxH; w = Math.round(h * ratio); }
+    stageEl.style.width = Math.round(w) + "px";
+    stageEl.style.height = Math.round(h) + "px";
+    paintNestEditor();
+  }
+  function paintNestEditor() {
+    var stageEl = $("nestEditStage");
+    paintNestBg($("nestEditBg"), stageEl.clientWidth, stageEl.clientHeight, nestEdit.view, nestEdit.ar);
+  }
+  function syncNestZoom() {
+    var slider = $("nestZoom");
+    slider.value = Math.round(nestEdit.view.z * 100);
+    syncCutoutSlider(slider);
+  }
+  var nestStageEl = $("nestEditStage");
+  function nestPointerPos(e) {
+    var r = nestStageEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function zoomNestAt(fromPt, toPt, factor) {
+    // 以手指中點（或滑鼠位置）為錨縮放：錨點下的圖面位置不動，圖跟著手指走
+    var W = nestStageEl.clientWidth, H = nestStageEl.clientHeight, v = nestEdit.view;
+    var coverW = Math.max(W, H * nestEdit.ar), coverH = coverW / nestEdit.ar;
+    var iw = coverW * 1.04 * v.z, ih = coverH * 1.04 * v.z;
+    var fx = (fromPt.x - (v.bx * W - iw / 2)) / iw;
+    var fy = (fromPt.y - (v.by * H - ih)) / ih;
+    v.z = clamp(v.z * factor, 0.35, 3.5);
+    var niw = coverW * 1.04 * v.z, nih = coverH * 1.04 * v.z;
+    v.bx = (toPt.x - fx * niw + niw / 2) / W;
+    v.by = (toPt.y - fy * nih + nih) / H;
+  }
+  nestStageEl.addEventListener("pointerdown", function (e) {
+    if (!nestEdit.open) return;
+    try { nestStageEl.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就靠 move 本身 */ }
+    nestEdit.pointers[e.pointerId] = nestPointerPos(e);
+    e.preventDefault();
+  });
+  nestStageEl.addEventListener("pointermove", function (e) {
+    var pts = nestEdit.pointers;
+    if (!nestEdit.open || !pts[e.pointerId]) return;
+    var prev = Object.keys(pts).map(function (id) { return pts[id]; });
+    pts[e.pointerId] = nestPointerPos(e);
+    var now = Object.keys(pts).map(function (id) { return pts[id]; });
+    var W = nestStageEl.clientWidth, H = nestStageEl.clientHeight;
+    if (now.length === 1) {
+      nestEdit.view.bx += (now[0].x - prev[0].x) / W;
+      nestEdit.view.by += (now[0].y - prev[0].y) / H;
+    } else if (prev.length >= 2) {
+      var pm = { x: (prev[0].x + prev[1].x) / 2, y: (prev[0].y + prev[1].y) / 2 };
+      var nm = { x: (now[0].x + now[1].x) / 2, y: (now[0].y + now[1].y) / 2 };
+      var pd = Math.hypot(prev[0].x - prev[1].x, prev[0].y - prev[1].y);
+      var nd = Math.hypot(now[0].x - now[1].x, now[0].y - now[1].y);
+      if (pd > 0 && nd > 0) zoomNestAt(pm, nm, nd / pd);
+    }
+    clampNestView(nestEdit.view);
+    paintNestEditor();
+    syncNestZoom();
+    e.preventDefault();
+  });
+  function endNestPointer(e) { delete nestEdit.pointers[e.pointerId]; }
+  nestStageEl.addEventListener("pointerup", endNestPointer);
+  nestStageEl.addEventListener("pointercancel", endNestPointer);
+  nestStageEl.addEventListener("wheel", function (e) {
+    if (!nestEdit.open) return;
+    e.preventDefault();
+    var p = nestPointerPos(e);
+    zoomNestAt(p, p, Math.exp(-e.deltaY * 0.0016));
+    clampNestView(nestEdit.view);
+    paintNestEditor();
+    syncNestZoom();
+  }, { passive: false });
+  // 縮放滑桿：跟去背滑桿一樣自己接 pointer，確保在面板裡拖得動
+  (function () {
+    var el = $("nestZoom"), activePointer = null;
+    function applyZoom() {
+      if (!nestEdit.open) return;
+      nestEdit.view.z = clamp(Number(el.value) / 100, 0.35, 3.5);
+      clampNestView(nestEdit.view);
+      paintNestEditor();
+      syncCutoutSlider(el);
+    }
+    function valueFromPointer(e) {
+      var rect = el.getBoundingClientRect();
+      var ratio = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      var v = Math.round(35 + ratio * (350 - 35));
+      if (String(v) !== el.value) { el.value = v; applyZoom(); }
+    }
+    el.addEventListener("input", applyZoom);
+    el.addEventListener("pointerdown", function (e) {
+      activePointer = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就靠 move 本身 */ }
+      e.preventDefault();
+      valueFromPointer(e);
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (activePointer !== e.pointerId) return;
+      e.preventDefault();
+      valueFromPointer(e);
+    });
+    el.addEventListener("pointerup", function () { activePointer = null; });
+    el.addEventListener("pointercancel", function () { activePointer = null; });
+  })();
+  $("nestAdjustBtn").addEventListener("click", function () {
+    if (!S.nest) return;
+    var ar = nestAspect || (S.nestView && S.nestView.ar) || 0;
+    if (ar) { openNestEditor(S.nest, ar, S.nestView, false); return; }
+    var im = new Image();
+    im.onload = function () {
+      openNestEditor(S.nest, im.naturalWidth / Math.max(1, im.naturalHeight), S.nestView, false);
+    };
+    im.onerror = function () { say("這張窩圖讀不到，換一張試試。"); };
+    im.src = S.nest;
+  });
+  $("nestEditReset").addEventListener("click", function () {
+    nestEdit.view = defaultNestView();
+    paintNestEditor(); syncNestZoom(); beep(740);
+  });
+  function cancelNestEditor() {
+    nestEdit.open = false; nestEdit.data = null; nestEdit.pointers = {};
+    openAcc = "nest"; openMyPet(); beep(550);
+  }
+  $("nestEditCancel").addEventListener("click", cancelNestEditor);
+  $("nestEditClose").addEventListener("click", cancelNestEditor);
+  $("nestEditApply").addEventListener("click", function () {
+    if (!nestEdit.open) return;
+    var prevNest = S.nest, prevView = S.nestView, wasNew = nestEdit.isNew;
+    var v = clampNestView(nestEdit.view);
+    S.nest = nestEdit.data;
+    // 完全等於預設就存 null，舞台走原本的 cover 路徑，效果一模一樣
+    S.nestView = (v.z === 1 && v.bx === 0.5 && v.by === 1) ? null : {
+      z: Math.round(v.z * 1000) / 1000,
+      bx: Math.round(v.bx * 10000) / 10000,
+      by: Math.round(v.by * 10000) / 10000,
+      ar: Math.round(nestEdit.ar * 10000) / 10000
+    };
+    try {
+      S.lastSeen = Date.now();
+      localStorage.setItem(KEY, JSON.stringify(S));
+    } catch (e) {
+      S.nest = prevNest; S.nestView = prevView;
+      nestEdit.open = false; nestEdit.data = null; nestEdit.pointers = {};
+      openAcc = "nest"; openMyPet(); render();
+      say("儲存空間不夠，這間窩存不進去。換一張小一點的圖試試。");
+      return;
+    }
+    nestAspect = nestEdit.ar;
+    nestEdit.open = false; nestEdit.data = null; nestEdit.pointers = {};
+    closeSheets(); fx("star", 11); animatePet("act-bounce"); beep(1318, 0.14);
+    say(wasNew ? "窩換好了！" + S.name + " 住進新家，開心地東張西望。"
+               : "窩的位置調好了，" + S.name + " 住得更舒服了。");
+    render();
   });
   $("soundBtn").addEventListener("click", function () {
     S.sound = !S.sound; syncMyPetSheet(); beep(880); saveSoon();
@@ -4289,9 +4576,9 @@
       $("resetBtn").textContent = "確定嗎？現在這隻會消失，再按一次";
       return;
     }
-    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces, keepNest = S.nest, keepSound = S.sound, keepTheme = S.theme, keepMode = S.mode, gen = S.generation + 1;
+    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces, keepNest = S.nest, keepNestView = S.nestView, keepSound = S.sound, keepTheme = S.theme, keepMode = S.mode, gen = S.generation + 1;
     S = freshState();
-    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces; S.nest = keepNest; S.sound = keepSound; S.theme = keepTheme; S.mode = keepMode; S.generation = gen;
+    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces; S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound; S.theme = keepTheme; S.mode = keepMode; S.generation = gen;
     lastStage = "egg";
     if (ar.on) stopAR({ render: false });
     $("egg").className = "egg"; eggTaps = 0;
