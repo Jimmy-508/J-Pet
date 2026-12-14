@@ -1711,7 +1711,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v28", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v29", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -1737,7 +1737,11 @@
       discipline: 30, fitness: 0, growth: 0,
       careAvg: 75, poops: 0, poopDue: 0, poopQueue: 0,
       sleeping: false, sick: false, sickSince: 0, cold: false, sleepPatLog: [],
-      dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system"
+      dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system",
+      // 記憶（第一期）：互動次數、一起來的日子、第一次、已慶祝的紀念日。
+      // 只影響台詞與特效，不動任何玩法數值；舊存檔自動補上，不重置。
+      mem: { pat: 0, feed: 0, play: 0, gym: 0, photo: 0, sleepPat: 0,
+             days: [], firsts: {}, anniv: 0, lastRareAt: 0 }
     };
   }
   var S = freshState();
@@ -1774,6 +1778,25 @@
   S.sleepPatLog = S.sleepPatLog.filter(function (t) {
     return typeof t === "number" && isFinite(t);
   }).slice(-10);
+  // 記憶欄位消毒：舊存檔沒有 mem 就用 freshState 的空記憶補上，
+  // 其他欄位完全不動、不重置；壞掉的計數一律歸零，不讓台詞秀出怪數字
+  if (!S.mem || typeof S.mem !== "object" || Array.isArray(S.mem)) S.mem = {};
+  ["pat", "feed", "play", "gym", "photo", "sleepPat"].forEach(function (k) {
+    var v = S.mem[k];
+    S.mem[k] = typeof v === "number" && isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  });
+  S.mem.days = Array.isArray(S.mem.days)
+    ? S.mem.days.filter(function (d) { return typeof d === "string" && /^\d+-\d+-\d+$/.test(d); }).slice(-400)
+    : [];
+  if (!S.mem.firsts || typeof S.mem.firsts !== "object" || Array.isArray(S.mem.firsts)) S.mem.firsts = {};
+  ["pat", "feed", "play", "gym", "photo", "sleepPat"].forEach(function (k) {
+    var v = S.mem.firsts[k];
+    if (typeof v !== "number" || !isFinite(v) || v <= 0) delete S.mem.firsts[k];
+  });
+  S.mem.anniv = typeof S.mem.anniv === "number" && isFinite(S.mem.anniv) && S.mem.anniv > 0
+    ? Math.floor(S.mem.anniv) : 0;
+  S.mem.lastRareAt = typeof S.mem.lastRareAt === "number" && isFinite(S.mem.lastRareAt) && S.mem.lastRareAt > 0
+    ? S.mem.lastRareAt : 0;
   // 窩背景調整參數消毒：舊存檔沒有 nestView＝預設 cover 底部對齊，完全不變
   if (!S.nestView || typeof S.nestView !== "object" ||
       typeof S.nestView.z !== "number" || !isFinite(S.nestView.z) ||
@@ -2927,6 +2950,138 @@
     clearTimeout(msgTimer);
     if (!sticky) msgTimer = setTimeout(idleMessage, 6000);
   }
+  /* ---------- 記憶與驚喜（第一期）----------
+     牠記得你：互動次數、偏好、一起來的日子、紀念日，
+     回來時認得你；idle 偶爾有低機率稀有小動作。
+     全部只換台詞與特效，不動玩法數值、不懲罰缺席，
+     驚喜是隱藏發現，不加刻意按鈕（比照陪睡安撫）。 */
+  var lastRareLine = -1, lastPrefAt = 0, memPending = "", hiddenAt = 0;
+  function isMilestone(n) { return n === 10 || n === 50 || (n > 0 && n % 100 === 0); } // 10／50／100／200…
+  // 計一次互動，回傳這是第幾次、是不是第一次、是不是里程碑
+  function memCount(key) {
+    var m = S.mem;
+    m[key]++;
+    var first = false;
+    if (!m.firsts[key]) { m.firsts[key] = Date.now(); first = true; }
+    return { n: m[key], first: first, milestone: isMilestone(m[key]) };
+  }
+  function milestoneLine(key, n) {
+    switch (key) {
+      case "pat": return "這是你第 " + n + " 次摸摸牠了，愛心給你。";
+      case "feed": return "第 " + n + " 次餵食了，" + S.name + " 的肚子記得你的好。";
+      case "play": return "陪玩第 " + n + " 次了，" + S.name + " 猜星星越來越有心得。";
+      case "gym": return "運動第 " + n + " 次，二頭肌在跟你說謝謝。";
+      case "photo": return "第 " + n + " 張實境窩照片了，你們的回憶又多一張。";
+      case "sleepPat": return "這是你第 " + n + " 次輕輕陪牠睡了，牠睡得好安穩。";
+    }
+    return "";
+  }
+  function firstLine(key) {
+    switch (key) {
+      case "pat": return "第一次摸摸，" + S.name + " 眯起眼睛，好像記住你的手了。";
+      case "feed": return "第一次餵食，" + S.name + " 吃得好滿足，眼睛都亮了。";
+      case "play": return "第一次陪玩結束，" + S.name + " 玩得好開心，還想再來。";
+      case "gym": return "第一次運動，" + S.name + " 秀了一下二頭肌，超可愛的邪惡。";
+      case "photo": return "第一張實境窩照片拍好了，這是你們的第一張回憶。";
+      case "sleepPat": return "輕輕摸著，" + S.name + " 睡得更安穩了，好像感覺到你陪著。";
+    }
+    return "";
+  }
+  // 里程碑／第一次的台詞；都不是就回空字串，用原本的互動台詞
+  function memLine(key, r) {
+    return r.milestone ? milestoneLine(key, r.n) : r.first ? firstLine(key) : "";
+  }
+  // 記得偏好：某種互動明顯比其他多，牠就知道你最喜歡這樣陪牠
+  function preferenceKey() {
+    var keys = ["pat", "feed", "play", "gym", "photo", "sleepPat"], top = "", topN = 0, secondN = 0;
+    keys.forEach(function (k) {
+      var n = S.mem[k];
+      if (n > topN) { secondN = topN; topN = n; top = k; }
+      else if (n > secondN) secondN = n;
+    });
+    return topN >= 8 && topN >= secondN * 1.6 && topN - secondN >= 5 ? top : "";
+  }
+  var PREF_MOOD = { pat: "happy", feed: "happy", play: "happy", gym: "exercise", photo: "happy", sleepPat: "normal" };
+  function preferenceLine(key) {
+    switch (key) {
+      case "pat": return "你最喜歡摸摸牠，牠也最喜歡。";
+      case "feed": return "你總是把牠餵得飽飽的，" + S.name + " 的肚子最信任你。";
+      case "play": return "今天也要陪牠猜星星嗎？牠都準備好了。";
+      case "gym": return "今天也要秀二頭肌嗎？" + S.name + " 已經在熱身了。";
+      case "photo": return "你好喜歡幫牠拍照，牠都學會擺姿勢了。";
+      case "sleepPat": return "你陪牠睡覺的時候，牠睡得最安穩。";
+    }
+    return "";
+  }
+  function preferenceShort(key) {
+    switch (key) {
+      case "pat": return "摸摸牠";
+      case "feed": return "餵牠吃好吃的";
+      case "play": return "陪牠猜星星";
+      case "gym": return "帶牠運動";
+      case "photo": return "幫牠拍照";
+      case "sleepPat": return "輕輕陪牠睡覺";
+    }
+    return "";
+  }
+  // 一起來的日子：同一天只記一次，跨午夜回來也補記
+  function recordDay() {
+    var d = new Date(), s = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    if (S.mem.days.indexOf(s) < 0) {
+      S.mem.days.push(s);
+      if (S.mem.days.length > 400) S.mem.days = S.mem.days.slice(-400);
+    }
+  }
+  // 紀念日：滿 7／30／100／365 天各慶祝一次；功能上線時已超過的，
+  // 第一次見面補慶祝最高的那個，之後不重複
+  function anniversaryDue() {
+    if (!S.hatched || S.dead || !S.bornAt) return 0;
+    var days = Math.floor((Date.now() - S.bornAt) / 86400000), due = 0;
+    [7, 30, 100, 365].forEach(function (t) { if (days >= t && t > S.mem.anniv) due = t; });
+    return due;
+  }
+  function showAnniversary() {
+    var due = anniversaryDue();
+    if (!due) return false;
+    S.mem.anniv = due;
+    var days = Math.floor((Date.now() - S.bornAt) / 86400000);
+    fx("star", 12); setTransient("happy", 2600);
+    say("我們一起 " + days + " 天了" + (S.generation > 1 ? "（第 " + S.generation + " 代）" : "") +
+      "。謝謝你一直回來陪 " + S.name + "。", false, true);
+    saveSoon();
+    return true;
+  }
+  // 回來認人：離開越久越想念，但不責備、不加重懲罰；不到 1 小時不特別打招呼
+  function returnGreeting(awayMs) {
+    if (awayMs < 3600000) return "";
+    if (S.sleeping) return "你回來啦，" + S.name + " 還在睡得香香的，輕輕陪牠就好。";
+    var pick = S.mem.days.length % 2;
+    if (awayMs >= 7 * 86400000)
+      return pick ? "好久不見，" + S.name + " 一直記得你。看到你回來，牠好開心。"
+                  : "你回來了！" + S.name + " 等了好久，眼睛都亮起來了。";
+    if (awayMs >= 3 * 86400000) {
+      var pref = preferenceKey();
+      return "好久不見，我有乖乖睡覺喔。" +
+        (pref ? S.name + " 還記得你最喜歡" + preferenceShort(pref) + "。" : "看到你回來，" + S.name + " 好開心。");
+    }
+    if (awayMs >= 12 * 3600000)
+      return pick ? "你回來啦，" + S.name + " 剛剛在窩裡散步等你。"
+                  : "等到你了！" + S.name + " 一直往門口看呢。";
+    return pick ? "你回來啦，" + S.name + " 馬上跑過來迎接你。"
+                : "回來了回來了，" + S.name + " 開心地看著你。";
+  }
+  // 時段感：清晨／深夜開啟時的一句話，只在開啟時說，不在 idle 重複
+  function timeGreeting() {
+    if (!S.hatched || S.dead) return "";
+    var h = new Date().getHours();
+    if (h >= 23 || h < 5)
+      return S.sleeping ? "這麼晚了，" + S.name + " 睡得正香，你也早點休息。"
+                        : "這麼晚還沒睡？陪你一下下就好。";
+    if (h >= 5 && h < 9)
+      return S.sleeping ? "早安，" + S.name + " 還在睡，輕輕陪牠就好。"
+                        : "早安，" + S.name + " 也剛醒，揉揉眼睛看你。";
+    return "";
+  }
   function idleMessage() {
     if (!S.hatched) return say("蛋裡面好像有東西在動……點一點它。", true);
     if (S.dead) return say(S.name + " 變成小天使了。想再養一隻，點「我的寵」重新孵蛋。", true);
@@ -2937,6 +3092,43 @@
     if (S.clean < 25) return say(S.name + " 身上髒髒的，想洗澡了。");
     if (S.energy < 18) return say(S.name + " 眼皮好重，想睡覺了。");
     if (S.happy < 25) return say(S.name + " 有點無聊，陪牠玩一下吧。");
+    // 拍照的第一次／里程碑台詞排在這裡說，不跟存照片的提示搶話
+    if (memPending) {
+      var pending = memPending; memPending = "";
+      idleMood = "happy"; idleMoodUntil = Date.now() + 6200;
+      render(); fx("star", 8);
+      return say(pending, false, true);
+    }
+    if (showAnniversary()) return;
+    // 稀有驚喜：約 1/20、冷卻 10 分鐘、不連續重複，隱藏發現不預告
+    if (Date.now() - S.mem.lastRareAt > 10 * 60000 && Math.random() < 0.05) {
+      var rares = [
+        { text: S.name + " 打了個大哈欠，眼睛眯成一條線。", mood: "tired" },
+        { text: S.name + " 盯著窩的角落發呆，好像在想什麼小祕密。", mood: "normal" },
+        { text: S.name + " 偷偷看你，被發現了，假裝沒事。", mood: "happy", fx: "heart" },
+        { text: S.name + " 轉了個圈，追著自己的影子玩。", mood: "normal", anim: "act-spin" },
+        { text: S.name + " 小小聲哼著歌，心情好得冒泡。", mood: "happy", fx: "note" },
+        { text: S.name + " 伸了個大懶腰，精神都回來了。", mood: "normal", anim: "act-bounce" }
+      ];
+      var rPick = Math.floor(Math.random() * rares.length);
+      if (rPick === lastRareLine) rPick = (rPick + 1) % rares.length;
+      lastRareLine = rPick;
+      S.mem.lastRareAt = Date.now(); saveSoon();
+      var rare = rares[rPick];
+      idleMood = rare.mood; idleMoodUntil = Date.now() + 6200;
+      render();
+      if (rare.fx) fx(rare.fx, 5);
+      if (rare.anim) animatePet(rare.anim);
+      return say(rare.text, false, true);
+    }
+    // 記得偏好：偶爾主動提一句，冷卻 20 分鐘，不連珠炮
+    var pref = preferenceKey();
+    if (pref && Date.now() - lastPrefAt > 20 * 60000 && Math.random() < 0.10) {
+      lastPrefAt = Date.now();
+      idleMood = PREF_MOOD[pref]; idleMoodUntil = Date.now() + 6200;
+      render();
+      return say(preferenceLine(pref), false, true);
+    }
     var lines = [
       S.name + " 開心地看著你，星星眼睛閃閃發亮。",
       S.name + " 秀了一下二頭肌：超可愛的邪惡！",
@@ -3231,8 +3423,10 @@
       S.clean = clamp(S.clean - 6, 0, 100); // 流汗，運動完身上髒一點
       S.fitness = clamp(S.fitness + 6, 0, 100);
       grow(4); animatePet("act-bounce"); fxArcStars(12);
-      say(S.name + " 運動中！二頭肌又大了一點。", false, false,
+      var gymMem = memCount("gym");
+      say(memLine("gym", gymMem) || S.name + " 運動中！二頭肌又大了一點。", false, false,
         [["體力", -8], ["飽食", -8], ["心情", 6], ["健康", 4], ["清潔", -6]]);
+      if (gymMem.milestone) fx("star", 8);
     }
     if (key === "clean") {
       var hadPoop = S.poops > 0;
@@ -3398,7 +3592,9 @@
         S.energy = clamp(S.energy + patGain, 0, 100);
         fxAt("bolt", x, y, strokeMode ? 1 : 2, strokeMode ? 30 : null);
         beep(880 + Math.random() * 160, 0.06); // 比清醒摸摸低一點、輕一點，不吵牠
-        say("輕輕摸著， " + S.name + " 睡得更安穩了。", true, false, [["體力", patGain]]);
+        var sleepMem = memCount("sleepPat");
+        say(memLine("sleepPat", sleepMem) || "輕輕摸著， " + S.name + " 睡得更安穩了。",
+          true, false, [["體力", patGain]]);
         afterAction();
         return;
       }
@@ -3466,8 +3662,10 @@
       S.name + " 蹭了蹭你的手，超可愛的邪惡。",
       "被摸摸的 " + S.name + " 心情變好了。"
     ];
-    say(patLines[Math.floor(Math.random() * patLines.length)], false, false,
-      patDirty ? [["心情", gain], ["清潔", patDirty]] : [["心情", gain]]);
+    var patMem = memCount("pat");
+    say(memLine("pat", patMem) || patLines[Math.floor(Math.random() * patLines.length)],
+      false, false, patDirty ? [["心情", gain], ["清潔", patDirty]] : [["心情", gain]]);
+    if (patMem.milestone) fx("heart", 8);
     afterAction();
   }
   /* ---------- 滑動撫摸：滑動等同觸摸，愛心跟著手指跑 ----------
@@ -3601,12 +3799,13 @@
     closeSheets(); beep(990);
     if (S.hunger > 92 && kind === "meal") { say(S.name + " 吃太飽了，搖搖頭不想吃。"); animatePet("act-shake"); return; }
     showFood(kind); animatePet("act-bounce"); fx("heart", 8); setTransient("eat", 2400);
+    var feedMem = memCount("feed"), feedLine = memLine("feed", feedMem);
     if (kind === "meal") {
       S.hunger = clamp(S.hunger + 42, 0, 100);
       S.happy = clamp(S.happy + 4, 0, 100);
       schedulePoop(1);
       grow(3);
-      say(S.name + " 大口吃正餐，吃得好滿足！", false, false,
+      say(feedLine || S.name + " 大口吃正餐，吃得好滿足！", false, false,
         [["飽食", 42], ["心情", 4]]);
     } else {
       S.snackCount++;
@@ -3615,12 +3814,14 @@
       schedulePoop(0.5);
       if (S.snackCount % 4 === 0) {
         S.health = clamp(S.health - 6, 0, 100);
-        say("點心吃太多了， " + S.name + " 有點不舒服。", false, false,
+        say(feedLine ? feedLine + "不過點心吃太多了，牠有點不舒服。"
+                     : "點心吃太多了， " + S.name + " 有點不舒服。", false, false,
           [["飽食", 14], ["心情", 13], ["健康", -6]]);
-      } else say(S.name + " 吃點心吃得好開心！", false, false,
+      } else say(feedLine || S.name + " 吃點心吃得好開心！", false, false,
         [["飽食", 14], ["心情", 13]]);
       grow(1.5);
     }
+    if (feedMem.milestone) fx("star", 8);
     afterAction();
   }
 
@@ -3654,8 +3855,10 @@
         S.energy = clamp(S.energy - 4, 0, 100);
         S.hunger = clamp(S.hunger - 5, 0, 100);
         grow(3 + game.wins);
-        say("陪玩結束，猜中 " + game.wins + " / 5 次！", false, false,
+        var playMem = memCount("play");
+        say(memLine("play", playMem) || "陪玩結束，猜中 " + game.wins + " / 5 次！", false, false,
           [["心情", gain], ["體力", -4], ["飽食", -5]]);
+        if (playMem.milestone) fx("star", 8);
         afterAction();
       } else nextRound();
     }, 950);
@@ -5128,6 +5331,10 @@
     var blob;
     try { blob = dataUrlToBlob(canvas.toDataURL("image/jpeg", 0.92)); }
     catch (e) { say("照片合成失敗了，可能是寵物圖的來源不允許存圖。換一張上傳的圖，或再拍一次試試。"); return; }
+    // 拍成功才計數；第一次／里程碑台詞排進 idle，不跟存照片提示搶話
+    var photoLine = memLine("photo", memCount("photo"));
+    if (photoLine) memPending = photoLine;
+    saveSoon();
     var now = new Date();
     var pad2 = function (n) { return (n < 10 ? "0" : "") + n; };
     var name = "muse-pet-" + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) +
@@ -5157,6 +5364,7 @@
   syncArUi();
 
   /* ---------- 啟動與計時 ---------- */
+  recordDay(); // 今天也算一起來的一天（蛋階段也記，孵化後延續）
   var awayMs = Date.now() - (S.lastSeen || Date.now());
   if (S.hatched && !S.dead && awayMs > 60000) {
     settle(awayMs, true);
@@ -5166,15 +5374,31 @@
     var awayText = hrs >= 1 ? Math.round(hrs * 10) / 10 + " 小時" : Math.round(awayMs / 60000) + " 分鐘";
     if (sickOnReturn) saySickRescue("你離開了 " + awayText + "，");
     else if (justUpdated) say("已更新到最新版 " + APP_VERSION + "（" + APP_UPDATED + "）， " + S.name + " 一直在等你。");
-    else if (S.hunger < 30) say("你回來了！離開 " + awayText + "， " + S.name + " 肚子餓了。");
-    else say("你回來了！離開 " + awayText + "， " + S.name + " 一直在等你。");
+    else if (showAnniversary()) { /* 紀念日優先於回來問候，只慶祝一次 */ }
+    else {
+      // 回來認人：離開滿 1 小時換想念台詞，不報離開時數、不責備；
+      // 肚子餓就接在問候後面提醒，睡著就不吵牠
+      var greet = returnGreeting(awayMs);
+      if (greet) {
+        if (S.hunger < 30 && !S.sleeping) greet += "牠肚子有點餓了，餵牠吃點東西吧。";
+        say(greet);
+        if (awayMs >= 3 * 86400000 && !S.sleeping) fx("heart", 6);
+      }
+      else if (S.hunger < 30) say("你回來了！離開 " + awayText + "， " + S.name + " 肚子餓了。");
+      else say("你回來了！離開 " + awayText + "， " + S.name + " 一直在等你。");
+    }
   } else {
     // 短暫重開也一樣：只要回來時還生病，就保證至少 2 小時搶救時間
     var sickOnOpen = ensureSickRescueWindow();
     render();
     if (sickOnOpen) saySickRescue("");
     else if (justUpdated) say("已是最新版 " + APP_VERSION + "（" + APP_UPDATED + " 更新）。");
-    else idleMessage();
+    else if (showAnniversary()) { /* 同上 */ }
+    else {
+      var timeLine = timeGreeting();
+      if (timeLine) say(timeLine);
+      else idleMessage();
+    }
   }
   save();
 
@@ -5196,24 +5420,44 @@
       // 視同離線：結算封頂、離線不死，醒來保證至少 2 小時搶救時間
       settle(gap, true);
       var sickAfterSleep = ensureSickRescueWindow();
+      recordDay();
       render();
       if (sickAfterSleep) saySickRescue("");
+      else if (S.hatched && !S.dead && gap >= 3600000 && !showAnniversary()) {
+        var sleepGreet = returnGreeting(gap);
+        if (sleepGreet) say(sleepGreet);
+      }
       save();
       return;
     }
     settle(gap, false);
+    recordDay(); // 開著跨午夜，今天也記上
     render();
     if (now - (S.lastSeen || 0) > 15000) save();
   }, 5000);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { if (ar.on || ar.starting) stopAR({ render: false }); save(); syncStarfield(); }
+    if (document.hidden) { hiddenAt = Date.now(); if (ar.on || ar.starting) stopAR({ render: false }); save(); syncStarfield(); }
     else {
       var now = Date.now();
+      var hiddenGap = hiddenAt ? now - hiddenAt : 0;
+      hiddenAt = 0;
       settle(now - lastTick, true);
       lastTick = now;
       var sickOnVisible = ensureSickRescueWindow();
+      recordDay();
       render();
       if (sickOnVisible) { saySickRescue(""); save(); }
+      else if (S.hatched && !S.dead && hiddenGap >= 3600000) {
+        // 切去別的 App 滿 1 小時再回來，也認得你
+        if (!showAnniversary()) {
+          var backGreet = returnGreeting(hiddenGap);
+          if (backGreet) {
+            say(backGreet);
+            if (hiddenGap >= 3 * 86400000 && !S.sleeping) fx("heart", 6);
+          }
+        }
+        saveSoon();
+      } else saveSoon();
     }
   });
   window.addEventListener("beforeunload", save);
