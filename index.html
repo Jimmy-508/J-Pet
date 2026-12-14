@@ -1630,7 +1630,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v21", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v22", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -3131,16 +3131,16 @@
     box.appendChild(el);
     setTimeout(function (e) { e.remove(); }, dur * 1000 + 90, el);
   }
-  /* 陪睡安撫（隱藏功能）：睡著時慢慢摸，每次有效輕摸 +1 體力，
-     每小時上限 +10（滾動一小時窗、紀錄存檔，重新整理也刷不了）；
+  /* 陪睡安撫（隱藏功能）：睡著時慢慢摸，每次有效輕摸 +2 體力，
+     每小時上限 +20（滾動一小時窗、紀錄存檔，重新整理也刷不了）；
      滑太快＝摸太用力，會吵醒，體力停在當下。
      有回體力效果的觸摸特效換閃電、機制跟愛心相同；額度用完
      （或體力已滿）就變回原本的愛心，玩家從特效自己發現上限。 */
-  var SLEEP_PAT_CAP = 10, SLEEP_WAKE_NORM = 0.72; // norm 0.72 約 0.78px/ms，刻意快滑才達得到，慢撫遠低於此
+  var SLEEP_PAT_GAIN = 2, SLEEP_PAT_CAP = 20, SLEEP_WAKE_NORM = 0.84; // 上限以體力點計；norm 0.84 約 1.02px/ms（較原門檻放寬約三成），刻意快滑才達得到，慢撫遠低於此
   function sleepPatLeft(now) {
     now = now || Date.now();
     S.sleepPatLog = S.sleepPatLog.filter(function (t) { return now - t < 3600000; });
-    return SLEEP_PAT_CAP - S.sleepPatLog.length;
+    return SLEEP_PAT_CAP - S.sleepPatLog.length * SLEEP_PAT_GAIN;
   }
   function sleepPatKind() {
     return S.sleeping && S.energy < 100 && sleepPatLeft() > 0 ? "bolt" : "heart";
@@ -3172,15 +3172,17 @@
       // 滑太快＝摸太用力：吵醒，體力停在當下（點按與慢撫不會）
       if (strokeMode && norm >= SLEEP_WAKE_NORM) { wakeByRoughPat(); return; }
       // 有效輕摸：沿用清醒摸摸的 350ms 冷卻，連點刷不了；
-      // 額度內 +1 體力、特效用閃電，數值增減照規矩獨立一行
-      if (S.energy < 100 && sleepPatLeft(now) > 0 && now - lastPatAt >= 350) {
+      // 額度內 +2 體力（接近滿格時只補到 100）、特效用閃電，數值增減照規矩獨立一行
+      var patLeft = sleepPatLeft(now);
+      if (S.energy < 100 && patLeft > 0 && now - lastPatAt >= 350) {
         lastPatAt = now;
         lastPatMsgAt = now;
         S.sleepPatLog.push(now);
-        S.energy = clamp(S.energy + 1, 0, 100);
+        var patGain = Math.min(SLEEP_PAT_GAIN, patLeft, 100 - S.energy);
+        S.energy = clamp(S.energy + patGain, 0, 100);
         fxAt("bolt", x, y, strokeMode ? 1 : 2, strokeMode ? 30 : null);
         beep(880 + Math.random() * 160, 0.06); // 比清醒摸摸低一點、輕一點，不吵牠
-        say("輕輕摸著， " + S.name + " 睡得更安穩了。", true, false, [["體力", 1]]);
+        say("輕輕摸著， " + S.name + " 睡得更安穩了。", true, false, [["體力", patGain]]);
         afterAction();
         return;
       }
