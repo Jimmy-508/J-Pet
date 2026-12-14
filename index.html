@@ -1667,7 +1667,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v24", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
+  var APP_VERSION = "v25", APP_UPDATED = "2026-12-14"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -3611,7 +3611,11 @@
   function closeSheets() {
     // 去背面板被任何路徑關掉，都作廢進行中的下載/推論，不在背景偷偷完成
     if ($("cutoutSheet").classList.contains("open")) cancelCutout();
-    if (typeof nestEdit === "object" && nestEdit) nestEdit.open = false;
+    // 窩調整旗標只在面板真的開著、被這裡關掉時才清：openSheet 會先呼叫
+    // closeSheets 再打開目標面板，若無條件清，剛打開的調整面板會被誤判
+    // 成已關閉，拖曳/捏合/滑桿/套用全部被守衛擋下（只有 UI、背景不動）
+    if ($("nestEditSheet").classList.contains("open") &&
+        typeof nestEdit === "object" && nestEdit) nestEdit.open = false;
     ["feedSheet", "gameSheet", "myPetSheet", "cutoutSheet", "nestEditSheet"].forEach(function (id) { $(id).classList.remove("open"); });
   }
   document.querySelectorAll("[data-close]").forEach(function (b) {
@@ -4372,7 +4376,6 @@
     return v;
   }
   function openNestEditor(data, ar, view, isNew) {
-    nestEdit.open = true;
     nestEdit.data = data;
     nestEdit.ar = ar;
     nestEdit.isNew = !!isNew;
@@ -4386,6 +4389,9 @@
       pet.hidden = false;
     } else pet.hidden = true;
     openSheet("nestEditSheet");
+    // openSheet 會先跑 closeSheets（清調整旗標），所以旗標要在打開之後才立，
+    // 順序反了面板看得到但所有調整手勢都會被守衛擋下
+    nestEdit.open = true;
     layoutNestEditor();
     syncNestZoom();
     beep(990);
@@ -4428,18 +4434,17 @@
     v.bx = (toPt.x - fx * niw + niw / 2) / W;
     v.by = (toPt.y - fy * nih + nih) / H;
   }
-  nestStageEl.addEventListener("pointerdown", function (e) {
-    if (!nestEdit.open) return;
-    try { nestStageEl.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就靠 move 本身 */ }
-    nestEdit.pointers[e.pointerId] = nestPointerPos(e);
-    e.preventDefault();
-  });
-  nestStageEl.addEventListener("pointermove", function (e) {
+  /* 觸控走 Touch Events、滑鼠/筆走 Pointer Events，兩條路共用同一套
+     移位/捏合邏輯。iOS Safari 的觸控 pointermove 容易被捲動接管或
+     全域 touchmove 攔截影響，Touch Events＋preventDefault 最穩；
+     pointer 路徑跳過 touch 型別，避免同一根手指被處理兩次。 */
+  function nestPointDown(id, pos) { nestEdit.pointers[id] = pos; }
+  function nestPointMove(id, pos) {
     var pts = nestEdit.pointers;
-    if (!nestEdit.open || !pts[e.pointerId]) return;
-    var prev = Object.keys(pts).map(function (id) { return pts[id]; });
-    pts[e.pointerId] = nestPointerPos(e);
-    var now = Object.keys(pts).map(function (id) { return pts[id]; });
+    if (!nestEdit.open || !pts[id]) return;
+    var prev = Object.keys(pts).map(function (k) { return pts[k]; });
+    pts[id] = pos;
+    var now = Object.keys(pts).map(function (k) { return pts[k]; });
     var W = nestStageEl.clientWidth, H = nestStageEl.clientHeight;
     if (now.length === 1) {
       nestEdit.view.bx += (now[0].x - prev[0].x) / W;
@@ -4454,11 +4459,46 @@
     clampNestView(nestEdit.view);
     paintNestEditor();
     syncNestZoom();
+  }
+  function nestPointUp(id) { delete nestEdit.pointers[id]; }
+  nestStageEl.addEventListener("pointerdown", function (e) {
+    if (!nestEdit.open || e.pointerType === "touch") return;
+    try { nestStageEl.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就靠 move 本身 */ }
+    nestPointDown("p" + e.pointerId, nestPointerPos(e));
     e.preventDefault();
   });
-  function endNestPointer(e) { delete nestEdit.pointers[e.pointerId]; }
+  nestStageEl.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "touch") return;
+    nestPointMove("p" + e.pointerId, nestPointerPos(e));
+    e.preventDefault();
+  });
+  function endNestPointer(e) { nestPointUp("p" + e.pointerId); }
   nestStageEl.addEventListener("pointerup", endNestPointer);
   nestStageEl.addEventListener("pointercancel", endNestPointer);
+  nestStageEl.addEventListener("touchstart", function (e) {
+    if (!nestEdit.open) return;
+    e.preventDefault(); // 擋下捲動/縮放接管與長按選取，手勢全交給調整邏輯
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = e.changedTouches[i];
+      nestPointDown("t" + t.identifier, nestPointerPos(t));
+    }
+  }, { passive: false });
+  nestStageEl.addEventListener("touchmove", function (e) {
+    if (!nestEdit.open) return;
+    e.preventDefault();
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = e.changedTouches[i];
+      nestPointMove("t" + t.identifier, nestPointerPos(t));
+    }
+  }, { passive: false });
+  function endNestTouch(e) {
+    for (var i = 0; i < e.changedTouches.length; i++)
+      nestPointUp("t" + e.changedTouches[i].identifier);
+  }
+  nestStageEl.addEventListener("touchend", endNestTouch);
+  nestStageEl.addEventListener("touchcancel", endNestTouch);
+  // iOS Safari 雙指捏合會另外觸發 gesturestart 縮放整個頁面，擋下它
+  nestStageEl.addEventListener("gesturestart", function (e) { e.preventDefault(); });
   nestStageEl.addEventListener("wheel", function (e) {
     if (!nestEdit.open) return;
     e.preventDefault();
@@ -4486,6 +4526,7 @@
     }
     el.addEventListener("input", applyZoom);
     el.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "touch") return; // 觸控走下面的 Touch Events
       activePointer = e.pointerId;
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就靠 move 本身 */ }
       e.preventDefault();
@@ -4498,6 +4539,17 @@
     });
     el.addEventListener("pointerup", function () { activePointer = null; });
     el.addEventListener("pointercancel", function () { activePointer = null; });
+    // iOS Safari 觸控：自己接 touch 算值，不靠原生 range 拖曳
+    el.addEventListener("touchstart", function (e) {
+      if (!nestEdit.open || !e.changedTouches.length) return;
+      e.preventDefault();
+      valueFromPointer(e.changedTouches[0]);
+    }, { passive: false });
+    el.addEventListener("touchmove", function (e) {
+      if (!nestEdit.open || !e.changedTouches.length) return;
+      e.preventDefault();
+      valueFromPointer(e.changedTouches[0]);
+    }, { passive: false });
   })();
   $("nestAdjustBtn").addEventListener("click", function () {
     if (!S.nest) return;
@@ -5067,10 +5119,12 @@
   });
   window.addEventListener("beforeunload", save);
   window.addEventListener("pagehide", function () { if (ar.on || ar.starting) stopAR({ render: false }); save(); });
-  // 主畫面鎖定不捲動、不橡皮筋；「我的寵」與去背面板內部可捲，
-  // 去背滑桿靠 touch-action:none 拖曳，不被這裡的 preventDefault 擋掉
+  // 主畫面鎖定不捲動、不橡皮筋；「我的寵」、去背與窩調整面板內部可捲，
+  // 面板內的滑桿/預覽靠 touch-action:none＋自己的 touch 處理拖曳，
+  // 不被這裡的 preventDefault 擋掉（窩調整面板漏在白名單外會讓
+  // iOS 上拖曳/滑桿手勢被全域攔截，所以三個面板都要列）
   document.addEventListener("touchmove", function (e) {
-    if (!(e.target.closest && (e.target.closest("#myPetSheet") || e.target.closest("#cutoutSheet") || e.target.closest("#arControls")))) e.preventDefault();
+    if (!(e.target.closest && (e.target.closest("#myPetSheet") || e.target.closest("#cutoutSheet") || e.target.closest("#nestEditSheet") || e.target.closest("#arControls")))) e.preventDefault();
   }, { passive: false });
 })();
 </script>
