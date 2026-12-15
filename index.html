@@ -7,6 +7,15 @@
 <script>
   /* 首繪前先套用存好的主題與顯示模式，避免閃一下錯誤配色 */
   (function () {
+    /* 進場閘門：首幀先不露臉，等主程式確認「版面尺寸已安定＋窩圖/寵圖
+       解碼完成」才一次顯示，避免背景先粉底、再跳到窩圖，舞台高度又被
+       瀏覽器工具列/宿主底欄的內距二次重算。保險絲：主程式若出錯，
+       1.8 秒後自動露臉，絕不白屏卡死。 */
+    document.documentElement.classList.add("booting");
+    window.__bootT0 = (window.performance && performance.now) ? performance.now() : 0;
+    window.__bootFailsafe = setTimeout(function () {
+      document.documentElement.classList.remove("booting");
+    }, 1800);
     try {
       var s = JSON.parse(localStorage.getItem("muse-pet-public-v1") || "{}");
       var mig = { nebula: "starry", deepsea: "aurora", matcha: "classic", sun: "sand" };
@@ -17,6 +26,19 @@
         : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.dataset.mode = mode;
       document.querySelector('meta[name="color-scheme"]').content = mode;
+      /* 窩圖與寵圖在首繪前就開始預載解碼，露臉時已是完成圖，
+         不先畫粉底/預設圖再換。解碼 Promise 交給主程式的進場閘門等。 */
+      window.__bootImgs = [];
+      var preloadBoot = function (src, tag) {
+        if (!src || typeof src !== "string" || !window.Promise) return;
+        var im = new Image();
+        im.decoding = "async";
+        im.src = src;
+        if (tag) window[tag] = im;
+        window.__bootImgs.push(im.decode ? im.decode().catch(function () {}) : Promise.resolve());
+      };
+      preloadBoot(s.nest, "__bootNestImg");
+      preloadBoot((s.faces && s.faces.normal) || s.img, "__bootPetImg");
     } catch (e) { document.documentElement.dataset.mode = "dark"; }
   })();
 </script>
@@ -278,7 +300,8 @@
       radial-gradient(560px 420px at 8% 88%, color-mix(in srgb, var(--glow-a) 40%, transparent) 0%, transparent 62%),
       linear-gradient(180deg, var(--bg-a) 0%, var(--bg-b) 55%, var(--bg-c) 100%);
     position: fixed; inset: 0; width: 100%;
-    min-height: 100dvh;
+    min-height: 100vh;
+    min-height: 100svh;
     padding: 0;
     overflow: hidden; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -326,7 +349,7 @@
     position: relative;
     width: min(720px, 100%);
     height: 100vh;
-    height: 100dvh;
+    height: 100svh;
     margin: 0 auto;
     padding:
       calc(12px + env(safe-area-inset-top, 0px))
@@ -335,6 +358,10 @@
     display: flex; flex-direction: column; gap: 9px;
   }
   .topbar, .stats, .screen, .msg, .actions, .celebrate { touch-action: none; }
+  /* 進場閘門：版面照常計算（量得到正確尺寸）但不露臉；期間關掉所有
+     transition，數值條/寵物尺寸/窩圖淡入不在露臉後才慢慢到位。 */
+  html.booting .device { visibility: hidden; }
+  html.booting .device, html.booting .device * { transition: none !important; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; min-height: 38px; }
   .pet-id {
     display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
@@ -952,7 +979,9 @@
   .egg-hint { font-weight: 900; font-size: 15px; color: var(--ink); text-shadow: 0 2px 8px rgba(20,4,55,.7); text-align: center; text-wrap: balance; padding: 0 20px; }
 
   /* ---------- 數值 ---------- */
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; padding: 2px 2px 0; }
+  /* min-height 預留三列數值的完整高度：JS 填入前後、字型載入前後都不變，
+     舞台（flex:1）不會被擠高擠矮 */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; padding: 2px 2px 0; min-height: 64px; align-content: start; }
   .stat { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; }
   .stat svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
   .stat .lab { width: 30px; flex: none; color: var(--ink-soft); }
@@ -995,7 +1024,8 @@
   .clause { display: inline-block; max-width: 100%; vertical-align: top; }
 
   /* ---------- 按鈕 ---------- */
-  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; }
+  /* min-height 預留兩列按鍵（54px×2＋間距 8px）：同上，舞台尺寸首幀即正確 */
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; min-height: 116px; align-content: start; }
   .act {
     min-height: 54px; border-radius: 18px; padding: 6px 2px 5px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -1443,7 +1473,7 @@
 
   /* ---------- 我的寵面板（唯一可捲動區） ---------- */
   .sheet { touch-action: none; }
-  .sheet.my-pet { max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sheet.my-pet { max-height: calc(100svh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .sheet.my-pet::-webkit-scrollbar { display: none; }
   .sheet.my-pet input[type="text"] { user-select: text; -webkit-user-select: text; }
   /* 五個分區可折合（accordion）：標題列點按展開/收合，一次只展開一區，
@@ -1579,7 +1609,7 @@
   }
   .theme-card.selected .theme-check { display: flex; }
   /* ---------- 自動去背預覽面板 ---------- */
-  .sheet.cutout { z-index: 35; max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sheet.cutout { z-index: 35; max-height: calc(100svh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .sheet.cutout::-webkit-scrollbar { display: none; }
   .cutout-stage {
     display: flex; align-items: center; justify-content: center;
@@ -1589,7 +1619,7 @@
       conic-gradient(rgba(128,128,150,.30) 25%, rgba(255,255,255,.55) 0 50%, rgba(128,128,150,.30) 0 75%, rgba(255,255,255,.55) 0)
       0 0 / 22px 22px;
   }
-  .cutout-stage canvas { max-width: 100%; max-height: 34dvh; width: auto; height: auto; display: block; filter: drop-shadow(0 8px 16px rgba(16,3,44,.35)); }
+  .cutout-stage canvas { max-width: 100%; max-height: 34svh; width: auto; height: auto; display: block; filter: drop-shadow(0 8px 16px rgba(16,3,44,.35)); }
   .cutout-stage.working canvas { opacity: .55; filter: saturate(.7); }
   .cutout-status { font-size: 13px; font-weight: 700; line-height: 1.55; color: var(--ink-soft); margin: 12px 2px 0; text-wrap: pretty; }
   .cutout-progress { height: 9px; border-radius: 99px; margin: 9px 0 2px; overflow: hidden;
@@ -1635,7 +1665,7 @@
   .sheet.cutout .row .btn { flex: 1; min-height: 48px; }
   .sheet.cutout .stack { margin-top: 9px; }
   /* ---------- 窩背景調整：預覽即舞台比例，拖曳移位、雙指/滑桿縮放 ---------- */
-  .sheet.nest-edit { z-index: 35; max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sheet.nest-edit { z-index: 35; max-height: calc(100svh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .sheet.nest-edit::-webkit-scrollbar { display: none; }
   .nest-edit-stage {
     position: relative; width: 100%; aspect-ratio: 4 / 5; margin: 0 auto;
@@ -1707,6 +1737,7 @@
   @media (max-height: 640px) {
     .device { padding-top: calc(8px + env(safe-area-inset-top, 0px)); gap: 6px; }
     .act { min-height: 48px; }
+    .actions { min-height: 104px; }
     .msg { height: 56px; font-size: 12.5px; }
     .msg.long { font-size: 11.5px; }
   }
@@ -2121,7 +2152,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v37", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v38", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2979,6 +3010,7 @@
   };
   var appliedNest; // 已套用到舞台的窩，避免每次 render 重設背景
   var nestBootDone = false; // 進場第一張窩要等解碼完成才露臉，之後換窩直接顯示
+  var bootLockedW = 0, bootLockedH = 0, bootRelockT = 0; // 進場鎖定的版面尺寸（見啟動段的進場閘門）
   function render() {
     var st = stage();
     $("petName").textContent = S.name;
@@ -3105,6 +3137,20 @@
     syncTiredBubble();
     applyNestView(false);
     if (typeof nestEdit === "object" && nestEdit && nestEdit.open) layoutNestEditor();
+    /* 進場鎖定後禁止二次版面重算：工具列/宿主底欄造成的高度小幅變化
+       直接忽略（舞台與窩圖取景不跳）；只有寬度改變（轉向）或高度大幅
+       改變（分割畫面等）才在安定後重新量測鎖定。 */
+    if (bootLockedW && !document.documentElement.classList.contains("booting") &&
+        (Math.abs(window.innerWidth - bootLockedW) > 2 ||
+         Math.abs(window.innerHeight - bootLockedH) > 120)) {
+      clearTimeout(bootRelockT);
+      bootRelockT = setTimeout(function () {
+        var dev = $("device");
+        dev.style.height = ""; dev.style.paddingBottom = "";
+        void dev.offsetHeight;
+        lockDeviceLayout();
+      }, 160);
+    }
   });
   function renderPoops() {
     var box = $("poops");
@@ -7686,6 +7732,61 @@
   $("arShotBtn").addEventListener("click", capturePhoto);
   syncArUi();
 
+  /* ---------- 進場閘門：首幀即正確尺寸、背景一次顯示 ----------
+     露臉條件三者齊備：①窩圖/寵圖解碼完成（head 已開始預載）
+     ②版面尺寸連續 3 幀不變（工具列/宿主底欄內距已安定）
+     ③距導航至少 320ms（給宿主注入底欄內距的時間）。
+     露臉前把 device 高度與底距鎖成 px，之後高度小幅變化不再重算
+     （見 resize 處理），窩圖取景用鎖定後的舞台尺寸一次套好。
+     上限 1.4 秒：解碼再慢也露臉，不讓使用者等。 */
+  function lockDeviceLayout() {
+    var dev = $("device");
+    var h = dev.clientHeight, w = dev.clientWidth;
+    if (!h || !w) return;
+    var padB = parseFloat(getComputedStyle(dev).paddingBottom) || 0;
+    dev.style.height = h + "px";
+    dev.style.paddingBottom = padB + "px";
+    bootLockedW = w; bootLockedH = h;
+    applyNestView(false);
+  }
+  function revealBoot() {
+    var bim = window.__bootNestImg;
+    if (S.nest && bim && bim.naturalHeight && !nestAspect)
+      nestAspect = bim.naturalWidth / bim.naturalHeight;
+    lockDeviceLayout();
+    applyNestView(true); // 用鎖定後的舞台尺寸套窩圖取景，露臉前完成
+    $("screen").classList.remove("nest-pending");
+    void $("device").offsetHeight; // 強制完成版面計算，下一幀直接是成品
+    requestAnimationFrame(function () {
+      document.documentElement.classList.remove("booting");
+      if (window.__bootFailsafe) clearTimeout(window.__bootFailsafe);
+    });
+  }
+  function bootGate() {
+    var imgs = (window.__bootImgs || []).slice();
+    var pet = $("petImg");
+    if (pet && pet.src && pet.decode && window.Promise)
+      imgs.push(pet.decode().catch(function () {}));
+    var decodeDone = !imgs.length;
+    if (!decodeDone) Promise.all(imgs).then(function () { decodeDone = true; });
+    var lastKey = "", stable = 0, start = performance.now();
+    (function sample() {
+      var dev = $("device");
+      var key = [window.innerWidth, window.innerHeight, dev.clientWidth,
+        dev.clientHeight, getComputedStyle(dev).paddingBottom,
+        Math.round(window.visualViewport ? window.visualViewport.height : 0)].join("x");
+      stable = key === lastKey ? stable + 1 : 0;
+      lastKey = key;
+      var elapsed = performance.now() - start;
+      var sinceNav = window.__bootT0 ? performance.now() - window.__bootT0 : elapsed + 320;
+      if ((decodeDone && stable >= 3 && sinceNav >= 320) || elapsed >= 1400) {
+        revealBoot();
+        return;
+      }
+      requestAnimationFrame(sample);
+    })();
+  }
+
   /* ---------- 啟動與計時 ---------- */
   recordDay(); // 今天也算一起來的一天（蛋階段也記，孵化後延續）
   var awayMs = Date.now() - (S.lastSeen || Date.now());
@@ -7724,6 +7825,7 @@
     }
   }
   save();
+  bootGate(); // 首幀 render 完成才開始等解碼＋版面安定，然後一次露臉
 
   // 預設模式先把 Jolly 11 張表情圖預載好，狀態切換時不閃圖
   if (!hasCustomPet()) {
