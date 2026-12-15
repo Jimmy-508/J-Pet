@@ -1763,7 +1763,7 @@
     .msg { height: 56px; font-size: 12.5px; }
     .msg.long { font-size: 11.5px; }
   }
-  /* ---------- 教室模式（v44）：長按燈泡 7 秒的隱藏分頁 ----------
+  /* ---------- 百寶箱（v45，原教室模式）：長按燈泡 7 秒的隱藏分頁 ----------
      同一套系統：主題變數、顯示模式、寵圖、窩背景全部沿用，
      只是寵的另一間房。圖示優先、文字最少、編輯藏在小圖示後，
      像桌遊一樣一眼懂；標題列/分頁列固定高度，內容區自己捲，
@@ -1848,13 +1848,16 @@
   .cls-petbar img.gp-bounce { animation: gp-bounce .62s ease; }
   .cls-petbar img.gp-shake { animation: gp-shake .5s ease; }
   .cls-petbar img.gp-spin { animation: gp-spin .7s ease; }
+  /* 對話框：固定高度，1~3 行都垂直置中；文字先用滿寬度，
+     超過寬度才自然斷行（不切子句、不 balance 硬斷） */
   .cls-line {
-    flex: 1; min-width: 0; font-size: 14px; font-weight: 900; line-height: 1.4; color: var(--msg-ink);
+    flex: 1; min-width: 0; height: 76px; display: flex; align-items: center;
+    font-size: 14px; font-weight: 900; line-height: 1.4; color: var(--msg-ink);
     background: linear-gradient(180deg, var(--msg-a, var(--msg-b)), var(--msg-b));
     border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
-    border-radius: 15px; padding: 8px 12px; position: relative;
+    border-radius: 15px; padding: 8px 13px; position: relative; overflow: hidden;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px rgba(10,2,34,.35);
-    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .cls-line::before {
     content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px;
@@ -1862,10 +1865,19 @@
     border-left: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
   }
-  /* 分頁列：6 格圖示＋短字，固定兩列高，切換不跳 */
-  .cls-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 8px 0 4px; }
+  /* 分頁列（v45 百寶箱）：帶狀橫向滑動，超過螢幕寬就滑，
+     固定高度不跳版；兩端漸隱提示還能滑 */
+  .cls-tabs {
+    flex: none; display: flex; gap: 7px; padding: 10px 16px 6px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; touch-action: pan-x;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  }
+  .cls-tabs::-webkit-scrollbar { display: none; }
   .cls-tab {
-    min-height: 52px; border-radius: 16px; padding: 5px 2px 4px;
+    flex: 0 0 auto; min-width: 80px; min-height: 56px; scroll-snap-align: center;
+    border-radius: 16px; padding: 5px 10px 4px; white-space: nowrap;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     font-size: 13px; font-weight: 900; letter-spacing: .06em; color: var(--ink-soft);
     background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
@@ -1893,7 +1905,7 @@
   }
   .cls-pane::-webkit-scrollbar { display: none; }
   .cls-pane.on { display: flex; }
-  #pane-clock { justify-content: center; }
+  #pane-clock { justify-content: flex-start; }
   .cls-pane input, .cls-pane textarea, .cls-edit input, .cls-edit textarea {
     user-select: text; -webkit-user-select: text;
   }
@@ -1954,14 +1966,7 @@
     border-color: #fbbf24;
     box-shadow: 0 0 0 2px rgba(251,191,36,.55), 0 10px 22px rgba(245,158,11,.4), inset 0 1px 0 rgba(255,255,255,.8);
   }
-  .draw-card.just-drawn { animation: mem-pop .5s ease; z-index: 2; }
-  .draw-card.shuffling .mem-inner { animation: draw-shuffle .55s ease; }
-  @keyframes draw-shuffle {
-    0% { transform: translate(0,0) rotate(0); }
-    30% { transform: translate(var(--shx, 6px), -7px) rotate(var(--shr, 5deg)); }
-    65% { transform: translate(calc(var(--shx, 6px) * -0.7), 3px) rotate(calc(var(--shr, 5deg) * -0.8)); }
-    100% { transform: translate(0,0) rotate(0); }
-  }
+  /* 抽籤儀式效果（v45）在附加區：進頁發牌、洗牌聚攏、重置翻回＋金環、翻牌爆光 */
   .drawn-row {
     flex: none; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
     gap: 5px; padding: 2px 2px 6px;
@@ -1977,7 +1982,7 @@
   /* 時間 / 倒數：大數字＋寵跑量條 */
   .cls-bigtime {
     flex: none; text-align: center; font-family: "Orbitron", "Noto Sans TC", sans-serif; font-weight: 800;
-    font-size: clamp(54px, 17vw, 92px); line-height: 1.12; letter-spacing: .02em;
+    font-size: clamp(46px, 14.5vw, 84px); line-height: 1.12; letter-spacing: .02em; white-space: nowrap;
     font-variant-numeric: tabular-nums; color: var(--ink);
     text-shadow: 0 3px 18px color-mix(in srgb, var(--accent) 55%, transparent);
     padding-top: 6px;
@@ -1988,12 +1993,15 @@
     flex: none; text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .14em;
     color: var(--ink-soft); min-height: 24px;
   }
-  .runbar-zone { flex: none; padding: 10px 6px 2px; }
+  .runbar-zone { flex: none; padding: 10px 2px 2px; }
   .runbar-lab {
     display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 900;
-    letter-spacing: .1em; color: var(--ink-muted); padding: 0 2px 2px; font-variant-numeric: tabular-nums;
+    letter-spacing: .1em; color: var(--ink-muted); padding: 0 2px 2px; margin: 0 26px;
+    font-variant-numeric: tabular-nums;
   }
-  .runbar { position: relative; height: 52px; }
+  /* 量條本體左右各縮 26px：寵以中心對齊進度，跑到 0%/100% 時
+     身體（48~54px 寬）剛好完整留在畫面內，不裁切 */
+  .runbar { position: relative; height: 56px; margin: 0 26px; }
   .runbar .track {
     position: absolute; left: 0; right: 0; bottom: 4px; height: 13px; border-radius: 99px;
     background: color-mix(in srgb, var(--bg-a) 62%, transparent);
@@ -2008,7 +2016,7 @@
     background: linear-gradient(90deg, var(--bar-a), var(--bar-b));
   }
   .runbar .runner {
-    position: absolute; bottom: 12px; left: 0%; width: 46px; height: 46px; object-fit: contain;
+    position: absolute; bottom: 13px; left: 0%; width: 48px; height: 48px; object-fit: contain;
     transform: translateX(-50%); pointer-events: none; -webkit-user-drag: none;
     filter: drop-shadow(0 5px 7px rgba(10,2,34,.45));
     animation: cls-run .36s ease-in-out infinite alternate;
@@ -2059,8 +2067,12 @@
     flex: none; display: grid; gap: 7px; padding: 4px 8px 5px;
     font-size: 11.5px; font-weight: 900; letter-spacing: .14em; color: var(--ink-muted);
   }
-  .exam-head, .exam-row { grid-template-columns: 62px 118px minmax(0, 1fr) 36px; }
-  .hw-head, .hw-row { grid-template-columns: 82px minmax(0, 1fr) 36px; }
+  .exam-head, .exam-row { grid-template-columns: 34px 62px 118px minmax(0, 1fr) 36px; }
+  .hw-head, .hw-row { grid-template-columns: 48px 82px minmax(0, 1fr) 36px; }
+  @media (max-width: 380px) {
+    .exam-head, .exam-row { grid-template-columns: 30px 54px 104px minmax(0, 1fr) 32px; }
+    .hw-head, .hw-row { grid-template-columns: 46px 72px minmax(0, 1fr) 32px; }
+  }
   .cls-row {
     flex: none; display: grid; gap: 7px; align-items: center; min-height: 58px;
     padding: 5px 8px; margin-bottom: 7px; border-radius: 16px;
@@ -2169,6 +2181,467 @@
   .cls-edit textarea::placeholder { color: var(--ink-muted); }
   .cls-edit .done-row { display: flex; gap: 10px; }
   .cls-edit .done-row .btn { flex: 1; min-height: 50px; font-size: 15px; border-radius: 16px; }
+  /* ---------- 百寶箱 v45：重要記事 / 抽籤儀式 / 時間連結 /
+     倒數吃量條 / 功課表 / 回家作業打勾 / 導師的話開關 ---------- */
+  /* 重要記事：寵坐鎮＋跑馬燈＋設計感日期牌 */
+  .events-hero { flex: none; display: flex; justify-content: center; padding: 0; }
+  .events-pet {
+    width: 118px; height: 118px; object-fit: contain; pointer-events: none; -webkit-user-drag: none;
+    animation: bob 2.6s ease-in-out infinite;
+    filter: drop-shadow(0 12px 18px rgba(10,2,34,.45));
+  }
+  .event-card {
+    flex: none; position: relative; overflow: hidden;
+    margin: 10px 2px 2px; border-radius: 22px; padding: 16px 16px 15px;
+    background: linear-gradient(160deg,
+      color-mix(in srgb, var(--accent) 27%, transparent),
+      color-mix(in srgb, var(--accent) 10%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 26px rgba(10,2,34,.35);
+  }
+  .event-card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(72% 95% at 86% 0%,
+      color-mix(in srgb, var(--accent-soft) 36%, transparent), transparent 65%);
+  }
+  .event-mq {
+    position: relative; overflow: hidden; min-height: 42px;
+    display: flex; align-items: center;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  }
+  .event-mq.static {
+    -webkit-mask-image: none; mask-image: none; justify-content: center;
+  }
+  .mq-track { display: inline-flex; white-space: nowrap; will-change: transform; }
+  .mq-track span {
+    padding-right: 58px; font-size: 27px; font-weight: 900; letter-spacing: .04em; color: var(--ink);
+    text-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 52%, transparent);
+  }
+  .event-mq.static .mq-track span {
+    padding-right: 0; white-space: normal; text-align: center; overflow-wrap: anywhere;
+  }
+  .event-mq.scrolling .mq-track { animation: mq-scroll var(--mq-dur, 12s) linear infinite; }
+  @keyframes mq-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .event-plaque {
+    position: relative; margin-top: 13px;
+    display: flex; align-items: center; justify-content: center; gap: 15px; flex-wrap: wrap;
+  }
+  .plaque-days {
+    display: flex; align-items: baseline; gap: 8px; padding: 9px 21px 11px; border-radius: 18px; color: #fff;
+    background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border: 1px solid rgba(255,255,255,.5);
+    box-shadow: 0 9px 22px color-mix(in srgb, var(--accent) 45%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .plaque-days .pd-lab { font-size: 15px; font-weight: 900; letter-spacing: .2em; }
+  .plaque-days .pd-num {
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 47px; font-weight: 800;
+    line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 3px 10px rgba(0,0,0,.35);
+  }
+  .plaque-days .pd-unit { font-size: 17px; font-weight: 900; }
+  .plaque-days.today {
+    background: linear-gradient(180deg, #fbbf24, #d97706);
+    box-shadow: 0 9px 24px rgba(245,158,11,.5), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .plaque-date { text-align: left; }
+  .plaque-date .pd-ymd {
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 19px; font-weight: 800;
+    color: var(--ink); letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .plaque-date .pd-week {
+    font-size: 13px; font-weight: 900; letter-spacing: .16em; color: var(--ink-soft); margin-top: 3px;
+  }
+  .event-empty {
+    flex: none; text-align: center; padding: 16px 12px 6px;
+    color: var(--ink-soft); font-size: 16px; font-weight: 900; line-height: 1.75;
+  }
+  @media (max-width: 380px) {
+    .events-pet { width: 100px; height: 100px; }
+    .mq-track span { font-size: 24px; }
+    .plaque-days .pd-num { font-size: 39px; }
+    .plaque-date .pd-ymd { font-size: 17px; }
+  }
+  /* 抽籤儀式感：進頁發牌＋光掃、洗牌聚攏交叉、重置翻回＋金環擴散、翻牌爆光 */
+  .draw-stage { position: relative; }
+  .draw-card .mem-inner { transition: transform .55s cubic-bezier(.3,1.35,.45,1); }
+  .draw-grid.dealing .draw-card {
+    animation: draw-deal .74s cubic-bezier(.22,1.25,.36,1) both;
+    animation-delay: calc(var(--i, 0) * 34ms);
+  }
+  @keyframes draw-deal {
+    0% { opacity: 0; transform: translateY(36px) rotate(-7deg) scale(.76); }
+    58% { opacity: 1; transform: translateY(-7px) rotate(2deg) scale(1.05); }
+    100% { opacity: 1; transform: none; }
+  }
+  .draw-stage.sweep::after {
+    content: ""; position: absolute; inset: -6px; z-index: 4; pointer-events: none; border-radius: 24px;
+    background: linear-gradient(105deg, transparent 30%,
+      rgba(255,236,170,.5) 47%, rgba(255,255,255,.78) 52%, transparent 70%);
+    background-size: 250% 100%; animation: draw-sweep 1.05s ease-out both;
+  }
+  @keyframes draw-sweep {
+    from { background-position: 125% 0; opacity: 1; }
+    to { background-position: -65% 0; opacity: 0; }
+  }
+  .draw-grid.shuffling .draw-card {
+    animation: draw-gather .98s cubic-bezier(.45,.05,.35,1) both;
+    animation-delay: calc(var(--i, 0) * 14ms);
+  }
+  @keyframes draw-gather {
+    0% { transform: none; }
+    34% { transform: translate(var(--gx, 0px), var(--gy, 0px)) rotate(var(--gr, 8deg)) scale(.9); }
+    54% { transform: translate(calc(var(--gx, 0px) * .8 + var(--sx, 12px)), calc(var(--gy, 0px) * .8))
+            rotate(calc(var(--gr, 8deg) * -1)) scale(.93); }
+    74% { transform: translate(calc(var(--sx, 12px) * -.6), -9px) rotate(calc(var(--gr, 8deg) * .5)); }
+    100% { transform: none; }
+  }
+  .draw-stage.ring::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px;
+    border-radius: 50%; z-index: 4; pointer-events: none;
+    border: 3px solid rgba(251,191,36,.92);
+    box-shadow: 0 0 26px rgba(245,158,11,.75), inset 0 0 20px rgba(245,158,11,.5);
+    animation: draw-ring .85s ease-out both;
+  }
+  @keyframes draw-ring {
+    from { transform: scale(.35); opacity: 1; }
+    to { transform: scale(6.4); opacity: 0; }
+  }
+  .draw-card.just-drawn { animation: draw-pop .64s cubic-bezier(.22,1.4,.36,1); z-index: 3; }
+  @keyframes draw-pop {
+    0% { transform: scale(1); }
+    38% { transform: scale(1.17) rotate(-2deg); }
+    68% { transform: scale(1.05) rotate(1.5deg); }
+    100% { transform: scale(1); }
+  }
+  .draw-card.just-drawn .draw-front-num { animation: draw-num-pop .55s .16s both; }
+  @keyframes draw-num-pop {
+    0% { transform: scale(.35); opacity: 0; }
+    60% { transform: scale(1.28); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .draw-card .burst-ring {
+    position: absolute; inset: -4px; z-index: 5; pointer-events: none; border-radius: 20px;
+    border: 2.5px solid rgba(251,191,36,.95);
+    box-shadow: 0 0 22px rgba(245,158,11,.8);
+    animation: burst-ring .68s ease-out both;
+  }
+  @keyframes burst-ring {
+    from { transform: scale(.9); opacity: 1; }
+    to { transform: scale(1.5); opacity: 0; }
+  }
+  .draw-card .spark {
+    position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px;
+    z-index: 5; pointer-events: none; background: #fcd34d;
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    animation: spark-fly .72s ease-out both;
+  }
+  @keyframes spark-fly {
+    from { transform: translate(0, 0) scale(.55) rotate(0); opacity: 1; }
+    to { transform: translate(var(--dx, 30px), var(--dy, -30px)) scale(1.2) rotate(150deg); opacity: 0; }
+  }
+  /* 時間頁：連結選擇＋現在這一節大卡 */
+  .clock-link { flex: none; display: flex; gap: 6px; padding: 4px 2px 2px; }
+  .clock-link button {
+    flex: 1; min-height: 44px; border-radius: 14px; padding: 0 4px;
+    font-size: 14px; font-weight: 900; letter-spacing: .05em; color: var(--ink-soft); white-space: nowrap;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 40%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .12s, background .2s, color .2s;
+  }
+  .clock-link button:active { transform: scale(.95); }
+  .clock-link button.selected {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border-color: rgba(255,255,255,.5);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 40%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  :root[data-mode="light"] .clock-link button { color: var(--ink); }
+  :root[data-mode="light"] .clock-link button.selected { color: #fff; }
+  .now-card {
+    flex: none; position: relative; overflow: hidden; text-align: center;
+    margin: 13px 2px 2px; border-radius: 20px; padding: 13px 16px 12px;
+    background: linear-gradient(160deg,
+      color-mix(in srgb, #f59e0b 27%, transparent),
+      color-mix(in srgb, var(--accent) 13%, transparent));
+    border: 1.5px solid rgba(251,191,36,.68);
+    box-shadow: 0 10px 24px rgba(245,158,11,.3), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .now-card .nc-state { font-size: 12.5px; font-weight: 900; letter-spacing: .32em; color: var(--ink-soft); }
+  .now-card .nc-main {
+    display: flex; align-items: baseline; justify-content: center; gap: 13px; flex-wrap: wrap; margin-top: 3px;
+  }
+  .now-card .nc-period { font-size: 22px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+  .now-card .nc-subject {
+    font-size: 37px; font-weight: 900; letter-spacing: .05em; line-height: 1.15;
+    color: var(--ink); overflow-wrap: anywhere;
+  }
+  .now-card .nc-time {
+    margin-top: 3px; font-family: "Orbitron", "Noto Sans TC", sans-serif;
+    font-size: 24px; font-weight: 800; color: var(--ink);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .now-card .nc-sub {
+    margin-top: 4px; font-size: 14px; font-weight: 900; color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .now-card.idle {
+    background: linear-gradient(160deg,
+      color-mix(in srgb, var(--accent) 17%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .now-card.idle .nc-subject { font-size: 22px; color: var(--ink-soft); }
+  /* 倒數：設計感數字＋寵從右向左吃掉量條 */
+  #timerTime {
+    font-size: clamp(64px, 18.5vw, 102px); letter-spacing: .03em; text-shadow: none;
+    background: linear-gradient(180deg, var(--ink), var(--accent) 60%,
+      color-mix(in srgb, var(--accent) 52%, #000));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 16px color-mix(in srgb, var(--accent) 55%, transparent));
+  }
+  #timerTime.done {
+    background: linear-gradient(180deg, #fde68a, #f59e0b 58%, #b45309);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .eatbar .track { height: 17px; bottom: 3px; }
+  .eatbar .fill {
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.26) 0 3px, transparent 3px 27px),
+      linear-gradient(90deg, var(--bar-a), var(--bar-b));
+    transition: width .22s linear;
+  }
+  .eatbar .runner { width: 54px; height: 54px; bottom: 14px; }
+  .eatbar .runner.face-left { transform: translateX(-50%) scaleX(-1); }
+  .eatbar.eating .runner { animation: cls-chomp .34s ease-in-out infinite; }
+  .eatbar.paused .runner { animation: none; }
+  @keyframes cls-chomp {
+    0%, 100% { transform: translateX(-50%) scaleX(-1) rotate(0) translateY(0); }
+    50% { transform: translateX(-50%) scaleX(-1) rotate(-7deg) translateY(3px) scale(1.05, .95); }
+  }
+  .eatbar .crumb {
+    position: absolute; z-index: 3; width: 7px; height: 7px; border-radius: 2px;
+    background: var(--bar-b); pointer-events: none;
+    animation: crumb-fall .72s ease-in forwards;
+  }
+  @keyframes crumb-fall {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+    100% { opacity: 0; transform: translate(var(--cx, -16px), 28px) rotate(170deg); }
+  }
+  /* 考程表：進行中列首寵圖＋底部導師的話預留區 */
+  .exam-pet {
+    width: 32px; height: 32px; object-fit: contain; justify-self: center;
+    opacity: 0; transform: scale(.55); pointer-events: none; -webkit-user-drag: none;
+    transition: opacity .25s, transform .25s;
+    filter: drop-shadow(0 4px 7px rgba(10,2,34,.45));
+  }
+  .cls-row.now .exam-pet { opacity: 1; transform: scale(1); animation: bob 1.6s ease-in-out infinite; }
+  .cls-row.now {
+    background: linear-gradient(160deg, rgba(245,158,11,.36),
+      color-mix(in srgb, var(--accent) 17%, transparent));
+  }
+  .exam-note {
+    flex: none; margin-top: 11px; min-height: 88px; border-radius: 18px; padding: 12px 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; text-align: center;
+    background: linear-gradient(160deg,
+      color-mix(in srgb, var(--accent) 19%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    border: 1.5px dashed color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  }
+  .exam-note .en-lab { font-size: 11.5px; font-weight: 900; letter-spacing: .32em; color: var(--ink-muted); }
+  .exam-note .en-text {
+    font-size: 20.5px; font-weight: 900; line-height: 1.45; color: var(--ink);
+    white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: balance;
+  }
+  .exam-note .en-text.empty { color: var(--ink-muted); font-size: 15px; }
+  .exam-note.hidden { display: none; }
+  /* 功課表：週一~週五 × 節次格，今天欄與進行中格醒目 */
+  .sched-grid {
+    flex: none; display: grid; gap: 6px;
+    grid-template-columns: 66px repeat(5, minmax(0, 1fr));
+  }
+  .sched-head {
+    font-size: 13.5px; font-weight: 900; letter-spacing: .1em; color: var(--ink-muted);
+    text-align: center; padding: 4px 0; border-radius: 10px;
+  }
+  .sched-head.today {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .sched-period {
+    min-height: 58px; border-radius: 13px; padding: 4px 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 34%, transparent);
+  }
+  .sched-period .sp-name { font-size: 14.5px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+  .sched-period .sp-time {
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 10.5px; font-weight: 700;
+    color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .sched-period.now { border-color: #fbbf24; box-shadow: 0 0 0 1.5px rgba(251,191,36,.62); }
+  .sched-cell {
+    min-height: 58px; border-radius: 13px; padding: 3px 2px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 16px; font-weight: 900; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      color-mix(in srgb, var(--accent) 6%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 30%, transparent);
+  }
+  .sched-cell.empty { color: var(--ink-muted); font-weight: 700; }
+  .sched-cell.today {
+    border-color: color-mix(in srgb, var(--accent-soft) 78%, transparent);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 25%, transparent),
+      color-mix(in srgb, var(--accent) 12%, transparent));
+  }
+  .sched-cell.now {
+    border-color: #fbbf24; font-size: 17.5px;
+    background: linear-gradient(160deg, rgba(245,158,11,.44),
+      color-mix(in srgb, var(--accent) 19%, transparent));
+    box-shadow: 0 0 0 1.5px rgba(251,191,36,.68), 0 8px 18px rgba(245,158,11,.36);
+  }
+  .sched-cell input, .sched-period input {
+    display: none; width: 100%; min-width: 0; height: 44px; border-radius: 10px; padding: 0 3px;
+    text-align: center; border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    background: rgba(255,255,255,.12); color: var(--ink);
+    font: inherit; font-size: 15px; font-weight: 800;
+  }
+  .sched-period input { height: 29px; font-size: 12.5px; border-radius: 8px; }
+  .sched-period input.sp-time-in {
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 10.5px; font-weight: 700;
+  }
+  :root[data-mode="light"] .sched-cell input,
+  :root[data-mode="light"] .sched-period input { background: rgba(255,255,255,.85); }
+  .cls-pane.editing .sched-cell input,
+  .cls-pane.editing .sched-period input { display: block; }
+  .cls-pane.editing .sched-cell .sc-text,
+  .cls-pane.editing .sched-period .sp-name,
+  .cls-pane.editing .sched-period .sp-time { display: none; }
+  .sched-tools { flex: none; display: none; gap: 8px; margin-top: 9px; }
+  .cls-pane.editing .sched-tools { display: flex; }
+  .sched-tools .cls-add { display: flex; flex: 1; }
+  @media (max-width: 380px) {
+    .sched-grid { grid-template-columns: 58px repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .sched-cell { font-size: 15px; min-height: 54px; }
+    .sched-period { min-height: 54px; }
+    .sched-period .sp-name { font-size: 13.5px; }
+  }
+  /* 回家作業：打勾框 */
+  .hw-check {
+    width: 44px; height: 44px; border-radius: 13px; justify-self: center;
+    display: flex; align-items: center; justify-content: center; color: transparent;
+    border: 2px solid color-mix(in srgb, var(--accent-soft) 68%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    transition: background .15s, color .15s, transform .12s;
+  }
+  .hw-check svg { width: 25px; height: 25px; }
+  .hw-check:active { transform: scale(.9); }
+  .hw-check.done {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border-color: rgba(255,255,255,.55);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+  .cls-row.hw-done .cls-cell { opacity: .48; text-decoration: line-through 2px; }
+  /* 導師的話：顯示在考程表下方的開關 */
+  .note-toggle {
+    flex: none; display: flex; align-items: center; gap: 12px;
+    margin: 2px 2px 8px; padding: 12px 16px; border-radius: 17px;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 17%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .note-toggle .nt-text { flex: 1; font-size: 15.5px; font-weight: 900; line-height: 1.4; color: var(--ink); }
+  .cls-switch {
+    flex: none; width: 58px; height: 34px; border-radius: 999px; position: relative;
+    background: color-mix(in srgb, var(--ink-muted) 48%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    transition: background .2s;
+  }
+  .cls-switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
+    border-radius: 50%; background: #fff; box-shadow: 0 2px 7px rgba(0,0,0,.4);
+    transition: left .2s;
+  }
+  .cls-switch.on { background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); }
+  .cls-switch.on::after { left: 27px; }
+  /* 編輯浮層：重要記事編輯列與文字/日期輸入 */
+  .cls-edit input[type="text"], .cls-edit input[type="date"] {
+    width: 100%; height: 52px; border-radius: 14px; padding: 0 13px;
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    background: rgba(255,255,255,.12); color: var(--ink);
+    font: inherit; font-size: 16.5px; font-weight: 800;
+  }
+  :root[data-mode="light"] .cls-edit input[type="text"],
+  :root[data-mode="light"] .cls-edit input[type="date"] { background: rgba(255,255,255,.85); }
+  .ev-edit-row {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 12px; border-radius: 17px; margin-bottom: 10px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 36%, transparent);
+  }
+  .ev-edit-row .ev-line { display: flex; gap: 8px; align-items: center; }
+  .ev-edit-row .ev-line input[type="date"] { flex: 1; min-width: 0; }
+  .ev-count-chip {
+    flex: none; min-height: 52px; padding: 0 14px; border-radius: 14px;
+    font-size: 14px; font-weight: 900; color: var(--ink-soft); white-space: nowrap;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 45%, transparent);
+    transition: background .15s, color .15s;
+  }
+  .ev-count-chip.on {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border-color: rgba(255,255,255,.5);
+  }
+  :root[data-mode="light"] .ev-count-chip { color: var(--ink); }
+  :root[data-mode="light"] .ev-count-chip.on { color: #fff; }
+  .ev-del {
+    flex: none; width: 46px; height: 52px; border-radius: 14px; color: #fda4af;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(244,63,94,.14); border: 1px solid rgba(251,113,133,.4);
+  }
+  .ev-del svg { width: 19px; height: 19px; }
+  .ev-add {
+    width: 100%; min-height: 52px; border-radius: 16px;
+    font-size: 15px; font-weight: 900; color: var(--ink-soft);
+    border: 1.5px dashed color-mix(in srgb, var(--accent-soft) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .timer-side.on {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border-color: rgba(255,255,255,.55);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .eatbar .runner.hop { transition: left .52s cubic-bezier(.3,1.3,.4,1); }
+  .event-mq.static .mq-track span[aria-hidden="true"] { display: none; }
+  .events-pet, .exam-pet { --stage-sx: 1; --stage-sy: 1; }
+  .runbar.resting .runner { animation: cls-rest 2.6s ease-in-out infinite; }
+  @keyframes cls-rest {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-6px); }
+  }
+  @media (max-height: 640px) {
+    .cls-line { height: 68px; font-size: 13.5px; padding: 6px 12px; }
+    .events-pet { width: 92px; height: 92px; }
+    .now-card .nc-subject { font-size: 31px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .draw-grid.dealing .draw-card, .draw-grid.shuffling .draw-card,
+    .draw-card.just-drawn, .draw-card.just-drawn .draw-front-num,
+    .draw-stage.sweep::after, .draw-stage.ring::before,
+    .draw-card .burst-ring, .draw-card .spark,
+    .eatbar.eating .runner, .eatbar .crumb, .cls-row.now .exam-pet { animation: none; }
+    .event-mq.scrolling .mq-track { animation-duration: 40s; }
+  }
   @media (max-height: 640px) {
     .cls-head { min-height: 56px; }
     .cls-petbar .gp-pet, .cls-petbar img { width: 50px; height: 50px; }
@@ -2580,9 +3053,9 @@
     </div>
   </div>
 
-  <!-- 教室模式：長按燈泡 7 秒進入的隱藏分頁。主題/顯示模式/寵/窩
+  <!-- 百寶箱（v45，原教室模式）：長按燈泡 7 秒進入的隱藏分頁。主題/顯示模式/寵/窩
        全部沿用同一套設定；圖示優先，編輯藏在小圖示後。 -->
-  <div class="classroom" id="classroom" role="dialog" aria-label="教室模式">
+  <div class="classroom" id="classroom" role="dialog" aria-label="百寶箱">
     <div class="cls-nest" id="clsNest" aria-hidden="true"></div>
     <div class="cls-veil" aria-hidden="true"></div>
     <div class="cls-head">
@@ -2592,11 +3065,15 @@
       </button>
       <div class="cls-petbar">
         <span class="gp-pet"><img id="classPetImg" alt="" draggable="false"><span class="gp-moodfx" aria-hidden="true"></span><span class="gp-fx" aria-hidden="true"></span></span>
-        <div class="cls-line" id="classPetLine">教室模式！</div>
+        <div class="cls-line" id="classPetLine">百寶箱！</div>
       </div>
     </div>
-    <nav class="cls-tabs" id="clsTabs" aria-label="教室工具">
-      <button class="cls-tab selected" data-pane="draw" aria-pressed="true">
+    <nav class="cls-tabs" id="clsTabs" aria-label="百寶箱工具">
+      <button class="cls-tab selected" data-pane="events" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+        重要記事
+      </button>
+      <button class="cls-tab" data-pane="draw" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="18" rx="2.5"/><path d="M7 17.5H5.5A1.5 1.5 0 0 1 4 16V6.5A1.5 1.5 0 0 1 5.5 5H7"/><path d="M10.5 9.5 13.5 12l3-2.5"/></svg>
         抽籤
       </button>
@@ -2612,9 +3089,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="4" rx="1.2"/><path d="M9 12h6M9 16h4"/></svg>
         考程表
       </button>
-      <button class="cls-tab" data-pane="homework" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2.5H6.5A2.5 2.5 0 0 0 4 5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+      <button class="cls-tab" data-pane="schedule" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M9 10v11M15 10v11M8 2.8V6M16 2.8V6"/></svg>
         功課表
+      </button>
+      <button class="cls-tab" data-pane="homework" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8.5 12.5 2.6 2.6 4.6-5.4"/></svg>
+        回家作業
       </button>
       <button class="cls-tab" data-pane="note" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>
@@ -2622,8 +3103,19 @@
       </button>
     </nav>
     <div class="cls-body">
+      <!-- 重要記事：百寶箱首頁 -->
+      <section class="cls-pane on" id="pane-events" aria-label="重要記事">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="eventsEditBtn" aria-label="編輯重要記事">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
+          </button>
+        </div>
+        <div class="events-hero"><img class="events-pet" id="eventsPet" alt="" draggable="false"></div>
+        <div id="eventsList"></div>
+      </section>
       <!-- 抽籤 -->
-      <section class="cls-pane on" id="pane-draw" aria-label="抽籤">
+      <section class="cls-pane" id="pane-draw" aria-label="抽籤">
         <div class="cls-toolbar">
           <button class="cls-chipbtn" id="drawShuffle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3.5h4.5V8M4 20 20.5 3.5M20.5 16v4.5H16M14.5 14.5l6 6M4 4l5 5"/></svg>
@@ -2639,22 +3131,31 @@
           </button>
         </div>
         <div class="cls-status" id="drawStatus"></div>
-        <div class="draw-grid" id="drawGrid" aria-label="抽籤牌桌，點一張牌翻開"></div>
+        <div class="draw-stage" id="drawStage">
+          <div class="draw-grid" id="drawGrid" aria-label="抽籤牌桌，點一張牌翻開"></div>
+        </div>
         <div class="drawn-row" id="drawnRow" aria-label="已抽出的號碼"></div>
       </section>
       <!-- 現在時間 -->
       <section class="cls-pane" id="pane-clock" aria-label="現在時間">
+        <div class="clock-link" id="clockLink" role="group" aria-label="時間頁連結的表">
+          <button data-link="exam" aria-pressed="true">考程表</button>
+          <button data-link="schedule" aria-pressed="false">功課表</button>
+          <button data-link="none" aria-pressed="false">不連結</button>
+        </div>
         <div class="cls-bigtime" id="clockTime">--:--:--</div>
         <div class="cls-dateline" id="clockDate"></div>
+        <div class="now-card idle" id="nowCard">
+          <div class="nc-state" id="ncState">現在</div>
+          <div class="nc-main"><span class="nc-period" id="ncPeriod"></span><span class="nc-subject" id="ncSubject"></span></div>
+          <div class="nc-time" id="ncTime"></div>
+          <div class="nc-sub" id="ncSub"></div>
+        </div>
         <div class="runbar-zone">
-          <div class="runbar-lab"><span>這一分鐘</span><span id="clockMinLab"></span></div>
+          <div class="runbar-lab"><span id="clockBarLabL">這一分鐘</span><span id="clockBarLabR"></span></div>
           <div class="runbar" id="clockRunbar">
             <img class="runner" id="clockRunner" alt="" draggable="false">
-            <span class="track"><i class="fill" id="clockMinFill"></i></span>
-          </div>
-          <div class="runbar-lab"><span>這一小時</span><span id="clockHourLab"></span></div>
-          <div class="runbar resting" style="height:30px">
-            <span class="track"><i class="fill" id="clockHourFill"></i></span>
+            <span class="track"><i class="fill" id="clockFill"></i></span>
           </div>
         </div>
       </section>
@@ -2668,7 +3169,8 @@
         </div>
         <div class="cls-bigtime" id="timerTime">5:00</div>
         <div class="runbar-zone">
-          <div class="runbar" id="timerRunbar">
+          <div class="runbar-lab"><span>終點</span><span id="timerBarLab">開吃點</span></div>
+          <div class="runbar eatbar" id="timerRunbar">
             <img class="runner" id="timerRunner" alt="" draggable="false">
             <span class="track"><i class="fill" id="timerFill"></i></span>
           </div>
@@ -2679,7 +3181,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/></svg>
           </button>
           <button class="timer-main" id="timerMainBtn" aria-label="開始倒數"></button>
-          <span style="width:56px" aria-hidden="true"></span>
+          <button class="timer-side" id="timerSoundBtn" aria-label="倒數結束提示音：關" aria-pressed="false"></button>
         </div>
       </section>
       <!-- 考程表 -->
@@ -2690,22 +3192,46 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
         </div>
-        <div class="cls-table-head exam-head" aria-hidden="true"><span>節次</span><span>時間</span><span>科目</span><span></span></div>
+        <div class="cls-table-head exam-head" aria-hidden="true"><span></span><span>節次</span><span>時間</span><span>科目</span><span></span></div>
         <div id="examRows"></div>
         <button class="cls-add" id="examAdd">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           新增一節
         </button>
+        <div class="exam-note" id="examNote">
+          <div class="en-lab">導師的話</div>
+          <div class="en-text empty" id="examNoteText"></div>
+        </div>
       </section>
-      <!-- 功課表 -->
-      <section class="cls-pane" id="pane-homework" aria-label="功課表">
+      <!-- 功課表：週一~週五 × 節次 -->
+      <section class="cls-pane" id="pane-schedule" aria-label="功課表">
         <div class="cls-toolbar">
           <span class="spacer"></span>
-          <button class="cls-iconbtn" id="hwEditBtn" aria-label="編輯功課表" aria-pressed="false">
+          <button class="cls-iconbtn" id="schedEditBtn" aria-label="編輯功課表" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
         </div>
-        <div class="cls-table-head hw-head" aria-hidden="true"><span>科目</span><span>功課</span><span></span></div>
+        <div class="sched-grid" id="schedGrid" aria-label="一週功課表"></div>
+        <div class="sched-tools">
+          <button class="cls-add" id="schedAdd">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增一節
+          </button>
+          <button class="cls-add" id="schedRemove">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            減少一節
+          </button>
+        </div>
+      </section>
+      <!-- 回家作業：打勾確認完成 -->
+      <section class="cls-pane" id="pane-homework" aria-label="回家作業">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="hwEditBtn" aria-label="編輯回家作業" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
+          </button>
+        </div>
+        <div class="cls-table-head hw-head" aria-hidden="true"><span>完成</span><span>科目</span><span>回家作業</span><span></span></div>
         <div id="hwRows"></div>
         <button class="cls-add" id="hwAdd">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -2719,6 +3245,10 @@
           <button class="cls-iconbtn" id="noteEditBtn" aria-label="編輯導師的話">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
+        </div>
+        <div class="note-toggle">
+          <span class="nt-text">顯示在考程表下方</span>
+          <button class="cls-switch on" id="noteOnExamSwitch" role="switch" aria-checked="true" aria-label="導師的話顯示在考程表下方"></button>
         </div>
         <div class="note-stage"><div class="note-text empty" id="noteText"></div></div>
       </section>
@@ -2748,7 +3278,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v44", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v45", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2782,10 +3312,14 @@
       // 只影響台詞與特效，不動任何玩法數值；舊存檔自動補上，不重置。
       mem: { pat: 0, feed: 0, play: 0, gym: 0, photo: 0, sleepPat: 0,
              days: [], firsts: {}, anniv: 0, lastRareAt: 0 },
-      // 教室模式（v44）：跟寵住在同一個班，資料跟存檔一起記在這台裝置。
-      // 抽籤範圍/缺席/已抽、倒數預設、考程表、功課表、導師的話。
+      // 百寶箱（v44 教室模式，v45 改名擴充）：跟寵住在同一個班，
+      // 資料跟存檔一起記在這台裝置。重要記事、抽籤、時間連結、
+      // 倒數預設、考程表、功課表（週課表）、回家作業、導師的話。
       classroom: {
+        events: [{ text: "", date: "", countdown: true }],
         draw: { from: 1, to: 30, absent: [], drawn: [] },
+        clockLink: "exam",
+        timerSound: false,
         timer: { min: 5, sec: 0 },
         exam: [
           { period: "第一節", time: "", subject: "" },
@@ -2793,10 +3327,25 @@
           { period: "第三節", time: "", subject: "" },
           { period: "第四節", time: "", subject: "" }
         ],
+        schedule: {
+          periods: [
+            { period: "第一節", time: "08:10–08:55" },
+            { period: "第二節", time: "09:05–09:50" },
+            { period: "第三節", time: "10:10–10:55" },
+            { period: "第四節", time: "11:05–11:50" },
+            { period: "第五節", time: "13:05–13:50" },
+            { period: "第六節", time: "14:00–14:45" },
+            { period: "第七節", time: "14:55–15:40" }
+          ],
+          days: [[], [], [], [], []]
+        },
         homework: [
-          { subject: "", task: "" }, { subject: "", task: "" }, { subject: "", task: "" }
+          { subject: "", task: "", done: false },
+          { subject: "", task: "", done: false },
+          { subject: "", task: "", done: false }
         ],
-        note: ""
+        note: "",
+        noteOnExam: true
       }
     };
   }
@@ -2872,8 +3421,8 @@
     by: clamp(S.nestView.by, -0.5, 1.6),
     ar: typeof S.nestView.ar === "number" && isFinite(S.nestView.ar) && S.nestView.ar > 0 ? S.nestView.ar : 0
   };
-  // 教室模式欄位消毒：舊存檔沒有 classroom 就用 freshState 的預設補上，
-  // 其他欄位完全不動；壞掉的列/號碼一律丟掉，不讓教室頁秀出怪資料
+  // 百寶箱欄位消毒：舊存檔沒有 classroom 就用 freshState 的預設補上，
+  // 其他欄位完全不動；壞掉的列/號碼一律丟掉，不讓百寶箱秀出怪資料
   (function sanitizeClassroom() {
     var C = S.classroom;
     if (!C || typeof C !== "object" || Array.isArray(C)) C = S.classroom = freshState().classroom;
@@ -2904,11 +3453,36 @@
       r = r && typeof r === "object" ? r : {};
       return { period: str(r.period, 12), time: str(r.time, 24), subject: str(r.subject, 24) };
     });
+    // v44 的 homework（科目＋功課）就是 v45 的回家作業，資料直接沿用，
+    // 只補上打勾欄位；功課表（週課表）是 v45 新增的 schedule
     C.homework = (Array.isArray(C.homework) ? C.homework : []).slice(0, 12).map(function (r) {
       r = r && typeof r === "object" ? r : {};
-      return { subject: str(r.subject, 16), task: str(r.task, 80) };
+      return { subject: str(r.subject, 16), task: str(r.task, 80), done: r.done === true };
     });
     C.note = str(C.note, 600);
+    C.noteOnExam = C.noteOnExam !== false;
+    C.timerSound = C.timerSound === true;
+    C.clockLink = ["exam", "schedule", "none"].indexOf(C.clockLink) >= 0 ? C.clockLink : "exam";
+    C.events = (Array.isArray(C.events) ? C.events : []).slice(0, 6).map(function (r) {
+      r = r && typeof r === "object" ? r : {};
+      var date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : "";
+      return { text: str(r.text, 120), date: date, countdown: r.countdown !== false };
+    });
+    if (!C.events.length) C.events = [{ text: "", date: "", countdown: true }];
+    if (!C.schedule || typeof C.schedule !== "object" || Array.isArray(C.schedule))
+      C.schedule = freshState().classroom.schedule;
+    C.schedule.periods = (Array.isArray(C.schedule.periods) ? C.schedule.periods : [])
+      .slice(0, 10).map(function (r) {
+        r = r && typeof r === "object" ? r : {};
+        return { period: str(r.period, 12), time: str(r.time, 24) };
+      });
+    if (!C.schedule.periods.length)
+      C.schedule.periods = freshState().classroom.schedule.periods;
+    var schedDays = Array.isArray(C.schedule.days) ? C.schedule.days : [];
+    C.schedule.days = [0, 1, 2, 3, 4].map(function (d) {
+      var col = Array.isArray(schedDays[d]) ? schedDays[d] : [];
+      return C.schedule.periods.map(function (_, i) { return str(col[i], 16); });
+    });
   })();
   // 預設寵定案 Jolly：舊存檔還是預設名 Aether 且沒上傳自訂圖/表情包者，名字跟著換 Jolly；
   // 已改名或已上傳自己的 Muse 圖者完全不受影響。
@@ -3785,7 +4359,7 @@
     renderPoops();
     renderFlies();
     renderActions();
-    // 教室模式開著時，寵圖/窩跟舞台即時同步（同一套系統）
+    // 百寶箱開著時，寵圖/窩跟舞台即時同步（同一套系統）
     if (typeof clsState !== "undefined" && clsState.open) syncClassroomChrome();
   }
   // 天使疊加對齊：翅膀寬約寵圖 1.6 倍、貼在背後上半部；光環置於頭頂。
@@ -4980,7 +5554,7 @@
   }
   $("screen").addEventListener("pointerup", endStroke);
   $("screen").addEventListener("pointercancel", endStroke);
-  // 燈泡點按開關燈／長按 7 秒進教室模式：判定在教室模式模組（檔案後段）
+  // 燈泡點按開關燈／長按 7 秒進百寶箱：判定在百寶箱模組（檔案後段）
   $("screen").addEventListener("dragstart", function (e) { e.preventDefault(); });
   $("screen").addEventListener("contextmenu", function (e) { e.preventDefault(); });
   $("petImg").addEventListener("keydown", function (e) {
@@ -7011,20 +7585,24 @@
     showGameResult(line, settle);
   }
 
-  /* ---------- 教室模式（v44）----------
-     入口：燈泡點按仍開關燈，長按滿 7 秒光芒綻放進教室分頁；
+  /* ---------- 百寶箱（v45，原教室模式）----------
+     入口：燈泡點按仍開關燈，長按滿 7 秒光芒綻放進百寶箱；
      提早放開（超過點按門檻）取消且不觸發開關燈。
      同一套系統：主題/顯示模式走全域 CSS 變數，寵圖/表情/窩背景
      跟舞台即時同步；資料存 S.classroom，跟存檔一起記住這個班。
+     分頁順序：重要記事（首頁）→抽籤→時間→倒數→考程表→
+     功課表（週課表）→回家作業（打勾）→導師的話，帶狀滑動。
      操作原則：圖示優先、一步到位，編輯藏在小圖示後的浮層。 */
   var clsState = {
-    open: false, pane: "draw", deck: [], editKind: "", editApply: null,
-    appliedNest: undefined, lastExamMinute: -1,
-    timer: { durationMs: 0, remainMs: 0, endAt: 0, running: false, done: false }
+    open: false, pane: "events", deck: [], editKind: "", editApply: null,
+    appliedNest: undefined, lastMinute: -1, lastDay: -1, drawBusy: false, lastCrumb: 0,
+    timer: { durationMs: 0, remainMs: 0, endAt: 0, phase: "idle" }
   };
+  var CLS_PANES = ["events", "draw", "clock", "timer", "exam", "schedule", "homework", "note"];
   var CLS_LINES = {
-    draw: "點一張牌！", clock: "陪你看時間。", timer: "點分鐘就開始。",
-    exam: "今天的考程。", homework: "今天的功課。", note: "導師的話。"
+    events: "今天的大事。", draw: "點一張牌！", clock: "陪你看時間。",
+    timer: "點分鐘，開吃！", exam: "今天的考程。", schedule: "一週功課表。",
+    homework: "寫完就打勾！", note: "導師的話。"
   };
   function clsPetSrc(mood) {
     return moodFace(mood) || defaultFace(mood) || userBaseImage() || DEFAULT_FACES[mood] || DEFAULT_FACES.normal;
@@ -7037,26 +7615,43 @@
     }
     applyGamePetMood($("classPetImg"), S.dead ? "angel" : currentMood());
     var runner = clsPetSrc("exercise");
-    ["clockRunner", "timerRunner"].forEach(function (id) {
-      var im = $(id);
-      if (im.getAttribute("src") !== runner) im.src = runner;
+    if ($("clockRunner").getAttribute("src") !== runner) $("clockRunner").src = runner;
+    var happy = clsPetSrc("happy");
+    if ($("eventsPet").getAttribute("src") !== happy) $("eventsPet").src = happy;
+    document.querySelectorAll(".draw-back-pet, .exam-pet").forEach(function (im) {
+      if (im.getAttribute("src") !== happy) im.src = happy;
     });
-    var back = clsPetSrc("happy");
-    document.querySelectorAll(".draw-back-pet").forEach(function (im) {
-      if (im.getAttribute("src") !== back) im.src = back;
-    });
+    renderTimerUI();
   }
-  function clsReact(mood, line, anim) { petReact("classPetImg", "classPetLine", mood, line, anim); }
+  /* 對話框走純文字：先用滿寬度，超過才自然斷行；
+     不用 setBalanced 切子句（那會提早斷行）。垂直置中由 CSS 固定高度處理 */
+  function clsReact(mood, line, anim) {
+    applyGamePetMood($("classPetImg"), mood);
+    if (line) $("classPetLine").textContent = line;
+    if (anim) gamePetAnim($("classPetImg"), anim);
+  }
+  function nearestEventLine() {
+    var best = null;
+    S.classroom.events.forEach(function (e) {
+      if (!e.text.trim() || !e.date || !e.countdown) return;
+      var d = eventDays(e.date);
+      if (d >= 0 && (!best || d < best.days)) best = { text: e.text.trim(), days: d };
+    });
+    if (!best) return "百寶箱！今天也要加油。";
+    return best.days === 0
+      ? "就是今天！" + best.text + "！"
+      : best.text + "，還剩 " + best.days + " 天！";
+  }
   function openClassroom() {
     closeSheets();
     clsState.open = true;
     $("classroom").classList.add("open");
     syncClassroomChrome();
-    buildDrawDeck(false);
-    renderExamRows(); renderHwRows(); renderNote(); renderTimerUI();
-    switchClsPane(clsState.pane, true);
+    buildDrawDeck();
+    renderExamRows(); renderSchedule(); renderHwRows(); renderNote(); renderClockLink();
+    switchClsPane("events", true);
     clsReact(S.sleeping ? "sleep" : "happy",
-      S.sleeping ? S.name + " 睡著了，工具照常陪你。" : "教室模式！今天上什麼課？", "gp-bounce");
+      S.sleeping ? S.name + " 睡著了，百寶箱照常陪你。" : nearestEventLine(), "gp-bounce");
     tickClassroom();
   }
   function closeClassroom() {
@@ -7068,14 +7663,29 @@
   }
   function switchClsPane(name, keepLine) {
     clsState.pane = name;
+    var tabs = $("clsTabs"), activeTab = null;
     document.querySelectorAll(".cls-tab").forEach(function (b) {
       var on = b.getAttribute("data-pane") === name;
       b.classList.toggle("selected", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) activeTab = b;
     });
-    ["draw", "clock", "timer", "exam", "homework", "note"].forEach(function (p) {
+    CLS_PANES.forEach(function (p) {
       $("pane-" + p).classList.toggle("on", p === name);
     });
+    /* 帶狀分頁列：選中項自動滑進可見範圍（只捲分頁列本身，不捲頁面） */
+    if (activeTab) {
+      var target = activeTab.offsetLeft - (tabs.clientWidth - activeTab.offsetWidth) / 2;
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (tabs.scrollTo) tabs.scrollTo({ left: Math.max(0, target), behavior: reduce ? "auto" : "smooth" });
+      else tabs.scrollLeft = Math.max(0, target);
+    }
+    if (name === "events") renderEvents();
+    if (name === "draw" && !keepLine) enterDrawCeremony();
+    if (name === "clock") tickClock(new Date());
+    if (name === "timer") renderTimerUI();
+    if (name === "exam") renderExamRows();
+    if (name === "schedule") renderSchedule();
     if (!keepLine) clsReact(S.sleeping ? "sleep" : "normal", CLS_LINES[name]);
     tickClassroom();
   }
@@ -7089,30 +7699,181 @@
     else closeClassroom();
   });
 
-  /* ----- 抽籤：翻牌抽號碼，缺席不進牌堆，抽過不重複 ----- */
+  /* ----- 重要記事：首頁。文字過長跑馬燈，日期倒數設計牌，寵坐鎮 ----- */
+  function eventDays(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || "");
+    if (!m) return null;
+    var target = new Date(+m[1], +m[2] - 1, +m[3]);
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / 86400000);
+  }
+  function renderEvents() {
+    var box = $("eventsList");
+    box.innerHTML = "";
+    var evs = S.classroom.events.filter(function (e) { return e.text.trim() || e.date; });
+    if (!evs.length) {
+      var empty = document.createElement("div");
+      empty.className = "event-empty";
+      empty.innerHTML = "點右上角鉛筆，寫下重要記事<br>像是會考倒數、畢業倒數…";
+      box.appendChild(empty);
+      return;
+    }
+    evs.forEach(function (e) {
+      var card = document.createElement("div");
+      card.className = "event-card";
+      var mq = document.createElement("div");
+      mq.className = "event-mq";
+      var track = document.createElement("div");
+      track.className = "mq-track";
+      var label = e.text.trim() || "重要記事";
+      for (var i = 0; i < 2; i++) {
+        var span = document.createElement("span");
+        span.textContent = label;
+        if (i === 1) span.setAttribute("aria-hidden", "true");
+        track.appendChild(span);
+      }
+      mq.appendChild(track);
+      card.appendChild(mq);
+      if (e.date) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.date);
+        var days = eventDays(e.date);
+        var week = ["日", "一", "二", "三", "四", "五", "六"][
+          new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
+        var plaque = document.createElement("div");
+        plaque.className = "event-plaque";
+        if (e.countdown && days !== null) {
+          var pd = document.createElement("div");
+          pd.className = "plaque-days" + (days === 0 ? " today" : "");
+          pd.innerHTML = days > 0
+            ? '<span class="pd-lab">還剩</span><span class="pd-num">' + days + '</span><span class="pd-unit">天</span>'
+            : days === 0
+              ? '<span class="pd-lab">就是</span><span class="pd-num">今天</span><span class="pd-unit">！</span>'
+              : '<span class="pd-lab">已經過</span><span class="pd-num">' + (-days) + '</span><span class="pd-unit">天</span>';
+          plaque.appendChild(pd);
+        }
+        var pdate = document.createElement("div");
+        pdate.className = "plaque-date";
+        pdate.innerHTML = '<div class="pd-ymd">' + m[1] + "/" + m[2] + "/" + m[3] + "</div>" +
+          '<div class="pd-week">星期' + week + (e.countdown ? "" : " · 倒數未啟用") + "</div>";
+        plaque.appendChild(pdate);
+        card.appendChild(plaque);
+      }
+      box.appendChild(card);
+    });
+    requestAnimationFrame(setupMarquees);
+  }
+  /* 跑馬燈只在文字真的超過卡片寬度時啟動；放得下就靜態置中 */
+  function setupMarquees() {
+    document.querySelectorAll(".event-mq").forEach(function (mq) {
+      var span = mq.querySelector(".mq-track span");
+      if (!span || !mq.clientWidth) return;
+      var textW = span.getBoundingClientRect().width - 58; /* 扣掉段間距 */
+      if (textW > mq.clientWidth) {
+        mq.classList.remove("static");
+        mq.classList.add("scrolling");
+        mq.style.setProperty("--mq-dur",
+          Math.max(6, (textW + 58) / 55).toFixed(1) + "s");
+      } else {
+        mq.classList.remove("scrolling");
+        mq.classList.add("static");
+      }
+    });
+  }
+  $("eventsEditBtn").addEventListener("click", function () {
+    var rows = S.classroom.events.map(function (e) {
+      return { text: e.text, date: e.date, countdown: e.countdown };
+    });
+    if (!rows.length) rows = [{ text: "", date: "", countdown: true }];
+    var listBox;
+    function renderEditRows() {
+      listBox.innerHTML = "";
+      rows.forEach(function (r, i) {
+        var row = document.createElement("div");
+        row.className = "ev-edit-row";
+        var textIn = document.createElement("input");
+        textIn.type = "text"; textIn.maxLength = 120; textIn.value = r.text;
+        textIn.placeholder = "例如：會考倒數";
+        textIn.setAttribute("aria-label", "重要記事文字");
+        textIn.addEventListener("input", function () { r.text = textIn.value; });
+        row.appendChild(textIn);
+        var line = document.createElement("div");
+        line.className = "ev-line";
+        var dateIn = document.createElement("input");
+        dateIn.type = "date"; dateIn.value = r.date;
+        dateIn.setAttribute("aria-label", "重要記事日期");
+        dateIn.addEventListener("change", function () { r.date = dateIn.value; });
+        dateIn.addEventListener("input", function () { r.date = dateIn.value; });
+        var chip = document.createElement("button");
+        chip.className = "ev-count-chip" + (r.countdown ? " on" : "");
+        chip.textContent = "日期倒數";
+        chip.setAttribute("aria-pressed", r.countdown ? "true" : "false");
+        chip.addEventListener("click", function () {
+          r.countdown = !r.countdown;
+          chip.classList.toggle("on", r.countdown);
+          chip.setAttribute("aria-pressed", r.countdown ? "true" : "false");
+          beep(r.countdown ? 1047 : 660, 0.06);
+        });
+        var del = document.createElement("button");
+        del.className = "ev-del"; del.innerHTML = ICON_X;
+        del.setAttribute("aria-label", "刪除這筆記事");
+        del.addEventListener("click", function () {
+          rows.splice(i, 1);
+          if (!rows.length) rows = [{ text: "", date: "", countdown: true }];
+          beep(520, 0.07); renderEditRows();
+        });
+        line.appendChild(dateIn); line.appendChild(chip); line.appendChild(del);
+        row.appendChild(line);
+        listBox.appendChild(row);
+      });
+      if (rows.length < 6) {
+        var add = document.createElement("button");
+        add.className = "ev-add"; add.textContent = "＋ 新增一筆";
+        add.addEventListener("click", function () {
+          rows.push({ text: "", date: "", countdown: true });
+          beep(880, 0.07); renderEditRows();
+        });
+        listBox.appendChild(add);
+      }
+    }
+    openClsEdit("events", "重要記事", function (body) {
+      body.appendChild(clsEditLabel("文字＋日期，可啟用倒數；文字太長會自動跑馬燈"));
+      listBox = document.createElement("div");
+      body.appendChild(listBox);
+      renderEditRows();
+    }, function () {
+      var kept = rows.filter(function (r) { return r.text.trim() || r.date; })
+        .map(function (r) {
+          return { text: r.text.slice(0, 120), date: r.date || "", countdown: r.countdown };
+        });
+      S.classroom.events = kept.length ? kept : [{ text: "", date: "", countdown: true }];
+      save(); renderEvents();
+      clsReact("happy", nearestEventLine(), "gp-bounce");
+    });
+  });
+
+  /* ----- 抽籤：翻牌抽號碼，缺席不進牌堆，抽過不重複。
+     儀式感四式：進頁發牌＋光掃、洗牌聚攏交叉、重置翻回＋金環、翻牌爆光 ----- */
   function drawPool() {
     var d = S.classroom.draw, pool = [];
     for (var n = d.from; n <= d.to; n++) if (d.absent.indexOf(n) < 0) pool.push(n);
     return pool;
   }
-  function buildDrawDeck(shuffleAnim) {
+  function buildDrawDeck() {
     clsState.deck = shuffleArr(drawPool().slice());
-    renderDrawGrid(shuffleAnim);
+    renderDrawGrid();
   }
-  function renderDrawGrid(shuffleAnim) {
+  function renderDrawGrid() {
     var grid = $("drawGrid");
     grid.innerHTML = "";
     var backSrc = clsPetSrc("happy");
-    clsState.deck.forEach(function (n) {
+    clsState.deck.forEach(function (n, i) {
       var drawn = S.classroom.draw.drawn.indexOf(n) >= 0;
       var card = document.createElement("button");
-      card.className = "mem-card draw-card" + (drawn ? " flipped" : "") + (shuffleAnim ? " shuffling" : "");
+      card.className = "mem-card draw-card" + (drawn ? " flipped" : "");
       card.dataset.num = n;
+      card.style.setProperty("--i", i);
       card.setAttribute("aria-label", drawn ? n + " 號，已抽出" : "翻牌抽籤");
-      if (shuffleAnim) {
-        card.style.setProperty("--shx", (Math.random() * 16 - 8).toFixed(1) + "px");
-        card.style.setProperty("--shr", (Math.random() * 12 - 6).toFixed(1) + "deg");
-      }
       card.innerHTML =
         '<span class="mem-inner">' +
         '<span class="mem-face mem-back"><span class="mb-art">' + MEM_BACK_ART + "</span>" +
@@ -7147,35 +7908,113 @@
       });
     }
   }
+  function dealDrawCards() {
+    var grid = $("drawGrid"), stage = $("drawStage");
+    grid.classList.remove("dealing", "shuffling");
+    stage.classList.remove("sweep");
+    void grid.offsetWidth;
+    grid.classList.add("dealing");
+    stage.classList.add("sweep");
+    setTimeout(function () {
+      grid.classList.remove("dealing");
+      stage.classList.remove("sweep");
+    }, 1500 + clsState.deck.length * 34);
+  }
+  function enterDrawCeremony() {
+    dealDrawCards();
+    [784, 988, 1175].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.09); }, i * 120);
+    });
+  }
   function flipDrawCard(n, card) {
     var d = S.classroom.draw;
-    if (d.drawn.indexOf(n) >= 0) return;
+    if (clsState.drawBusy || d.drawn.indexOf(n) >= 0) return;
     d.drawn.push(n);
     save();
     card.classList.add("flipped", "just-drawn");
     card.setAttribute("aria-label", n + " 號，已抽出");
-    setTimeout(function () { card.classList.remove("just-drawn"); }, 540);
+    /* 爆光：金環擴散＋星芒四散 */
+    var ring = document.createElement("span");
+    ring.className = "burst-ring";
+    card.appendChild(ring);
+    for (var i = 0; i < 8; i++) {
+      var spark = document.createElement("span");
+      spark.className = "spark";
+      var ang = (i / 8) * Math.PI * 2 + Math.random() * 0.5;
+      var dist = 36 + Math.random() * 26;
+      spark.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(0) + "px");
+      spark.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(0) + "px");
+      card.appendChild(spark);
+    }
+    setTimeout(function () {
+      card.classList.remove("just-drawn");
+      card.querySelectorAll(".burst-ring, .spark").forEach(function (el) { el.remove(); });
+    }, 780);
     beep(1047, 0.09);
     setTimeout(function () { beep(1568, 0.13); }, 110);
+    setTimeout(function () { beep(2093, 0.1); }, 230);
     gamePetFx($("classPetImg"), "heart", 5);
     var remain = drawPool().length - d.drawn.length;
     clsReact("happy", remain > 0 ? "抽中 " + n + " 號！" : n + " 號，全部抽完啦！", "gp-bounce");
     updateDrawStatus();
   }
   $("drawShuffle").addEventListener("click", function () {
-    beep(880, 0.07);
-    buildDrawDeck(true);
+    if (clsState.drawBusy) return;
+    clsState.drawBusy = true;
+    buildDrawDeck();
+    /* 洗牌：全桌牌先聚攏到中央交叉，再散回原位 */
+    var grid = $("drawGrid");
+    var gr = grid.getBoundingClientRect();
+    var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
+    grid.querySelectorAll(".draw-card").forEach(function (card) {
+      var r = card.getBoundingClientRect();
+      card.style.setProperty("--gx", ((cx - (r.left + r.width / 2)) * 0.62).toFixed(0) + "px");
+      card.style.setProperty("--gy", ((cy - (r.top + r.height / 2)) * 0.62).toFixed(0) + "px");
+      card.style.setProperty("--gr", (Math.random() * 26 - 13).toFixed(1) + "deg");
+      card.style.setProperty("--sx", (Math.random() * 30 - 15).toFixed(0) + "px");
+    });
+    grid.classList.remove("dealing");
+    void grid.offsetWidth;
+    grid.classList.add("shuffling");
+    [660, 880, 660, 990].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.06); }, i * 150);
+    });
     clsReact("happy", S.name + " 把牌推來推去，洗好了！", "gp-spin");
+    setTimeout(function () {
+      grid.classList.remove("shuffling");
+      clsState.drawBusy = false;
+    }, 1050 + clsState.deck.length * 14);
   });
   $("drawReset").addEventListener("click", function () {
-    S.classroom.draw.drawn = [];
-    save();
-    beep(784, 0.08);
-    buildDrawDeck(true);
+    if (clsState.drawBusy) return;
+    clsState.drawBusy = true;
+    var stage = $("drawStage"), grid = $("drawGrid");
+    /* 重置：金環從牌桌中央擴散，已翻的牌依序翻回，再重新發牌 */
+    stage.classList.remove("ring");
+    void stage.offsetWidth;
+    stage.classList.add("ring");
+    [1175, 988, 784].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.09); }, i * 110);
+    });
+    var flipped = grid.querySelectorAll(".draw-card.flipped");
+    flipped.forEach(function (card, i) {
+      var inner = card.querySelector(".mem-inner");
+      inner.style.transitionDelay = (i * 55) + "ms";
+      card.classList.remove("flipped");
+      card.setAttribute("aria-label", "翻牌抽籤");
+    });
     clsReact("happy", "重新開始，點一張牌！", "gp-bounce");
+    setTimeout(function () {
+      S.classroom.draw.drawn = [];
+      save();
+      stage.classList.remove("ring");
+      buildDrawDeck();
+      dealDrawCards();
+      clsState.drawBusy = false;
+    }, flipped.length ? 700 + flipped.length * 55 : 420);
   });
 
-  /* ----- 編輯浮層（抽籤設定 / 自訂倒數 / 導師的話） ----- */
+  /* ----- 編輯浮層（重要記事 / 抽籤設定 / 自訂倒數 / 導師的話） ----- */
   function openClsEdit(kind, title, buildBody, apply, doneLabel) {
     clsState.editKind = kind;
     clsState.editApply = apply;
@@ -7261,28 +8100,138 @@
         return n >= from && n <= to && d.absent.indexOf(n) < 0;
       });
       save();
-      buildDrawDeck(true);
+      buildDrawDeck();
+      dealDrawCards();
       clsReact("happy", from + "–" + to + " 號" +
         (d.absent.length ? "，缺席 " + d.absent.length + " 人" : "") + "，記好了！", "gp-bounce");
     });
   });
 
-  /* ----- 現在時間：大時鐘＋寵跑分鐘量條 ----- */
+  /* ----- 現在時間：大時鐘＋連結考程表/功課表，量條以該節起訖為依據 ----- */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function parseRange(timeText) {
+    var m = /(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/.exec(timeText || "");
+    if (!m) return null;
+    var a = (+m[1]) * 60 + (+m[2]), b = (+m[3]) * 60 + (+m[4]);
+    return b > a ? { start: a, end: b } : null;
+  }
+  function fmtMin(m) { return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); }
+  function fmtWait(mins) {
+    mins = Math.max(0, Math.ceil(mins));
+    return mins >= 60
+      ? Math.floor(mins / 60) + " 小時 " + (mins % 60) + " 分鐘"
+      : mins + " 分鐘";
+  }
+  function linkedRows(now) {
+    var link = S.classroom.clockLink;
+    if (link === "exam") {
+      return S.classroom.exam.map(function (r) {
+        return { period: r.period, time: r.time, subject: r.subject, range: parseRange(r.time) };
+      });
+    }
+    if (link === "schedule") {
+      var dow = now.getDay();
+      if (dow < 1 || dow > 5) return null; /* 週末 */
+      return S.classroom.schedule.periods.map(function (p, i) {
+        return {
+          period: p.period, time: p.time,
+          subject: S.classroom.schedule.days[dow - 1][i] || "",
+          range: parseRange(p.time)
+        };
+      });
+    }
+    return null;
+  }
+  function renderClockLink() {
+    document.querySelectorAll("#clockLink button").forEach(function (b) {
+      var on = b.getAttribute("data-link") === S.classroom.clockLink;
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("#clockLink button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      S.classroom.clockLink = b.getAttribute("data-link");
+      save(); renderClockLink(); tickClock(new Date());
+      beep(990, 0.06);
+      clsReact("happy",
+        S.classroom.clockLink === "exam" ? "跟著考程表走！"
+        : S.classroom.clockLink === "schedule" ? "跟著功課表走！"
+        : "只看時間，陪你。", "gp-bounce");
+    });
+  });
   function tickClock(now) {
     $("clockTime").textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
     var week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
     $("clockDate").textContent = (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · 星期" + week;
-    var minP = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
-    $("clockMinFill").style.width = (minP * 100).toFixed(2) + "%";
-    $("clockRunner").style.left = clamp(minP * 100, 4, 96).toFixed(2) + "%";
-    $("clockMinLab").textContent = "剩 " + (60 - now.getSeconds()) + " 秒";
-    var hourP = (now.getMinutes() * 60 + now.getSeconds()) / 3600;
-    $("clockHourFill").style.width = (hourP * 100).toFixed(2) + "%";
-    $("clockHourLab").textContent = "剩 " + (60 - now.getMinutes()) + " 分";
+    var card = $("nowCard");
+    var link = S.classroom.clockLink;
+    /* 量條預設以這一分鐘計量；連結到正在進行的節次時改以該節起訖計量 */
+    var p = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
+    var labL = "這一分鐘", labR = "剩 " + (60 - now.getSeconds()) + " 秒";
+    if (link === "none") {
+      card.style.display = "none";
+    } else {
+      card.style.display = "";
+      var rows = linkedRows(now);
+      var cur = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+      var state = "", period = "", subject = "", time = "", sub = "", idle = true;
+      if (rows === null) {
+        state = "功課表"; subject = "週末休息"; sub = "星期一見！";
+      } else {
+        var timed = rows.filter(function (r) { return r.range; });
+        var current = null, next = null, prev = null;
+        timed.forEach(function (r) {
+          if (cur >= r.range.start && cur < r.range.end) current = r;
+          else if (r.range.start > cur && (!next || r.range.start < next.range.start)) next = r;
+          else if (r.range.end <= cur && (!prev || r.range.end > prev.range.end)) prev = r;
+        });
+        if (current) {
+          idle = false;
+          state = "現 在"; period = current.period;
+          subject = current.subject || "（未填科目）";
+          time = fmtMin(current.range.start) + "–" + fmtMin(current.range.end);
+          sub = "還剩 " + fmtWait(current.range.end - cur);
+          p = (cur - current.range.start) / (current.range.end - current.range.start);
+          labL = (current.period || "這一節") + "進行中";
+          labR = "剩 " + Math.ceil(current.range.end - cur) + " 分";
+        } else if (next) {
+          state = prev ? "休 息 中" : "下 一 節"; period = next.period;
+          subject = next.subject || "（未填科目）";
+          time = fmtMin(next.range.start) + "–" + fmtMin(next.range.end);
+          sub = "還有 " + fmtWait(next.range.start - cur) + "開始";
+          if (prev && next.range.start > prev.range.end) {
+            p = (cur - prev.range.end) / (next.range.start - prev.range.end);
+            labL = "休息中"; labR = "下一節剩 " + Math.ceil(next.range.start - cur) + " 分";
+          }
+        } else if (timed.length) {
+          state = link === "exam" ? "考程表" : "功課表";
+          subject = "今天結束了"; sub = "辛苦了，明天見！";
+        } else {
+          state = link === "exam" ? "考程表" : "功課表";
+          subject = "還沒填時間";
+          sub = link === "exam" ? "到考程表填節次時間，這裡就會跟著走" : "到功課表填節次時間，這裡就會跟著走";
+        }
+      }
+      card.classList.toggle("idle", idle);
+      $("ncState").textContent = state;
+      $("ncPeriod").textContent = period;
+      $("ncPeriod").style.display = period ? "" : "none";
+      $("ncSubject").textContent = subject;
+      $("ncTime").textContent = time;
+      $("ncTime").style.display = time ? "" : "none";
+      $("ncSub").textContent = sub;
+    }
+    p = clamp(p, 0, 1);
+    $("clockFill").style.width = (p * 100).toFixed(2) + "%";
+    /* 量條左右已預留寵身寬，0%/100% 都完整不裁切 */
+    $("clockRunner").style.left = (p * 100).toFixed(2) + "%";
+    $("clockBarLabL").textContent = labL;
+    $("clockBarLabR").textContent = labR;
   }
 
-  /* ----- 倒數計時：點分鐘就開始，寵跑量條 ----- */
+  /* ----- 倒數計時：點分鐘就開始，寵從右邊向左把量條吃掉。
+     重置位置（左端終點休息）跟開始位置（右端開吃點）不同 ----- */
   var TIMER_PRESETS = [1, 3, 5, 10];
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
@@ -7298,22 +8247,42 @@
   function renderTimerUI() {
     var T = clsState.timer;
     $("timerTime").textContent = fmtTimer(T.remainMs);
-    $("timerTime").classList.toggle("done", T.done);
-    var p = T.durationMs > 0 ? clamp(1 - T.remainMs / T.durationMs, 0, 1) : 0;
-    $("timerFill").style.width = (p * 100).toFixed(2) + "%";
-    $("timerRunner").style.left = clamp(p * 100, 4, 96).toFixed(2) + "%";
-    $("timerRunbar").classList.toggle("resting", !T.running);
-    $("timerMainBtn").innerHTML = T.running ? ICON_PAUSE : ICON_PLAY;
-    $("timerMainBtn").setAttribute("aria-label", T.running ? "暫停倒數" : "開始倒數");
+    $("timerTime").classList.toggle("done", T.phase === "done");
+    /* 量條剩下多少＝還沒被吃掉的部分，寵站在剩餘量條的右端往左吃 */
+    var remainP = T.durationMs > 0 ? clamp(T.remainMs / T.durationMs, 0, 1) : 0;
+    $("timerFill").style.width = (remainP * 100).toFixed(2) + "%";
+    var runner = $("timerRunner"), bar = $("timerRunbar");
+    var atStart = T.phase === "idle" || T.phase === "done";
+    runner.style.left = (atStart ? 0 : remainP * 100).toFixed(2) + "%";
+    runner.classList.toggle("face-left", !atStart);
+    bar.classList.toggle("eating", T.phase === "running");
+    bar.classList.toggle("paused", T.phase === "paused");
+    bar.classList.toggle("resting", atStart);
+    var face = T.phase === "running" || T.phase === "paused" ? "eat"
+      : T.phase === "done" ? "happy" : "normal";
+    var src = clsPetSrc(face);
+    if (runner.getAttribute("src") !== src) runner.src = src;
+    $("timerBarLab").textContent =
+      T.phase === "running" ? "吃吃吃…" :
+      T.phase === "paused" ? "休息一下" :
+      T.phase === "done" ? "吃完了！" : "開吃點";
+    $("timerMainBtn").innerHTML = T.phase === "running" ? ICON_PAUSE : ICON_PLAY;
+    $("timerMainBtn").setAttribute("aria-label", T.phase === "running" ? "暫停倒數" : "開始倒數");
     document.querySelectorAll(".timer-preset").forEach(function (b) {
       b.classList.toggle("selected",
         parseInt(b.dataset.min, 10) * 60000 === T.durationMs);
     });
   }
+  function timerHop() {
+    var runner = $("timerRunner");
+    runner.classList.add("hop");
+    setTimeout(function () { runner.classList.remove("hop"); }, 580);
+  }
   function startTimer() {
     var T = clsState.timer;
-    if (T.done || T.remainMs <= 0) { T.remainMs = T.durationMs; T.done = false; }
-    T.running = true;
+    if (T.phase === "done" || T.remainMs <= 0) T.remainMs = T.durationMs;
+    if (T.phase === "idle" || T.phase === "done") timerHop(); /* 從左端跳到右端開吃 */
+    T.phase = "running";
     T.endAt = Date.now() + T.remainMs;
     beep(1047, 0.09);
     renderTimerUI();
@@ -7321,27 +8290,32 @@
   function pauseTimer() {
     var T = clsState.timer;
     T.remainMs = Math.max(0, T.endAt - Date.now());
-    T.running = false;
+    T.phase = "paused";
     beep(660, 0.08);
     renderTimerUI();
   }
   function resetTimer() {
     var T = clsState.timer;
-    T.running = false; T.done = false;
+    T.phase = "idle";
     T.remainMs = T.durationMs;
+    timerHop(); /* 回到左端終點休息，跟開始位置不同 */
     beep(784, 0.08);
     renderTimerUI();
   }
   function finishTimer() {
     var T = clsState.timer;
-    T.running = false; T.done = true; T.remainMs = 0;
+    T.phase = "done"; T.remainMs = 0;
     renderTimerUI();
-    [1047, 1319, 1568].forEach(function (f, i) {
-      setTimeout(function () { beep(f, 0.16); }, i * 170);
-    });
+    /* 結束提示音由倒數頁的音效開關控制（預設關，記住設定） */
+    if (S.classroom.timerSound) {
+      [1047, 1319, 1568, 2093].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.18); }, i * 180);
+      });
+      setTimeout(function () { beep(1568, 0.22); }, 780);
+    }
     if (clsState.open) {
       gamePetFx($("classPetImg"), "star", 7);
-      clsReact("happy", "時間到！", "gp-spin");
+      clsReact("happy", "時間到！量條吃光光。", "gp-spin");
     } else {
       say("時間到！" + S.name + " 跳起來提醒你。", true);
       animatePet("act-bounce"); fx("star", 9); setTransient("happy", 2400); render();
@@ -7349,10 +8323,22 @@
   }
   function tickTimer() {
     var T = clsState.timer;
-    if (!T.running) return;
+    if (T.phase !== "running") return;
     T.remainMs = T.endAt - Date.now();
     if (T.remainMs <= 0) finishTimer();
     else if (clsState.open) renderTimerUI();
+  }
+  /* 吃的碎屑：從寵嘴邊掉下來 */
+  function spawnCrumb() {
+    var T = clsState.timer;
+    var remainP = T.durationMs > 0 ? clamp(T.remainMs / T.durationMs, 0, 1) : 0;
+    var crumb = document.createElement("span");
+    crumb.className = "crumb";
+    crumb.style.left = "calc(" + (remainP * 100).toFixed(2) + "% - 16px)";
+    crumb.style.bottom = "22px";
+    crumb.style.setProperty("--cx", (-8 - Math.random() * 18).toFixed(0) + "px");
+    $("timerRunbar").appendChild(crumb);
+    setTimeout(function () { crumb.remove(); }, 760);
   }
   TIMER_PRESETS.forEach(function (min) {
     var b = document.createElement("button");
@@ -7365,17 +8351,42 @@
       save();
       clsState.timer.durationMs = min * 60000;
       clsState.timer.remainMs = clsState.timer.durationMs;
-      clsState.timer.done = false;
+      if (clsState.timer.phase !== "running") clsState.timer.phase = "idle";
       startTimer();
-      clsReact("happy", min + " 分鐘，開始！", "gp-bounce");
+      clsReact("happy", min + " 分鐘，開吃！", "gp-bounce");
     });
     $("timerPresets").appendChild(b);
   });
   $("timerMainBtn").addEventListener("click", function () {
-    if (clsState.timer.running) pauseTimer();
-    else { startTimer(); clsReact("happy", "開始！", "gp-bounce"); }
+    if (clsState.timer.phase === "running") pauseTimer();
+    else { startTimer(); clsReact("happy", "開吃！", "gp-bounce"); }
   });
-  $("timerResetBtn").addEventListener("click", resetTimer);
+  var ICON_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19z" fill="currentColor" stroke="none"/><path d="M14.5 9.5a4 4 0 0 1 0 5M17.2 7a7.4 7.4 0 0 1 0 10"/></svg>';
+  var ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19z" fill="currentColor" stroke="none"/><path d="m15 9.5 5.5 5.5M20.5 9.5 15 15"/></svg>';
+  function renderTimerSound() {
+    var on = S.classroom.timerSound === true;
+    var btn = $("timerSoundBtn");
+    btn.innerHTML = on ? ICON_SOUND_ON : ICON_SOUND_OFF;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "倒數結束提示音：開" : "倒數結束提示音：關");
+  }
+  $("timerSoundBtn").addEventListener("click", function () {
+    S.classroom.timerSound = S.classroom.timerSound !== true;
+    save(); renderTimerSound();
+    if (S.classroom.timerSound) {
+      beep(1175, 0.12);
+      setTimeout(function () { beep(1568, 0.14); }, 130);
+      clsReact("happy", "時間到會出聲提醒！", "gp-bounce");
+    } else {
+      beep(660, 0.07);
+      clsReact("normal", "時間到不出聲，寵會跳起來提醒。");
+    }
+  });
+  $("timerResetBtn").addEventListener("click", function () {
+    resetTimer();
+    clsReact("normal", "回到終點休息，量條補滿了。");
+  });
   $("timerSettingsBtn").addEventListener("click", function () {
     var minInput, secInput;
     openClsEdit("timer", "自訂倒數", function (body) {
@@ -7395,16 +8406,17 @@
       save();
       clsState.timer.durationMs = (min * 60 + sec) * 1000;
       clsState.timer.remainMs = clsState.timer.durationMs;
-      clsState.timer.done = false;
+      if (clsState.timer.phase !== "running") clsState.timer.phase = "idle";
       startTimer();
-      clsReact("happy", "開始！", "gp-bounce");
+      clsReact("happy", "開吃！", "gp-bounce");
     }, "開始倒數");
   });
   clsState.timer.durationMs = timerDurationFromSave();
   clsState.timer.remainMs = clsState.timer.durationMs;
 
-  /* ----- 考程表 / 功課表：大字呈現，鉛筆切編輯 ----- */
+  /* ----- 考程表 / 功課表 / 回家作業：大字呈現，鉛筆切編輯 ----- */
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5L19.5 6.5"/></svg>';
   function clsRowEl(rowClass, fields, onChange, onDelete) {
     var row = document.createElement("div");
     row.className = "cls-row " + rowClass;
@@ -7434,15 +8446,16 @@
     return row;
   }
   function examIsNow(timeText, now) {
-    var m = /(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/.exec(timeText || "");
-    if (!m) return false;
+    var range = parseRange(timeText);
+    if (!range) return false;
     var cur = now.getHours() * 60 + now.getMinutes();
-    return cur >= (+m[1]) * 60 + (+m[2]) && cur < (+m[3]) * 60 + (+m[4]);
+    return cur >= range.start && cur < range.end;
   }
   function renderExamRows() {
     var box = $("examRows");
     box.innerHTML = "";
     var now = new Date();
+    var petSrc = clsPetSrc("happy");
     S.classroom.exam.forEach(function (r, i) {
       var el = clsRowEl("exam-row", [
         { value: r.period, label: "節次", placeholder: "第一節", max: 12, set: function (v) { r.period = v; } },
@@ -7451,20 +8464,123 @@
       ], null, function () {
         S.classroom.exam.splice(i, 1); save(); beep(520, 0.07); renderExamRows();
       });
+      /* 列首寵圖：只有進行中那一列亮起來提醒，欄寬固定不跳版 */
+      var pet = document.createElement("img");
+      pet.className = "exam-pet"; pet.alt = ""; pet.draggable = false; pet.src = petSrc;
+      el.insertBefore(pet, el.firstChild);
       if (examIsNow(r.time, now)) el.classList.add("now");
       box.appendChild(el);
+    });
+    renderExamNote();
+  }
+  function renderExamNote() {
+    var show = S.classroom.noteOnExam;
+    $("examNote").classList.toggle("hidden", !show);
+    var text = S.classroom.note.trim();
+    var el = $("examNoteText");
+    el.textContent = text || "在「導師的話」寫一句，顯示在這裡";
+    el.classList.toggle("empty", !text);
+  }
+  function renderSchedule() {
+    var grid = $("schedGrid");
+    grid.innerHTML = "";
+    var now = new Date();
+    var dow = now.getDay();
+    var todayIdx = dow >= 1 && dow <= 5 ? dow - 1 : -1;
+    var corner = document.createElement("span");
+    corner.className = "sched-head"; corner.textContent = "節次";
+    grid.appendChild(corner);
+    ["一", "二", "三", "四", "五"].forEach(function (d, i) {
+      var head = document.createElement("span");
+      head.className = "sched-head" + (i === todayIdx ? " today" : "");
+      head.textContent = "週" + d;
+      grid.appendChild(head);
+    });
+    S.classroom.schedule.periods.forEach(function (p, pi) {
+      var isNow = examIsNow(p.time, now);
+      var cell = document.createElement("div");
+      cell.className = "sched-period" + (isNow && todayIdx >= 0 ? " now" : "");
+      var name = document.createElement("span");
+      name.className = "sp-name"; name.textContent = p.period || "—";
+      var time = document.createElement("span");
+      time.className = "sp-time"; time.textContent = p.time || "--:--";
+      var nameIn = document.createElement("input");
+      nameIn.type = "text"; nameIn.value = p.period; nameIn.maxLength = 12;
+      nameIn.placeholder = "節次"; nameIn.setAttribute("aria-label", "節次名稱");
+      nameIn.addEventListener("input", function () {
+        p.period = nameIn.value; name.textContent = nameIn.value || "—"; saveSoon();
+      });
+      var timeIn = document.createElement("input");
+      timeIn.type = "text"; timeIn.className = "sp-time-in"; timeIn.value = p.time;
+      timeIn.maxLength = 24; timeIn.placeholder = "08:10–08:55";
+      timeIn.setAttribute("aria-label", "節次時間");
+      timeIn.addEventListener("input", function () {
+        p.time = timeIn.value; time.textContent = timeIn.value || "--:--"; saveSoon();
+      });
+      cell.appendChild(name); cell.appendChild(time);
+      cell.appendChild(nameIn); cell.appendChild(timeIn);
+      grid.appendChild(cell);
+      for (var di = 0; di < 5; di++) {
+        (function (dayIdx) {
+          var subject = S.classroom.schedule.days[dayIdx][pi] || "";
+          var sc = document.createElement("div");
+          sc.className = "sched-cell" + (subject ? "" : " empty") +
+            (dayIdx === todayIdx ? " today" : "") +
+            (dayIdx === todayIdx && isNow ? " now" : "");
+          var text = document.createElement("span");
+          text.className = "sc-text"; text.textContent = subject || "—";
+          var input = document.createElement("input");
+          input.type = "text"; input.value = subject; input.maxLength = 16;
+          input.placeholder = "科目";
+          input.setAttribute("aria-label",
+            "週" + ["一", "二", "三", "四", "五"][dayIdx] + (p.period || "") + "科目");
+          input.addEventListener("input", function () {
+            S.classroom.schedule.days[dayIdx][pi] = input.value;
+            text.textContent = input.value || "—";
+            sc.classList.toggle("empty", !input.value);
+            saveSoon();
+          });
+          sc.appendChild(text); sc.appendChild(input);
+          grid.appendChild(sc);
+        })(di);
+      }
     });
   }
   function renderHwRows() {
     var box = $("hwRows");
     box.innerHTML = "";
     S.classroom.homework.forEach(function (r, i) {
-      box.appendChild(clsRowEl("hw-row", [
+      var el = clsRowEl("hw-row", [
         { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 16, set: function (v) { r.subject = v; } },
-        { value: r.task, label: "功課", placeholder: "功課內容", max: 80, set: function (v) { r.task = v; } }
+        { value: r.task, label: "回家作業", placeholder: "作業內容", max: 80, set: function (v) { r.task = v; } }
       ], null, function () {
         S.classroom.homework.splice(i, 1); save(); beep(520, 0.07); renderHwRows();
-      }));
+      });
+      el.classList.toggle("hw-done", r.done);
+      var check = document.createElement("button");
+      check.className = "hw-check" + (r.done ? " done" : "");
+      check.innerHTML = ICON_CHECK;
+      check.setAttribute("aria-label", (r.subject || "作業") + (r.done ? "，已完成" : "，未完成，點了打勾"));
+      check.setAttribute("aria-pressed", r.done ? "true" : "false");
+      check.addEventListener("click", function () {
+        r.done = !r.done;
+        save();
+        check.classList.toggle("done", r.done);
+        check.setAttribute("aria-pressed", r.done ? "true" : "false");
+        el.classList.toggle("hw-done", r.done);
+        var filled = S.classroom.homework.filter(function (x) { return x.subject.trim() || x.task.trim(); });
+        if (r.done && filled.length && filled.every(function (x) { return x.done; })) {
+          beep(1047, 0.1);
+          setTimeout(function () { beep(1568, 0.14); }, 120);
+          gamePetFx($("classPetImg"), "star", 6);
+          clsReact("happy", "回家作業全部完成，太棒了！", "gp-bounce");
+        } else {
+          beep(r.done ? 1047 : 660, 0.07);
+          if (r.done) clsReact("happy", "完成一項！", "gp-bounce");
+        }
+      });
+      el.insertBefore(check, el.firstChild);
+      box.appendChild(el);
     });
   }
   function wireClsEditToggle(btnId, paneId, onExit) {
@@ -7478,6 +8594,7 @@
     });
   }
   wireClsEditToggle("examEditBtn", "pane-exam", renderExamRows);
+  wireClsEditToggle("schedEditBtn", "pane-schedule", renderSchedule);
   wireClsEditToggle("hwEditBtn", "pane-homework", renderHwRows);
   $("examAdd").addEventListener("click", function () {
     if (S.classroom.exam.length >= 12) return;
@@ -7488,19 +8605,46 @@
   });
   $("hwAdd").addEventListener("click", function () {
     if (S.classroom.homework.length >= 12) return;
-    S.classroom.homework.push({ subject: "", task: "" });
+    S.classroom.homework.push({ subject: "", task: "", done: false });
     save(); beep(880, 0.07); renderHwRows();
     var inputs = $("hwRows").querySelectorAll("input");
     if (inputs.length >= 2) inputs[inputs.length - 2].focus();
   });
+  $("schedAdd").addEventListener("click", function () {
+    var sch = S.classroom.schedule;
+    if (sch.periods.length >= 10) return;
+    var names = ["第一節", "第二節", "第三節", "第四節", "第五節",
+      "第六節", "第七節", "第八節", "第九節", "第十節"];
+    sch.periods.push({ period: names[sch.periods.length] || "", time: "" });
+    sch.days.forEach(function (col) { col.push(""); });
+    save(); beep(880, 0.07); renderSchedule();
+  });
+  $("schedRemove").addEventListener("click", function () {
+    var sch = S.classroom.schedule;
+    if (sch.periods.length <= 1) return;
+    sch.periods.pop();
+    sch.days.forEach(function (col) { col.pop(); });
+    save(); beep(520, 0.07); renderSchedule();
+  });
 
-  /* ----- 導師的話：大字呈現，鉛筆編輯 ----- */
+  /* ----- 導師的話：大字呈現，鉛筆編輯，可選顯示在考程表下方 ----- */
   function renderNote() {
     var el = $("noteText");
     var text = S.classroom.note.trim();
     el.textContent = text || "點鉛筆，寫下要跟全班說的話";
     el.classList.toggle("empty", !text);
+    var sw = $("noteOnExamSwitch");
+    sw.classList.toggle("on", S.classroom.noteOnExam);
+    sw.setAttribute("aria-checked", S.classroom.noteOnExam ? "true" : "false");
+    renderExamNote();
   }
+  $("noteOnExamSwitch").addEventListener("click", function () {
+    S.classroom.noteOnExam = !S.classroom.noteOnExam;
+    save(); renderNote();
+    beep(S.classroom.noteOnExam ? 1047 : 660, 0.07);
+    clsReact("happy",
+      S.classroom.noteOnExam ? "會顯示在考程表下方。" : "考程表下方先收起來。", "gp-bounce");
+  });
   $("noteEditBtn").addEventListener("click", function () {
     var area;
     openClsEdit("note", "導師的話", function (body) {
@@ -7518,23 +8662,35 @@
     });
   });
 
-  /* ----- 教室計時：時鐘/倒數/考程進行中標示 ----- */
+  /* ----- 百寶箱計時：時鐘/倒數/進行中標示/重要記事跨日 ----- */
   function tickClassroom() {
     var now = new Date();
     if (clsState.open) {
       if (clsState.pane === "clock") tickClock(now);
-      if (clsState.pane === "exam" && !$("pane-exam").classList.contains("editing") &&
-          now.getMinutes() !== clsState.lastExamMinute) {
-        clsState.lastExamMinute = now.getMinutes();
-        renderExamRows();
+      if (now.getMinutes() !== clsState.lastMinute) {
+        clsState.lastMinute = now.getMinutes();
+        if (clsState.pane === "exam" && !$("pane-exam").classList.contains("editing"))
+          renderExamRows();
+        if (clsState.pane === "schedule" && !$("pane-schedule").classList.contains("editing"))
+          renderSchedule();
+      }
+      if (now.getDate() !== clsState.lastDay) {
+        clsState.lastDay = now.getDate();
+        if (clsState.pane === "events") renderEvents();
+      }
+      if (clsState.pane === "timer" && clsState.timer.phase === "running" &&
+          Date.now() - clsState.lastCrumb > 430) {
+        clsState.lastCrumb = Date.now();
+        spawnCrumb();
       }
     }
     tickTimer();
   }
   setInterval(tickClassroom, 200);
-  renderExamRows(); renderHwRows(); renderNote(); renderTimerUI(); buildDrawDeck(false);
+  renderExamRows(); renderSchedule(); renderHwRows(); renderNote();
+  renderClockLink(); renderTimerUI(); renderTimerSound(); buildDrawDeck();
 
-  /* ----- 燈泡：點按開關燈，長按 7 秒進教室 ----- */
+  /* ----- 燈泡：點按開關燈，長按 7 秒進百寶箱 ----- */
   var LAMP_HOLD_MS = 7000, LAMP_TAP_MS = 450;
   var lampHold = { active: false, start: 0, raf: 0, id: null, moved: false, done: false, suppressClickUntil: 0 };
   function lampHoldFrame() {
@@ -7562,8 +8718,8 @@
     $("lampBtn").classList.remove("holding");
     $("lampBtn").style.setProperty("--hold", "0");
     lampHold.suppressClickUntil = Date.now() + 600;
-    if (wasDone || cancelled || moved) return; // 提早放開＝取消，不觸發開關燈
-    if (held < LAMP_TAP_MS) doAction("sleep"); // 點按照常開關燈
+    if (wasDone || cancelled || moved) return; /* 提早放開＝取消，不觸發開關燈 */
+    if (held < LAMP_TAP_MS) doAction("sleep"); /* 點按照常開關燈 */
   }
   function completeLampHold() {
     lampHold.done = true;
@@ -7606,8 +8762,8 @@
     });
     lamp.addEventListener("pointercancel", function () { endLampHold(true); });
     lamp.addEventListener("click", function (e) {
-      // 點按判定已在 pointerup 完成；鍵盤 Enter/空白的 click（detail 0）
-      // 且不在長按抑制期內，才當點按開關燈
+      /* 點按判定已在 pointerup 完成；鍵盤 Enter/空白的 click（detail 0）
+         且不在長按抑制期內，才當點按開關燈 */
       if (e.detail === 0 && Date.now() > lampHold.suppressClickUntil && !lampHold.active)
         doAction("sleep");
     });
