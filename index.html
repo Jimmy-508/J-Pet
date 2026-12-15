@@ -2110,7 +2110,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v35", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v36", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4228,9 +4228,13 @@
      底部按鍵面板不擴充：點「陪玩」先開選單，未解鎖顯示階段。
      小寶寶 猜星星（原本玩法不變）／少年 記憶大考驗／成年 磁力對決。
      三款都在全螢幕遊戲頁玩，寵在上方陪著反應；結算走同一套陪玩數值：
-     心情依表現增加、飽食 -5、成長增加、計一次陪玩記憶。
-     體力不以場扣：依實際遊玩時間即時扣（每分鐘約 1 點，不快），
-     玩越久耗越多；中途關閉遊戲頁不結算心情，但已玩的時間照扣。 */
+     心情依表現增加、成長增加、計一次陪玩記憶。
+     消耗不以場扣：依實際遊玩時間即時緩扣體力（每分鐘約 1 點）、
+     飽食（0.5 點）與清潔（0.7 點）——玩遊戲也會餓、也會髒，
+     玩越久耗越多；中途關閉遊戲頁不結算心情，但已玩的時間照扣。
+     因果完整：管教低、身上髒、生病都會降低寵在遊戲裡的 AI
+     （猜星星藏不住、記憶提示記不住、磁力落點算不準），
+     體力太低則直接拒玩，先睡覺補回來再說。 */
   var STAGE_RANK = { egg: 0, baby: 1, teen: 2, adult: 3 };
   var PLAY_GAMES = [
     { key: "guess", name: "猜星星", desc: "星星藏在哪隻手？共 5 回合", need: "baby", needLabel: "小寶寶就能玩",
@@ -4242,7 +4246,47 @@
   ];
   var LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg> ';
   function playUnlocked(g) { return STAGE_RANK[stage()] >= STAGE_RANK[g.need]; }
+  /* 太累拒玩：體力低於 15（跟運動門檻、疲累表情同一帶）就不玩，
+     開選單、開始、再來一局三個入口都擋，台詞講清楚原因 */
+  var PLAY_MIN_ENERGY = 15;
+  function playTooTired() { return S.energy < PLAY_MIN_ENERGY; }
+  function refusePlayTired() {
+    say(S.energy < 5
+      ? S.name + " 眼睛都快睜不開了，真的玩不動了，先讓牠睡一覺吧。"
+      : S.name + " 太累了，眼皮好重，睡一覺補回體力再玩吧。");
+    animatePet("act-shake");
+  }
+  /* 寵的遊戲 AI 強度因子（0.25~1）：養育狀態直接影響表現——
+     管教低坐不住分心（60 以上滿格，越低越弱）、身上髒一直分心
+     （清潔 50 以上滿格，越髒越弱；地上有便便再扣，每坨 -6%、
+     最多 -18%，跟骯髒台詞同一判定）、生病腦袋昏昏（打五五折）。
+     全部連乘，狀態越差疊得越弱；照顧好就是滿格 AI。 */
+  function playAiFactor() {
+    var disc = S.discipline >= 60 ? 1
+      : 0.6 + 0.4 * (clamp(S.discipline, 0, 60) / 60);
+    var cleanF = S.clean >= 50 ? 1
+      : 0.65 + 0.35 * (clamp(S.clean, 0, 50) / 50);
+    var poopF = clamp(1 - (S.poops || 0) * 0.06, 0.82, 1);
+    return clamp(disc * cleanF * poopF * (S.sick ? 0.55 : 1), 0.25, 1);
+  }
+  /* AI 變弱的主因（給開局台詞，讓玩家看得懂因果）：生病最優先，
+     其次髒（跟骯髒表情同一判定），再來管教明顯不足 */
+  function playAiWeakReason() {
+    if (S.sick) return "sick";
+    if (S.clean < 25 || S.poops >= 2) return "dirty";
+    if (S.discipline < 28) return "discipline";
+    return "";
+  }
+  function playAiWeakLine() {
+    switch (playAiWeakReason()) {
+      case "sick": return S.name + " 生病中，腦袋昏昏的，玩起來沒平常靈光喔。";
+      case "dirty": return S.name + " 身上髒髒的一直分心，專注力打折了。";
+      case "discipline": return S.name + " 管教還不夠，坐不住、容易分心喔。";
+    }
+    return "";
+  }
   function openPlayMenu() {
+    if (playTooTired()) { refusePlayTired(); return; }
     var box = $("playMenu"); box.innerHTML = "";
     PLAY_GAMES.forEach(function (g) {
       var unlocked = playUnlocked(g);
@@ -4268,18 +4312,28 @@
     openSheet("playMenuSheet");
   }
   function startPlayGame(key) {
-    if (S.energy < 8) { closeSheets(); say(S.name + " 太累了，睡一覺再玩吧。"); return; }
+    if (playTooTired()) { closeSheets(); refusePlayTired(); return; }
     if (key === "guess") startGuess();
     else if (key === "memory") startMemory(false);
     else if (key === "magnet") startMagnet(false);
   }
-  /* 體力時間制：三款遊戲共用一支遊玩時鐘，開局啟動、結束（或中途
-     關閉）停止，依實際遊玩時間即時扣體力——每分鐘約 1 點、每秒
-     扣 1/60 點的小數，玩越久耗越多，不以場為單位、也不扣太快。
+  /* 遊玩消耗時間制：三款遊戲共用一支遊玩時鐘，開局啟動、結束（或
+     中途關閉）停止，依實際遊玩時間即時緩扣——體力每分鐘約 1 點、
+     飽食 0.5 點（玩了會餓）、清潔 0.7 點（玩了會髒，流汗沾灰），
+     玩越久耗越多，不以場為單位、也不扣太快（玩 10 分鐘約
+     體力 -10、飽食 -5、清潔 -7）。
      切到背景或裝置睡眠的時間不算遊玩（tick 跳太久只計上限），
-     體力扣到 0 為止、不中途趕人，玩完再睡覺補回來。 */
-  var PLAY_ENERGY_PER_MIN = 1;
-  var playClock = { active: false, lastAt: 0, drained: 0, timer: 0 };
+     各項扣到 0 為止、不中途趕人；但體力玩到剩 5 以下，寵會先
+     出聲說累，這局玩完就拒絕再來一局（開局門檻見 PLAY_MIN_ENERGY）。 */
+  var PLAY_ENERGY_PER_MIN = 1, PLAY_HUNGER_PER_MIN = 0.5, PLAY_CLEAN_PER_MIN = 0.7;
+  var playClock = { active: false, lastAt: 0, drained: 0, drainedHunger: 0,
+                    drainedClean: 0, tiredWarned: false, timer: 0 };
+  function playDrainStat(key, delta, perMin) {
+    var drain = Math.min(S[key], delta / 60000 * perMin);
+    if (drain <= 0) return 0;
+    S[key] = clamp(S[key] - drain, 0, 100);
+    return drain;
+  }
   function playClockTick() {
     if (!playClock.active) return;
     var now = Date.now();
@@ -4287,25 +4341,38 @@
     var delta = Math.min(now - playClock.lastAt, 2500);
     playClock.lastAt = now;
     if (delta <= 0) return;
-    var before = S.energy;
-    var drain = Math.min(before, delta / 60000 * PLAY_ENERGY_PER_MIN);
-    if (drain <= 0) return;
-    S.energy = clamp(S.energy - drain, 0, 100);
-    playClock.drained += drain;
-    if (Math.floor(before) !== Math.floor(S.energy)) render();
+    var beforeE = S.energy, beforeH = S.hunger, beforeC = S.clean;
+    playClock.drained += playDrainStat("energy", delta, PLAY_ENERGY_PER_MIN);
+    playClock.drainedHunger += playDrainStat("hunger", delta, PLAY_HUNGER_PER_MIN);
+    playClock.drainedClean += playDrainStat("clean", delta, PLAY_CLEAN_PER_MIN);
+    if (Math.floor(beforeE) !== Math.floor(S.energy) ||
+        Math.floor(beforeH) !== Math.floor(S.hunger) ||
+        Math.floor(beforeC) !== Math.floor(S.clean)) render();
+    if (!playClock.tiredWarned && S.energy <= 5) {
+      playClock.tiredWarned = true;
+      var img = activeGamePetImg();
+      if (img) petReact(img.id,
+        img.id === "guessPetImg" ? "guessPetLine" : "gamePetLine",
+        "tired", S.name + " 好累喔……這局玩完要休息了。", "gp-shake");
+    }
   }
   function startPlayClock() {
     stopPlayClock(); // 前一場若沒正常結束，先把已玩的時間結清
-    playClock = { active: true, lastAt: Date.now(), drained: 0,
+    playClock = { active: true, lastAt: Date.now(), drained: 0, drainedHunger: 0,
+                  drainedClean: 0, tiredWarned: false,
                   timer: setInterval(playClockTick, 1000) };
   }
   function stopPlayClock() {
-    if (!playClock.active) return 0;
+    if (!playClock.active) return { energy: 0, hunger: 0, clean: 0 };
     playClockTick(); // 結清最後不足一秒的零頭
     clearInterval(playClock.timer);
-    var drained = playClock.drained;
-    playClock = { active: false, lastAt: 0, drained: 0, timer: 0 };
-    if (drained > 0) { render(); saveSoon(); }
+    var drained = { energy: playClock.drained, hunger: playClock.drainedHunger,
+                    clean: playClock.drainedClean };
+    playClock = { active: false, lastAt: 0, drained: 0, drainedHunger: 0,
+                  drainedClean: 0, tiredWarned: false, timer: 0 };
+    if (drained.energy > 0 || drained.hunger > 0 || drained.clean > 0) {
+      render(); saveSoon();
+    }
     return drained;
   }
   /* 結算顯示的體力消耗：跟 say() 的 stats 格式一致（整數優先，
@@ -4316,22 +4383,28 @@
     if (drained <= 0) return "0";
     return "0." + Math.min(9, Math.max(1, Math.round(drained * 10)));
   }
-  /* 三款遊戲共用陪玩結算：心情依表現、飽食 -5、成長、記憶計次；
-     體力已依遊玩時間即時扣完，這裡只彙總本場消耗顯示，不再扣一次 */
+  /* 三款遊戲共用陪玩結算：心情依表現、成長、記憶計次；體力/飽食/
+     清潔已依遊玩時間即時扣完，這裡只彙總本場消耗顯示，不再扣一次
+     （沒有固定飽食 -5，玩多久餓多少、髒多少） */
   var lastPlaySettle = null;
   function settlePlay(gain, growth, line) {
     var drained = stopPlayClock();
     S.happy = clamp(S.happy + gain, 0, 100);
-    S.hunger = clamp(S.hunger - 5, 0, 100);
     grow(growth);
     var playMem = memCount("play");
     var shown = memLine("play", playMem) || line;
-    var stats = [["心情", gain], ["體力", -drained], ["飽食", -5]];
+    var stats = [["心情", gain]], parts = ["心情 +" + gain];
+    [["體力", drained.energy], ["飽食", drained.hunger],
+     ["清潔", drained.clean]].forEach(function (d) {
+      if (d[1] > 0) {
+        stats.push([d[0], -d[1]]);
+        parts.push(d[0] + " -" + fmtPlayDrain(d[1]));
+      }
+    });
     say(shown, false, false, stats);
     if (playMem.milestone) fx("star", 8);
     afterAction();
-    lastPlaySettle = { line: shown, stats: stats,
-      statsText: "心情 +" + gain + " · 體力 -" + fmtPlayDrain(drained) + " · 飽食 -5" };
+    lastPlaySettle = { line: shown, stats: stats, statsText: parts.join(" · ") };
     return lastPlaySettle;
   }
   /* 遊戲頁左上角的寵：跟平常閒置時完全同一套機制——
@@ -4506,22 +4579,35 @@
     scheduleGameIdle(4200);
   }
 
-  /* ---------- 猜星星（小寶寶，原本玩法不變） ---------- */
-  var game = { round: 0, wins: 0, answer: 0, busy: false, active: false };
+  /* ---------- 猜星星（小寶寶） ----------
+     寵的藏星 AI 受養育狀態影響（playAiFactor）：管教低/髒/生病時
+     牠分心藏不好——更容易重複藏同一隻手（被看穿規律），還會
+     忍不住偷看藏星的那隻手漏餡；狀態好就藏得乾淨俐落。 */
+  var game = { round: 0, wins: 0, answer: 0, prevAnswer: -1, busy: false, active: false };
   function startGuess() {
     startPlayClock();
-    game = { round: 0, wins: 0, answer: 0, busy: false, active: true };
+    game = { round: 0, wins: 0, answer: 0, prevAnswer: -1, busy: false, active: true };
     openSheet("gameSheet");
-    petReact("guessPetImg", "guessPetLine", "happy",
-      S.name + " 把星星藏好了，猜猜在哪隻手？", "gp-bounce");
+    var weak = playAiWeakLine();
+    petReact("guessPetImg", "guessPetLine",
+      weak ? (gameNeedMood() || "normal") : "happy",
+      weak || S.name + " 把星星藏好了，猜猜在哪隻手？", "gp-bounce");
     nextRound();
   }
   function nextRound() {
     game.round++;
-    game.answer = Math.random() < 0.5 ? 0 : 1;
+    var eff = playAiFactor();
+    if (game.prevAnswer >= 0 && Math.random() < (1 - eff) * 0.55)
+      game.answer = game.prevAnswer; // 分心：又藏同一隻手
+    else
+      game.answer = Math.random() < 0.5 ? 0 : 1;
+    game.prevAnswer = game.answer;
     game.busy = false;
     setBalanced($("gameInfo"), S.name + " 把星星藏起來了，在哪一邊？");
     $("gameScore").textContent = "第 " + game.round + " / 5 回合 · 猜中 " + game.wins + " 次";
+    if (Math.random() < (1 - eff) * 0.45)
+      petReact("guessPetImg", "guessPetLine", gameNeedMood() || "normal",
+        S.name + " 分心了，一直偷看" + (game.answer === 0 ? "左" : "右") + "手……");
   }
   function guess(side) {
     if (!game.active || game.busy) return;
@@ -4570,7 +4656,7 @@
     if (overlayGame === "memory") mem.active = false;
     overlayGame = "";
     if (abandoned && !overlaySettled) {
-      stopPlayClock(); // 中途離開不結算心情，但已玩的時間體力照扣
+      stopPlayClock(); // 中途離開不結算心情，但已玩時間的體力/飽食/清潔照扣
       say(S.name + " 先休息一下，下次再陪牠玩完。");
     }
     else if (overlaySettled && lastPlaySettle)
@@ -4590,7 +4676,7 @@
   });
   $("gameResultAgain").addEventListener("click", function () {
     beep(880);
-    if (S.energy < 8) { closeGameOverlay(false); say(S.name + " 太累了，睡一覺再玩吧。"); return; }
+    if (playTooTired()) { closeGameOverlay(false); refusePlayTired(); return; }
     if (overlayGame === "memory") startMemory(true);
     else if (overlayGame === "magnet") startMagnet(true);
   });
@@ -4687,7 +4773,10 @@
     s += "</g></svg>";
     return s;
   })();
-  var mem = { active: false, moves: 0, matched: 0, flipped: [], lock: false, misses: 0 };
+  /* 寵陪記的 AI 受養育狀態影響（playAiFactor）：牠記得翻過的牌，
+     連續配錯兩次以上會出聲提示配對位置；管教低/髒/生病時
+     牠分心記不住，提示機率跟著 AI 因子打折。 */
+  var mem = { active: false, moves: 0, matched: 0, flipped: [], lock: false, misses: 0, seen: [] };
   function memStatus() {
     $("memStatus").textContent = "已配對 " + mem.matched + " / 6 對 · 步數 " + mem.moves;
   }
@@ -4695,7 +4784,7 @@
     if (!replay) openGameOverlay("memory", "記憶大考驗");
     else { $("gameResult").classList.remove("show"); overlaySettled = false; }
     startPlayClock();
-    mem = { active: true, moves: 0, matched: 0, flipped: [], lock: false, misses: 0 };
+    mem = { active: true, moves: 0, matched: 0, flipped: [], lock: false, misses: 0, seen: [] };
     var deck = [];
     memDeckFaces().forEach(function (f) { deck.push(f); deck.push(f); });
     shuffleArr(deck);
@@ -4704,6 +4793,7 @@
       var card = document.createElement("button");
       card.className = "mem-card";
       card.dataset.key = f.key;
+      card.dataset.idx = idx;
       card.setAttribute("aria-label", "第 " + (idx + 1) + " 張牌");
       card.innerHTML = '<span class="mem-inner">' +
         '<span class="mem-face mem-back"><span class="mb-art">' + MEM_BACK_ART + "</span></span>" +
@@ -4713,14 +4803,17 @@
       grid.appendChild(card);
     });
     memStatus();
-    petReact("gamePetImg", "gamePetLine", "happy",
-      S.name + " 陪你一起記！翻開兩張一樣的牌吧。", "gp-bounce");
+    var weak = playAiWeakLine();
+    petReact("gamePetImg", "gamePetLine",
+      weak ? (gameNeedMood() || "normal") : "happy",
+      weak || S.name + " 陪你一起記！翻開兩張一樣的牌吧。", "gp-bounce");
   }
   function memFlip(card) {
     if (!mem.active || mem.lock) return;
     if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
     beep(990, 0.07);
     card.classList.add("flipped");
+    if (mem.seen.indexOf(card) < 0) mem.seen.push(card); // 寵也記下翻過的牌
     mem.flipped.push(card);
     if (mem.flipped.length < 2) return;
     mem.moves++; mem.lock = true; memStatus();
@@ -4742,16 +4835,43 @@
       }, 420);
     } else {
       mem.misses++;
+      /* 寵記得的位置：剛翻兩張的配對若之前翻過，牠知道在哪 */
+      var hintCard = null;
+      [a, b].forEach(function (c) {
+        if (hintCard) return;
+        mem.seen.forEach(function (seenCard) {
+          if (!hintCard && seenCard !== a && seenCard !== b &&
+              seenCard.dataset.key === c.dataset.key &&
+              !seenCard.classList.contains("matched"))
+            hintCard = seenCard;
+        });
+      });
       setTimeout(function () {
         if (!mem.active) return;
         a.classList.remove("flipped"); b.classList.remove("flipped");
         mem.flipped = []; mem.lock = false;
         beep(440, 0.1);
-        petReact("gamePetImg", "gamePetLine", "normal",
-          mem.misses >= 3 ? S.name + " 偷偷記住位置了，再想想看剛才翻過的牌。"
+        var eff = playAiFactor(), mood = "normal", anim = "gp-shake", line;
+        if (mem.misses >= 2 && hintCard && Math.random() < eff * 0.85) {
+          line = S.name + " 記得！剛翻的其中一張，配對在第 " +
+            (Number(hintCard.dataset.idx) + 1) + " 張。";
+          mood = "happy"; anim = "gp-bounce";
+        } else if (mem.misses >= 2 && hintCard && eff < 0.7) {
+          var reason = playAiWeakReason();
+          line = reason === "sick"
+            ? S.name + " 腦袋昏昏的，想不起來剛才那張在哪了……"
+            : reason === "dirty"
+            ? S.name + " 身上髒髒的一直分心，記不住位置了……"
+            : S.name + " 坐不住分心了，忘記剛才那張在哪了……";
+          mood = gameNeedMood() || "normal"; anim = "";
+        } else {
+          line = mem.misses >= 3
+            ? "再想想看剛才翻過的牌，" + S.name + " 陪你一起想。"
             : ["不一樣耶，記住它們的位置！", "差一點，" + S.name + " 陪你再試一次。",
-               "沒關係，慢慢來。"][mem.moves % 3],
-          mem.misses >= 3 ? "" : "gp-shake");
+               "沒關係，慢慢來。"][mem.moves % 3];
+          if (mem.misses >= 3) anim = "";
+        }
+        petReact("gamePetImg", "gamePetLine", mood, line, anim);
       }, 820);
     }
   }
@@ -4793,7 +4913,9 @@
      一起飛回放的人手上；同極接觸則彼此彈開。先把手上的磁石
      放完的人贏。旋轉不用按鈕：手指沿磁石周圍的圈滑動就轉。
      寵的強度依養育型態：星辰型最會算安全落點與方向，
-     肌肉型中等，慵懶型多半隨手放；照顧品質（careAvg）再微調。 */
+     肌肉型中等，慵懶型多半隨手放；照顧品質（careAvg）再微調，
+     當下狀態（管教低/髒/生病，playAiFactor）再打折——
+     狀態差時取樣變少、噪聲變大、還會分心隨手放。 */
   var MAG_EACH = 12;
   var MAG_SNAP_D = 0.92;   // 寵評估落點用的異極危險距離（×磁石寬×磁場係數）
   var MAG_SNAP_THR = 0.08; // 吸力淨值要壓過斥力才算吸住（接觸判定與寵評估共用）
@@ -4932,11 +5054,12 @@
       for (var i = 0; i < MAG_EACH; i++) dots.appendChild(document.createElement("i"));
     });
     var skill = magSkill();
+    var weak = playAiWeakLine(); // 狀態差時先講原因，落點真的會變鈍
     petReact("gamePetImg", "gamePetLine",
-      skill === 3 ? "happy" : "normal",
-      skill === 3 ? S.name + " 是星辰型，算落點可是很厲害的，小心喔！"
+      weak ? (gameNeedMood() || "normal") : skill === 3 ? "happy" : "normal",
+      weak || (skill === 3 ? S.name + " 是星辰型，算落點可是很厲害的，小心喔！"
         : skill === 2 ? S.name + " 是肌肉型，力氣大、落點也不馬虎，來對決吧！"
-        : S.name + " 是慵懶型，多半隨手放，你贏面很大喔！",
+        : S.name + " 是慵懶型，多半隨手放，你贏面很大喔！"),
       "gp-bounce");
     if (mag.turn === "player") magNewHeld();
     magSync();
@@ -5951,16 +6074,23 @@
   /* 寵的落點思考：星辰型密集取樣＋多角度＋會卡位，
      肌肉型取樣較疏、帶噪聲，慵懶型多半隨手放。
      評估用這顆磁石實際的磁力/磁場，強磁石會放得更謹慎。
-     照顧品質越好，噪聲越小、慵懶型也越少隨手放。 */
+     照顧品質越好，噪聲越小、慵懶型也越少隨手放。
+     當下狀態再打折（playAiFactor：管教低/髒/生病）：因子越低，
+     越容易分心隨手放，取樣與角度越少、噪聲越大、越不會卡位。 */
   function magAiSpot(piece) {
     magUpdateClusters(); // 吸成一塊的加乘要算進危險範圍，寵才會避開大塊
     var skill = magSkill();
     var care = clamp((S.careAvg - 55) / 45, -0.4, 1);
+    var eff = playAiFactor();
+    if (Math.random() < (1 - eff) * 0.55) return magRandomSpot(piece); // 分心隨手放
     if (skill === 1 && Math.random() < 0.62 - care * 0.16) return magRandomSpot(piece);
-    var samples = skill === 3 ? 110 : skill === 2 ? 55 : 22;
-    var angleSteps = skill === 3 ? 12 : skill === 2 ? 8 : 6;
-    var noise = (skill === 3 ? 0.12 : skill === 2 ? 0.85 : 2.2) * (1 - care * 0.25);
-    var trap = skill === 3 ? 0.85 : skill === 2 ? 0.35 : 0;
+    var samples = Math.max(14, Math.round(
+      (skill === 3 ? 110 : skill === 2 ? 55 : 22) * (0.35 + 0.65 * eff)));
+    var angleSteps = Math.max(4, Math.round(
+      (skill === 3 ? 12 : skill === 2 ? 8 : 6) * (0.5 + 0.5 * eff)));
+    var noise = (skill === 3 ? 0.12 : skill === 2 ? 0.85 : 2.2) *
+      (1 - care * 0.25) * (1 + (1 - eff) * 2.4);
+    var trap = (skill === 3 ? 0.85 : skill === 2 ? 0.35 : 0) * eff;
     var best = null, bestScore = -Infinity;
     for (var i = 0; i < samples; i++) {
       var a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.435;
@@ -6059,7 +6189,7 @@
   }
   document.querySelectorAll("[data-close]").forEach(function (b) {
     b.addEventListener("click", function () {
-      if ($("gameSheet").classList.contains("open")) { game.active = false; stopPlayClock(); } // 猜星星中途關閉不結算心情，已玩時間體力照扣
+      if ($("gameSheet").classList.contains("open")) { game.active = false; stopPlayClock(); } // 猜星星中途關閉不結算心情，已玩時間的消耗照扣
       closeSheets(); beep(550);
     });
   });
