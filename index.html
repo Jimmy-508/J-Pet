@@ -2154,7 +2154,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v41", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v42", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2326,13 +2326,16 @@
     return "baby";
   }
   var STAGE_LABEL = { egg: "蛋", baby: "小寶寶", teen: "少年", adult: "成年" };
+  // 成年型態門檻：星辰型只給照顧品質（careAvg）>= 72 且體能 >= 40，
+  // 兩項都要夠，缺一不可；體能 >= 55 是肌肉型；照顧品質 < 45 是慵懶型；
+  // 其餘普通照顧是中間的平穩型，不再預設星辰型。
   function adultForm() {
     if (S.careAvg >= 72 && S.fitness >= 40) return "star";
     if (S.fitness >= 55) return "muscle";
     if (S.careAvg < 45) return "lazy";
-    return "star";
+    return "normal";
   }
-  var FORM_LABEL = { star: "星辰型", muscle: "肌肉型", lazy: "慵懶型" };
+  var FORM_LABEL = { star: "星辰型", muscle: "肌肉型", normal: "平穩型", lazy: "慵懶型" };
 
   /* ---------- 時間結算（溫和衰減，離線不暴斃） ---------- */
   var SICK_LIMIT_MS = 12 * 3600000; // 生病未治療上限，前景持續超過就變天使
@@ -2441,7 +2444,7 @@
       if (st === "teen") celebrate(S.name + " 長大了！", "從小寶寶進化成少年，肌肉開始成形了。陪玩解鎖新遊戲「記憶大考驗」！繼續好好照顧，成年型態由你的照顧品質決定。");
       if (st === "adult") {
         S.form = adultForm();
-        var desc = { star: "照顧得無微不至，進化成閃閃發光的星辰型！", muscle: "運動不懈，進化成壯碩的肌肉型！", lazy: "常常被放著不管，長成了慵懶型。慵懶也是牠的個性，型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。" }[S.form];
+        var desc = { star: "照顧得無微不至，進化成閃閃發光的星辰型！", muscle: "運動不懈，進化成壯碩的肌肉型！", normal: "平平穩穩長大了，是平穩型。型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。", lazy: "常常被放著不管，長成了慵懶型。慵懶也是牠的個性，型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。" }[S.form];
         celebrate(S.name + " 成年了！", desc + "陪玩解鎖最終遊戲「磁力對決」，牠的實力由你的照顧決定！");
       }
       lastStage = st;
@@ -5225,7 +5228,8 @@
       weak ? (gameNeedMood() || "normal") : skill === 3 ? "happy" : "normal",
       weak || (skill === 3 ? S.name + " 是星辰型，算落點可是很厲害的，小心喔！"
         : skill === 2 ? S.name + " 是肌肉型，力氣大、落點也不馬虎，來對決吧！"
-        : S.name + " 是慵懶型，多半隨手放，你贏面很大喔！"),
+        : magForm() === "lazy" ? S.name + " 是慵懶型，多半隨手放，你贏面很大喔！"
+        : S.name + " 是平穩型，落點中規中矩，來對決吧！"),
       "gp-bounce");
     if (mag.turn === "player") magNewHeld();
     magSync();
