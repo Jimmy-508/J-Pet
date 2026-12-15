@@ -2152,7 +2152,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v38", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v39", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2176,6 +2176,9 @@
       hatched: false, bornAt: 0, lastSeen: Date.now(),
       hunger: 72, happy: 78, energy: 85, clean: 90, health: 100,
       discipline: 30, fitness: 0, growth: 0,
+      // 治療額度（隱藏，不顯示次數）：開局先備一份，之後贏遊戲換；
+      // scoldLog 記最近管教時間，冷卻內連罵算過度管教，扣健康與心情。
+      medCredits: 1, scoldLog: [],
       careAvg: 75, poops: 0, poopDue: 0, poopQueue: 0,
       sleeping: false, sick: false, sickSince: 0, cold: false, sleepPatLog: [],
       dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system",
@@ -2219,6 +2222,14 @@
   S.sleepPatLog = S.sleepPatLog.filter(function (t) {
     return typeof t === "number" && isFinite(t);
   }).slice(-10);
+  // 治療額度與管教紀錄消毒：舊存檔沒有這兩個欄位就用 freshState
+  // 的預設（一份藥、無管教紀錄）補上，不重置其他欄位
+  S.medCredits = typeof S.medCredits === "number" && isFinite(S.medCredits)
+    ? clamp(Math.floor(S.medCredits), 0, 3) : 1;
+  if (!Array.isArray(S.scoldLog)) S.scoldLog = [];
+  S.scoldLog = S.scoldLog.filter(function (x) {
+    return typeof x === "number" && isFinite(x);
+  }).slice(-20);
   // 記憶欄位消毒：舊存檔沒有 mem 就用 freshState 的空記憶補上，
   // 其他欄位完全不動、不重置；壞掉的計數一律歸零，不讓台詞秀出怪數字
   if (!S.mem || typeof S.mem !== "object" || Array.isArray(S.mem)) S.mem = {};
@@ -2336,8 +2347,10 @@
     return true;
   }
   function saySickRescue(prefix) {
-    say((prefix || "") + S.name + " 生病了，快" + (S.sleeping ? "叫醒牠" : "幫牠") +
-      "治療！搶救時間至少還有 2 小時。", true);
+    say((prefix || "") + S.name + " 生病了，" + (S.medCredits > 0
+      ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！搶救時間至少還有 2 小時。"
+      : "藥用完了，先" + (S.sleeping ? "叫醒牠、" : "") +
+        "陪牠玩、贏一局才能再治療！搶救時間至少還有 2 小時。"), true);
   }
   function settle(ms, offline) {
     if (!S.hatched || S.dead || ms <= 0) return;
@@ -2355,7 +2368,12 @@
       S.happy = clamp(S.happy - 4 * hours, floor, 100);
       S.energy = clamp(S.energy - 2.5 * hours, floor, 100);
       S.clean = clamp(S.clean - 3 * hours, floor, 100);
-      S.discipline = clamp(S.discipline - 1 * hours, 0, 100);
+      // 管教會隨時間淡掉：適中區慢慢退，過高（>85，緊張區）退得快一點，
+      // 停罵一陣子牠就放鬆回聽話區，不會永遠綁手綁腳
+      var discDecay = 1.5 * hours;
+      if (S.discipline > 85)
+        discDecay += 2 * Math.min(hours, (S.discipline - 85) / 3.5);
+      S.discipline = clamp(S.discipline - discDecay, 0, 100);
     }
     // 便便與餵食連動：正餐必排、點心 50%，消化 30–60 分鐘後排（排程見 schedulePoop）。
     // 睡著也照排，不等醒來；地上已有 3 坨就先忍著，半小時後再試，
@@ -2401,7 +2419,9 @@
       // 生病發生的當下就主動提醒（離線生病由回來時的搶救訊息負責）
       beep(330, 0.16); setTimeout(function () { beep(262, 0.2); }, 180);
       say(S.name + (S.cold ? " 感冒了，打噴嚏流鼻水，" : " 生病了，") +
-        "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！拖太久會變成小天使。", true);
+        (S.medCredits > 0
+          ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！拖太久會變成小天使。"
+          : "藥用完了，先陪牠玩、贏一局才能再治療！拖太久會變成小天使。"), true);
       save();
     }
     // 成長與照顧品質（指數移動平均）
@@ -3541,13 +3561,16 @@
   function idleMessage() {
     if (!S.hatched) return say("蛋裡面好像有東西在動……點一點它。", true);
     if (S.dead) return say(S.name + " 變成小天使了。想再養一隻，點「我的寵」重新孵蛋。", true);
-    if (S.sick) return say(S.name + " 生病了，快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！", true);
+    if (S.sick) return say(S.name + " 生病了，" + (S.medCredits > 0
+      ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！"
+      : "藥用完了，先" + (S.sleeping ? "叫醒牠、" : "") + "陪牠玩、贏一局才能再治療！"), true);
     if (S.sleeping) return say("噓…… " + S.name + " 睡著了，關燈讓牠好好休息。", true);
     if (S.hunger < 25) return say(S.name + " 肚子咕嚕叫，餵牠吃點東西吧。");
     if (S.poops >= 2) return say("地上有便便，幫 " + S.name + " 清一清。");
     if (S.clean < 25) return say(S.name + " 身上髒髒的，想洗澡了。");
     if (S.energy < 18) return say(S.name + " 眼皮好重，想睡覺了。");
     if (S.happy < 25) return say(S.name + " 有點無聊，陪牠玩一下吧。");
+    if (S.discipline > 88) return say(S.name + " 有點緊張，怕做錯事被罵。管教夠了，摸摸牠、陪牠玩就好。");
     // 拍照的第一次／里程碑台詞排在這裡說，不跟存照片的提示搶話
     if (memPending) {
       var pending = memPending; memPending = "";
@@ -3817,6 +3840,21 @@
   }
 
   function grow(n) { S.growth += n; checkEvolution(); }
+  /* 管教與治療的因果（v39）：
+     管教只教規矩、不給成長——成長來自時間、餵食、陪玩、運動等照顧，
+     拚命罵不會長大。管教有 5 分鐘冷卻，冷卻內連罵、或管教已過高
+     （>85）還罵，算過度管教：管教不再增加，心情與健康階梯式扣，
+     罵到健康歸零就生病。管教適中（45–85）遊戲 AI 最聽話，太低任性
+     分心，太高緊張綁手綁腳（playAiFactor）。
+     治療不是無限的：贏一局遊戲換一份藥（猜星星猜中 3 次以上／
+     記憶大考驗完成／磁力對決獲勝），額度隱藏不顯示、最多囤 3 份，
+     開局先備一份；沒生病、健康也不低時按治療不耗藥、也不回血。 */
+  var SCOLD_COOLDOWN_MS = 5 * 60000, MED_CREDIT_MAX = 3;
+  function grantMedCredit() {
+    if (S.medCredits >= MED_CREDIT_MAX) return false;
+    S.medCredits++;
+    return true;
+  }
   function afterAction() { render(); saveSoon(); }
 
   // 正餐／點心：漸層＋高光＋陰影的精緻版，餵食選單與舞台演出共用同一套圖
@@ -3894,20 +3932,58 @@
         false, false, [["清潔", 45], ["心情", 5]]);
     }
     if (key === "scold") {
+      var scoldNow = Date.now();
+      S.scoldLog = S.scoldLog.filter(function (x) { return scoldNow - x < SCOLD_COOLDOWN_MS; });
+      var recentScolds = S.scoldLog.length;
+      S.scoldLog.push(scoldNow);
+      if (S.scoldLog.length > 20) S.scoldLog = S.scoldLog.slice(-20);
       var naughty = S.hunger > 40 && S.happy > 40 && S.energy > 30 && !S.sick;
-      S.discipline = clamp(S.discipline + 12, 0, 100);
-      if (naughty) {
-        S.happy = clamp(S.happy - 2, 0, 100); grow(2);
+      if (recentScolds > 0 || S.discipline > 85) {
+        // 過度管教：冷卻內連罵、或已經很聽話還罵。管教不增加（冷卻外
+        // 還硬罵只會更緊張 +3），心情與健康階梯式扣，連罵越兇扣越重，
+        // 健康歸零就生病——罵不會長大，只會把牠罵病。
+        var overTier = Math.min(recentScolds || 1, 4);
+        var hpLoss = overTier * 3, happyLoss = 3 + overTier * 3;
+        var discGain = recentScolds === 0 ? 3 : 0;
+        S.discipline = clamp(S.discipline + discGain, 0, 100);
+        S.happy = clamp(S.happy - happyLoss, 0, 100);
+        S.health = clamp(S.health - hpLoss, 0, 100);
+        var scoldedSick = S.health <= 0 && !S.sick;
+        if (scoldedSick) { S.sick = true; S.sickSince = scoldNow; }
+        setMoodUntil("sad", 3600);
+        var overStats = [["心情", -happyLoss], ["健康", -hpLoss]];
+        if (discGain) overStats.unshift(["管教", discGain]);
+        say((recentScolds > 0
+              ? "才剛管教過又被罵， " + S.name + " 嚇得發抖……再這樣罵下去會生病的。"
+              : S.name + " 已經很聽話了，再罵只會讓牠緊張害怕。") +
+            (scoldedSick ? "牠被罵到生病了！" : ""),
+          scoldedSick, false, overStats);
+        animatePet("act-shake");
+      } else if (naughty) {
+        // 有效管教：越接近適中上限加得越少，教規矩不給成長
+        var gain = S.discipline < 50 ? 12 : S.discipline < 70 ? 8 : 5;
+        S.discipline = clamp(S.discipline + gain, 0, 100);
+        S.happy = clamp(S.happy - 2, 0, 100);
         setMoodUntil("angry", 2600);
         scoldFxUntil = Date.now() + 2600; // 怒氣符號退場，百日草接手演出
-        say(S.name + " 乖乖聽話了。", false, false, [["管教", 12], ["心情", -2]]);
+        say(S.discipline > 85
+              ? S.name + " 變得很緊張，好像太怕做錯事了。管教夠了，先別再罵牠。"
+              : S.name + " 乖乖聽話了。",
+          false, false, [["管教", gain], ["心情", -2]]);
+        animatePet("act-shake"); fxArcFlowers(12); // 像運動星星半圓散開，圖形換繽紛百日草
       } else {
+        // 不舒服時被罵：學不到規矩，只委屈又傷身
+        S.discipline = clamp(S.discipline + 4, 0, 100);
         S.happy = clamp(S.happy - 8, 0, 100);
+        S.health = clamp(S.health - 2, 0, 100);
+        var unwellSick = S.health <= 0 && !S.sick;
+        if (unwellSick) { S.sick = true; S.sickSince = scoldNow; }
         setMoodUntil("sad", 3600);
-        say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。",
-          false, false, [["管教", 12], ["心情", -8]]);
+        say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。" +
+            (unwellSick ? "牠被罵到生病了！" : ""),
+          unwellSick, false, [["管教", 4], ["心情", -8], ["健康", -2]]);
+        animatePet("act-shake");
       }
-      animatePet("act-shake"); fxArcFlowers(12); // 像運動星星半圓散開，圖形換繽紛百日草
     }
     if (key === "sleep") {
       S.sleeping = !S.sleeping;
@@ -3916,17 +3992,36 @@
       else { say(S.name + " 被叫醒了，揉揉眼睛。"); animatePet("act-bounce"); }
     }
     if (key === "doctor") {
-      if (S.sick) {
-        S.sick = false; S.sickSince = 0; S.cold = false;
-        S.health = clamp(S.health + 55, 0, 100);
-        S.happy = clamp(S.happy + 4, 0, 100);
-        grow(3); fx("plus", 9); animatePet("act-bounce"); setTransient("happy", 2400);
-        say("打完針、吃了藥， " + S.name + " 恢復健康！", false, false,
-          [["健康", 55], ["心情", 4]]);
-      } else {
-        S.health = clamp(S.health + 8, 0, 100);
-        say("治療檢查完成， " + S.name + " 很健康。", false, false, [["健康", 8]]);
+      // 治療限次：生病、或健康低於 60 才真的用藥；額度靠贏遊戲換，
+      // 次數不顯示。健康夠時檢查不耗藥、也不回血，刷不了健康。
+      var needMed = S.sick || S.health < 60;
+      if (!needMed) {
+        say("檢查完成， " + S.name + " 很健康，不用吃藥。藥留給真的需要的時候。",
+          false, false);
         fx("plus", 6); setTransient("happy", 1600);
+      } else if (S.medCredits <= 0) {
+        setMoodUntil("sad", 3000);
+        animatePet("act-shake");
+        say(S.energy < PLAY_MIN_ENERGY
+              ? "藥用完了。先讓 " + S.name + " 睡一覺補體力，再陪牠玩、贏一局才能再治療。"
+              : "藥用完了。先陪 " + S.name + " 玩、贏一局才能再治療。",
+          S.sick, false);
+      } else {
+        S.medCredits--;
+        if (S.sick) {
+          S.sick = false; S.sickSince = 0; S.cold = false;
+          S.health = clamp(S.health + 55, 0, 100);
+          S.happy = clamp(S.happy + 4, 0, 100);
+          fx("plus", 9); animatePet("act-bounce"); setTransient("happy", 2400);
+          say("打完針、吃了藥， " + S.name + " 恢復健康！", false, false,
+            [["健康", 55], ["心情", 4]]);
+        } else {
+          S.health = clamp(S.health + 35, 0, 100);
+          S.happy = clamp(S.happy + 2, 0, 100);
+          fx("plus", 8); animatePet("act-bounce"); setTransient("happy", 2000);
+          say("吃了藥、好好調養， " + S.name + " 精神好多了。", false, false,
+            [["健康", 35], ["心情", 2]]);
+        }
       }
     }
     afterAction();
@@ -4289,7 +4384,7 @@
      消耗不以場扣：依實際遊玩時間即時緩扣體力（每分鐘約 1 點）、
      飽食（0.5 點）與清潔（0.7 點）——玩遊戲也會餓、也會髒，
      玩越久耗越多；中途關閉遊戲頁不結算心情，但已玩的時間照扣。
-     因果完整：管教低、身上髒、生病都會降低寵在遊戲裡的 AI
+     因果完整：管教太低（任性）或太高（緊張）、身上髒、生病都會降低寵在遊戲裡的 AI
      （猜星星藏不住、記憶提示記不住、磁力落點算不準），
      體力太低則直接拒玩，先睡覺補回來再說。 */
   var STAGE_RANK = { egg: 0, baby: 1, teen: 2, adult: 3 };
@@ -4314,23 +4409,27 @@
     animatePet("act-shake");
   }
   /* 寵的遊戲 AI 強度因子（0.25~1）：養育狀態直接影響表現——
-     管教低坐不住分心（60 以上滿格，越低越弱）、身上髒一直分心
-     （清潔 50 以上滿格，越髒越弱；地上有便便再扣，每坨 -6%、
+     管教適中（45–85）最聽話滿格；太低任性坐不住分心（越低越弱）、
+     太高緊張綁手綁腳（85 以上往下掉，100 時約六五折）；身上髒一直
+     分心（清潔 50 以上滿格，越髒越弱；地上有便便再扣，每坨 -6%、
      最多 -18%，跟骯髒台詞同一判定）、生病腦袋昏昏（打五五折）。
      全部連乘，狀態越差疊得越弱；照顧好就是滿格 AI。 */
   function playAiFactor() {
-    var disc = S.discipline >= 60 ? 1
-      : 0.6 + 0.4 * (clamp(S.discipline, 0, 60) / 60);
+    var disc = S.discipline < 45
+      ? 0.6 + 0.4 * (clamp(S.discipline, 0, 45) / 45)
+      : S.discipline <= 85 ? 1
+      : 1 - (clamp(S.discipline, 85, 100) - 85) / 15 * 0.35;
     var cleanF = S.clean >= 50 ? 1
       : 0.65 + 0.35 * (clamp(S.clean, 0, 50) / 50);
     var poopF = clamp(1 - (S.poops || 0) * 0.06, 0.82, 1);
     return clamp(disc * cleanF * poopF * (S.sick ? 0.55 : 1), 0.25, 1);
   }
   /* AI 變弱的主因（給開局台詞，讓玩家看得懂因果）：生病最優先，
-     其次髒（跟骯髒表情同一判定），再來管教明顯不足 */
+     其次髒（跟骯髒表情同一判定），再來管教太嚴（緊張）或明顯不足（任性） */
   function playAiWeakReason() {
     if (S.sick) return "sick";
     if (S.clean < 25 || S.poops >= 2) return "dirty";
+    if (S.discipline > 88) return "nervous";
     if (S.discipline < 28) return "discipline";
     return "";
   }
@@ -4338,7 +4437,8 @@
     switch (playAiWeakReason()) {
       case "sick": return S.name + " 生病中，腦袋昏昏的，玩起來沒平常靈光喔。";
       case "dirty": return S.name + " 身上髒髒的一直分心，專注力打折了。";
-      case "discipline": return S.name + " 管教還不夠，坐不住、容易分心喔。";
+      case "nervous": return S.name + " 管教太嚴了，緊張得放不開，玩起來綁手綁腳喔。";
+      case "discipline": return S.name + " 管教還不夠，任性坐不住、容易分心喔。";
     }
     return "";
   }
@@ -4444,12 +4544,17 @@
      清潔已依遊玩時間即時扣完，這裡只彙總本場消耗顯示，不再扣一次
      （沒有固定飽食 -5，玩多久餓多少、髒多少） */
   var lastPlaySettle = null;
-  function settlePlay(gain, growth, line) {
+  function settlePlay(gain, growth, line, won) {
     var drained = stopPlayClock();
     S.happy = clamp(S.happy + gain, 0, 100);
     grow(growth);
+    // 贏一局換一份藥（隱藏額度，不顯示次數；囤滿就不再給，也不提示）
+    var medGranted = won ? grantMedCredit() : false;
     var playMem = memCount("play");
     var shown = memLine("play", playMem) || line;
+    if (medGranted) shown += S.sick
+      ? " 贏來的藥準備好了，快幫牠治療。"
+      : " 贏了這一局，下次需要時治療已經準備好了。";
     var stats = [["心情", gain]], parts = ["心情 +" + gain];
     [["體力", drained.energy], ["飽食", drained.hunger],
      ["清潔", drained.clean]].forEach(function (d) {
@@ -4637,7 +4742,7 @@
   }
 
   /* ---------- 猜星星（小寶寶） ----------
-     寵的藏星 AI 受養育狀態影響（playAiFactor）：管教低/髒/生病時
+     寵的藏星 AI 受養育狀態影響（playAiFactor）：管教太低或太高/髒/生病時
      牠分心藏不好——更容易重複藏同一隻手（被看穿規律），還會
      忍不住偷看藏星的那隻手漏餡；狀態好就藏得乾淨俐落。 */
   var game = { round: 0, wins: 0, answer: 0, prevAnswer: -1, busy: false, active: false };
@@ -4688,7 +4793,7 @@
         game.active = false;
         closeSheets();
         settlePlay(6 + game.wins * 5, 3 + game.wins,
-          "陪玩結束，猜中 " + game.wins + " / 5 次！");
+          "陪玩結束，猜中 " + game.wins + " / 5 次！", game.wins >= 3);
       } else nextRound();
     }, 950);
   }
@@ -4831,7 +4936,7 @@
     return s;
   })();
   /* 寵陪記的 AI 受養育狀態影響（playAiFactor）：牠記得翻過的牌，
-     連續配錯兩次以上會出聲提示配對位置；管教低/髒/生病時
+     連續配錯兩次以上會出聲提示配對位置；管教太低或太高/髒/生病時
      牠分心記不住，提示機率跟著 AI 因子打折。 */
   var mem = { active: false, moves: 0, matched: 0, flipped: [], lock: false, misses: 0, seen: [] };
   function memStatus() {
@@ -4919,7 +5024,9 @@
             ? S.name + " 腦袋昏昏的，想不起來剛才那張在哪了……"
             : reason === "dirty"
             ? S.name + " 身上髒髒的一直分心，記不住位置了……"
-            : S.name + " 坐不住分心了，忘記剛才那張在哪了……";
+            : reason === "nervous"
+            ? S.name + " 太緊張了，腦袋一片空白，想不起來剛才那張在哪了……"
+            : S.name + " 任性坐不住分心了，忘記剛才那張在哪了……";
           mood = gameNeedMood() || "normal"; anim = "";
         } else {
           line = mem.misses >= 3
@@ -4937,7 +5044,7 @@
     var gain = clamp(36 - (mem.moves - 6) * 2, 10, 30); // 步數越少心情加越多
     var growth = 4 + (mem.moves <= 9 ? 2 : mem.moves <= 14 ? 1 : 0);
     var line = "記憶大考驗完成！用了 " + mem.moves + " 步配對全部 6 對。";
-    var settle = settlePlay(gain, growth, line);
+    var settle = settlePlay(gain, growth, line, true); // 完成配對就算贏
     petReact("gamePetImg", "gamePetLine", "happy",
       mem.moves <= 9 ? "太厲害了！" + S.name + " 崇拜地看著你！"
         : "全部配對完成！" + S.name + " 玩得好開心！", "gp-bounce");
@@ -4971,7 +5078,7 @@
      放完的人贏。旋轉不用按鈕：手指沿磁石周圍的圈滑動就轉。
      寵的強度依養育型態：星辰型最會算安全落點與方向，
      肌肉型中等，慵懶型多半隨手放；照顧品質（careAvg）再微調，
-     當下狀態（管教低/髒/生病，playAiFactor）再打折——
+     當下狀態（管教太低或太高/髒/生病，playAiFactor）再打折——
      狀態差時取樣變少、噪聲變大、還會分心隨手放。 */
   var MAG_EACH = 12;
   var MAG_SNAP_D = 0.92;   // 寵評估落點用的異極危險距離（×磁石寬×磁場係數）
@@ -6132,7 +6239,7 @@
      肌肉型取樣較疏、帶噪聲，慵懶型多半隨手放。
      評估用這顆磁石實際的磁力/磁場，強磁石會放得更謹慎。
      照顧品質越好，噪聲越小、慵懶型也越少隨手放。
-     當下狀態再打折（playAiFactor：管教低/髒/生病）：因子越低，
+     當下狀態再打折（playAiFactor：管教太低或太高/髒/生病）：因子越低，
      越容易分心隨手放，取樣與角度越少、噪聲越大、越不會卡位。 */
   function magAiSpot(piece) {
     magUpdateClusters(); // 吸成一塊的加乘要算進危險範圍，寵才會避開大塊
@@ -6218,7 +6325,7 @@
       : winner === "draw"
         ? "磁力對決平手！你和 " + S.name + " 旗鼓相當。"
         : "磁力對決結束，" + S.name + " 先放完磁石，贏了這一局！";
-    var settle = settlePlay(gain, growth, line);
+    var settle = settlePlay(gain, growth, line, winner === "player");
     petReact("gamePetImg", "gamePetLine",
       winner === "pet" ? "happy" : winner === "draw" ? "happy" : "sad",
       winner === "player" ? "輸了……下次 " + S.name + " 會算得更準！"
