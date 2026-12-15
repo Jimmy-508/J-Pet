@@ -1064,8 +1064,13 @@
   }
   .hand:active { transform: scale(.93); }
   .hand svg { width: 54px; height: 54px; filter: drop-shadow(0 4px 8px rgba(90,45,10,.28)); }
-  .game-info { text-align: center; font-weight: 900; font-size: 14px; margin-bottom: 4px; text-wrap: balance; }
-  .game-score { text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
+  /* 訊息列固定兩行高：訊息一行或兩行都不推擠下方的手勢按鍵 */
+  .game-info {
+    flex: none; height: 42px; display: flex; align-items: center; justify-content: center;
+    text-align: center; font-weight: 900; font-size: 14px; line-height: 1.45;
+    margin-bottom: 4px; text-wrap: balance;
+  }
+  .game-score { flex: none; height: 18px; line-height: 1.5; text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 700; }
 
   /* ---------- 陪玩選單：按鈕面板不擴充，點陪玩先選遊戲 ----------
      未解鎖的遊戲顯示解鎖階段；猜星星小寶寶就能玩，
@@ -1181,9 +1186,11 @@
   .game-overlay .close { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 10px; width: 38px; height: 38px; font-size: 17px; color: var(--ink-muted); z-index: 3; }
   .game-pane { flex: 1; min-height: 0; display: none; flex-direction: column; }
   .game-pane.on { display: flex; }
+  /* 固定兩行高（13px x 1.45 x 2 + 上下 padding）：訊息變兩行時
+     下方的按鍵（放下磁石）位置不動，盤面高度也不跟著縮放 */
   .game-status {
-    flex: none; min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 14px;
-    font-size: 13px; font-weight: 900; color: var(--ink-soft); text-align: center; text-wrap: balance;
+    flex: none; height: 46px; display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-size: 13px; line-height: 1.45; font-weight: 900; color: var(--ink-soft); text-align: center; text-wrap: balance;
     font-variant-numeric: tabular-nums; padding: 4px 2px;
   }
   .game-result {
@@ -1357,9 +1364,11 @@
     filter: drop-shadow(0 15px 17px rgba(2,4,12,.62)) drop-shadow(0 0 13px rgba(251,191,36,.38)); }
   .mag-piece.vanishing { z-index: 7; }
   /* 旋轉圈：繞著手上磁石的一圈，手指沿圈滑動就旋轉；
-     圈上小把手標出目前方向，抓著它繞圈最直覺。 */
+     圈上小把手標出目前方向，抓著它繞圈最直覺。
+     圖層置於最上方：盤上磁石（4）、手上磁石（6）、消失中磁石（7）、
+     吸住光環與火花（8）都不能擋住圈與把手點。 */
   .mag-ring {
-    position: absolute; border-radius: 50%; pointer-events: none; z-index: 2;
+    position: absolute; border-radius: 50%; pointer-events: none; z-index: 20;
     border: 1.5px dashed rgba(251,191,36,.55);
     box-shadow: 0 0 0 1px rgba(0,0,0,.12), inset 0 0 22px rgba(251,191,36,.06);
     opacity: 0; transition: opacity .22s ease;
@@ -2101,7 +2110,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v34", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v35", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4219,8 +4228,9 @@
      底部按鍵面板不擴充：點「陪玩」先開選單，未解鎖顯示階段。
      小寶寶 猜星星（原本玩法不變）／少年 記憶大考驗／成年 磁力對決。
      三款都在全螢幕遊戲頁玩，寵在上方陪著反應；結算走同一套陪玩數值：
-     心情依表現增加、體力 -4、飽食 -5、成長增加、計一次陪玩記憶。
-     中途關閉遊戲頁＝先休息，不結算也不扣數值。 */
+     心情依表現增加、飽食 -5、成長增加、計一次陪玩記憶。
+     體力不以場扣：依實際遊玩時間即時扣（每分鐘約 1 點，不快），
+     玩越久耗越多；中途關閉遊戲頁不結算心情，但已玩的時間照扣。 */
   var STAGE_RANK = { egg: 0, baby: 1, teen: 2, adult: 3 };
   var PLAY_GAMES = [
     { key: "guess", name: "猜星星", desc: "星星藏在哪隻手？共 5 回合", need: "baby", needLabel: "小寶寶就能玩",
@@ -4263,21 +4273,65 @@
     else if (key === "memory") startMemory(false);
     else if (key === "magnet") startMagnet(false);
   }
-  /* 三款遊戲共用陪玩結算：心情依表現、體力 -4、飽食 -5、成長、記憶計次 */
+  /* 體力時間制：三款遊戲共用一支遊玩時鐘，開局啟動、結束（或中途
+     關閉）停止，依實際遊玩時間即時扣體力——每分鐘約 1 點、每秒
+     扣 1/60 點的小數，玩越久耗越多，不以場為單位、也不扣太快。
+     切到背景或裝置睡眠的時間不算遊玩（tick 跳太久只計上限），
+     體力扣到 0 為止、不中途趕人，玩完再睡覺補回來。 */
+  var PLAY_ENERGY_PER_MIN = 1;
+  var playClock = { active: false, lastAt: 0, drained: 0, timer: 0 };
+  function playClockTick() {
+    if (!playClock.active) return;
+    var now = Date.now();
+    if (document.hidden) { playClock.lastAt = now; return; }
+    var delta = Math.min(now - playClock.lastAt, 2500);
+    playClock.lastAt = now;
+    if (delta <= 0) return;
+    var before = S.energy;
+    var drain = Math.min(before, delta / 60000 * PLAY_ENERGY_PER_MIN);
+    if (drain <= 0) return;
+    S.energy = clamp(S.energy - drain, 0, 100);
+    playClock.drained += drain;
+    if (Math.floor(before) !== Math.floor(S.energy)) render();
+  }
+  function startPlayClock() {
+    stopPlayClock(); // 前一場若沒正常結束，先把已玩的時間結清
+    playClock = { active: true, lastAt: Date.now(), drained: 0,
+                  timer: setInterval(playClockTick, 1000) };
+  }
+  function stopPlayClock() {
+    if (!playClock.active) return 0;
+    playClockTick(); // 結清最後不足一秒的零頭
+    clearInterval(playClock.timer);
+    var drained = playClock.drained;
+    playClock = { active: false, lastAt: 0, drained: 0, timer: 0 };
+    if (drained > 0) { render(); saveSoon(); }
+    return drained;
+  }
+  /* 結算顯示的體力消耗：跟 say() 的 stats 格式一致（整數優先，
+     不足 1 點顯示一位小數，不秀 -0） */
+  function fmtPlayDrain(drained) {
+    var d = Math.round(-drained); // 與 say() 對負數的四捨五入一致（-0.5 顯示 -0.5、-1.5 顯示 -1）
+    if (d !== 0) return String(-d);
+    if (drained <= 0) return "0";
+    return "0." + Math.min(9, Math.max(1, Math.round(drained * 10)));
+  }
+  /* 三款遊戲共用陪玩結算：心情依表現、飽食 -5、成長、記憶計次；
+     體力已依遊玩時間即時扣完，這裡只彙總本場消耗顯示，不再扣一次 */
   var lastPlaySettle = null;
   function settlePlay(gain, growth, line) {
+    var drained = stopPlayClock();
     S.happy = clamp(S.happy + gain, 0, 100);
-    S.energy = clamp(S.energy - 4, 0, 100);
     S.hunger = clamp(S.hunger - 5, 0, 100);
     grow(growth);
     var playMem = memCount("play");
     var shown = memLine("play", playMem) || line;
-    var stats = [["心情", gain], ["體力", -4], ["飽食", -5]];
+    var stats = [["心情", gain], ["體力", -drained], ["飽食", -5]];
     say(shown, false, false, stats);
     if (playMem.milestone) fx("star", 8);
     afterAction();
     lastPlaySettle = { line: shown, stats: stats,
-      statsText: "心情 +" + gain + " · 體力 -4 · 飽食 -5" };
+      statsText: "心情 +" + gain + " · 體力 -" + fmtPlayDrain(drained) + " · 飽食 -5" };
     return lastPlaySettle;
   }
   /* 遊戲頁左上角的寵：跟平常閒置時完全同一套機制——
@@ -4455,6 +4509,7 @@
   /* ---------- 猜星星（小寶寶，原本玩法不變） ---------- */
   var game = { round: 0, wins: 0, answer: 0, busy: false, active: false };
   function startGuess() {
+    startPlayClock();
     game = { round: 0, wins: 0, answer: 0, busy: false, active: true };
     openSheet("gameSheet");
     petReact("guessPetImg", "guessPetLine", "happy",
@@ -4514,8 +4569,10 @@
     if (overlayGame === "magnet") magStop();
     if (overlayGame === "memory") mem.active = false;
     overlayGame = "";
-    if (abandoned && !overlaySettled)
+    if (abandoned && !overlaySettled) {
+      stopPlayClock(); // 中途離開不結算心情，但已玩的時間體力照扣
       say(S.name + " 先休息一下，下次再陪牠玩完。");
+    }
     else if (overlaySettled && lastPlaySettle)
       say(lastPlaySettle.line, false, false, lastPlaySettle.stats);
     render();
@@ -4637,6 +4694,7 @@
   function startMemory(replay) {
     if (!replay) openGameOverlay("memory", "記憶大考驗");
     else { $("gameResult").classList.remove("show"); overlaySettled = false; }
+    startPlayClock();
     mem = { active: true, moves: 0, matched: 0, flipped: [], lock: false, misses: 0 };
     var deck = [];
     memDeckFaces().forEach(function (f) { deck.push(f); deck.push(f); });
@@ -4860,6 +4918,7 @@
     magGen++;
     if (!replay) openGameOverlay("magnet", "磁力對決");
     else { $("gameResult").classList.remove("show"); overlaySettled = false; }
+    startPlayClock();
     mag = { placed: [], hands: { player: MAG_EACH, pet: MAG_EACH },
             turn: Math.random() < 0.5 ? "player" : "pet",
             busy: false, over: false, moves: 0, held: null, aiPiece: null, uid: 0,
@@ -6000,7 +6059,7 @@
   }
   document.querySelectorAll("[data-close]").forEach(function (b) {
     b.addEventListener("click", function () {
-      if ($("gameSheet").classList.contains("open")) game.active = false; // 猜星星中途關閉不結算
+      if ($("gameSheet").classList.contains("open")) { game.active = false; stopPlayClock(); } // 猜星星中途關閉不結算心情，已玩時間體力照扣
       closeSheets(); beep(550);
     });
   });
