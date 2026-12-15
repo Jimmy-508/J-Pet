@@ -1193,11 +1193,22 @@
     font-size: 13px; line-height: 1.45; font-weight: 900; color: var(--ink-soft); text-align: center; text-wrap: balance;
     font-variant-numeric: tabular-nums; padding: 4px 2px;
   }
+  /* 結算是覆蓋浮層（絕對定位的玻璃卡），不進排版流：出現時
+     記憶牌桌／磁力盤面尺寸全程不變，不會被擠小跳動。
+     記憶與磁力共用同一浮層，兩邊結算行為一致。 */
   .game-result {
-    flex: none; display: none; flex-direction: column; align-items: center; gap: 9px;
-    padding: 12px 4px 2px; text-align: center;
+    position: absolute; left: var(--pad); right: var(--pad);
+    bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 12; max-width: 430px; margin: 0 auto;
+    display: none; flex-direction: column; align-items: center; gap: 9px;
+    padding: 16px 16px 14px; text-align: center;
+    background: linear-gradient(180deg, var(--sheet-a), var(--sheet-b));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 45%, transparent);
+    border-radius: 24px;
+    box-shadow: 0 24px 50px rgba(5,0,25,.55), inset 0 1px 0 rgba(255,255,255,.25);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   }
-  .game-result.show { display: flex; }
+  .game-result.show { display: flex; animation: sheetin .28s ease; }
   .game-result .gr-text { font-size: 15px; font-weight: 900; text-wrap: balance; line-height: 1.5; }
   .game-result .gr-stats { font-size: 12px; font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
   .game-result .gr-btns { display: flex; gap: 10px; }
@@ -1413,7 +1424,7 @@
     .mem-inner { transition-duration: .01s; }
     .mem-face { transition-delay: 0s; }
     .game-petbar img.gp-bounce, .game-petbar img.gp-shake, .game-petbar img.gp-spin,
-    .mem-card.just-matched { animation: none; }
+    .mem-card.just-matched, .game-result.show { animation: none; }
     .mag-burst, .mag-spark { animation-duration: .01s; }
   }
 
@@ -2110,7 +2121,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v36", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
+  var APP_VERSION = "v37", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
