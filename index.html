@@ -1763,6 +1763,424 @@
     .msg { height: 56px; font-size: 12.5px; }
     .msg.long { font-size: 11.5px; }
   }
+  /* ---------- 教室模式（v44）：長按燈泡 7 秒的隱藏分頁 ----------
+     同一套系統：主題變數、顯示模式、寵圖、窩背景全部沿用，
+     只是寵的另一間房。圖示優先、文字最少、編輯藏在小圖示後，
+     像桌遊一樣一眼懂；標題列/分頁列固定高度，內容區自己捲，
+     切換分頁與狀態都不跳版。 */
+  /* 長按燈泡：光暈隨進度漸強（--hold 0→1 由 JS 寫入） */
+  .lamp .lamp-halo {
+    position: absolute; left: 50%; top: 46%; width: 54px; height: 54px;
+    transform: translate(-50%, -50%) scale(calc(.55 + var(--hold, 0) * 1.9));
+    border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(255,244,196,.95) 0%, rgba(255,214,110,.55) 42%, rgba(255,190,40,0) 72%);
+  }
+  .lamp.holding .lamp-halo { opacity: calc(.25 + var(--hold, 0) * .75); }
+  .lamp.holding svg {
+    filter: drop-shadow(0 0 calc(10px + var(--hold, 0) * 34px) rgba(255,214,64,.98))
+            drop-shadow(0 0 calc(24px + var(--hold, 0) * 70px) rgba(255,190,40,.75));
+    transform: scale(calc(1 + var(--hold, 0) * .22));
+  }
+  .lamp.holding .rays { opacity: 1; stroke: #fde68a; }
+  .lamp.holding .glass { fill: #fff3b0; }
+  /* 滿 7 秒：光芒綻放淡出，如開蛋的全亮轉場（光源在燈泡位置） */
+  .class-flash {
+    position: fixed; inset: 0; z-index: 59; pointer-events: none; opacity: 0;
+    background:
+      radial-gradient(46% 34% at calc(100% - 64px) 64px, #ffffff 0%, rgba(255,240,190,.96) 42%, rgba(255,214,110,0) 78%),
+      radial-gradient(90% 80% at 50% 46%, rgba(255,250,230,.98) 0%, rgba(255,240,190,.9) 55%, rgba(255,255,255,.96) 100%);
+  }
+  .class-flash.go { animation: classflash 1.15s ease-in-out forwards; }
+  @keyframes classflash { 0% { opacity: 0; } 30% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+
+  .classroom {
+    position: absolute; inset: 0; z-index: 36; display: none; flex-direction: column;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad)
+             calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background:
+      radial-gradient(90% 55% at 50% 26%, color-mix(in srgb, var(--screen-c) 55%, transparent), transparent 78%),
+      linear-gradient(180deg, var(--sheet-a), var(--sheet-b));
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    touch-action: pan-y; overflow: hidden;
+  }
+  .classroom.open { display: flex; animation: sheetin .25s ease; }
+  /* 窩背景沿用：有窩就鋪在教室底層，上面壓一層主題色薄紗保文字清楚 */
+  .cls-nest {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0;
+    background-size: cover; background-position: center bottom; background-repeat: no-repeat;
+    filter: blur(1.2px) saturate(.95) brightness(.96); transform: scale(1.04); transform-origin: 50% 100%;
+    transition: opacity .5s ease;
+  }
+  .classroom.has-nest .cls-nest { opacity: .5; }
+  .cls-veil {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .5s ease;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--sheet-a) 78%, transparent),
+      color-mix(in srgb, var(--sheet-b) 88%, transparent));
+  }
+  .classroom.has-nest .cls-veil { opacity: 1; }
+  .classroom > *:not(.cls-nest):not(.cls-veil):not(.cls-edit) { position: relative; z-index: 1; }
+  /* 標題列：返回（明顯）＋寵＋一句話，固定高度 */
+  .cls-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 64px; }
+  .cls-back {
+    flex: none; display: flex; align-items: center; gap: 5px; min-height: 46px; padding: 0 15px 0 11px;
+    border-radius: 999px; font-size: 14.5px; font-weight: 900; letter-spacing: .04em; color: #fff;
+    background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border: 1px solid rgba(255,255,255,.45); box-shadow: 0 5px 14px rgba(20,4,55,.45);
+    transition: transform .12s;
+  }
+  .cls-back:active { transform: scale(.94); }
+  .cls-back svg { width: 19px; height: 19px; }
+  .cls-petbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; }
+  .cls-petbar .gp-pet { width: 60px; height: 60px; }
+  .cls-petbar img {
+    width: 60px; height: 60px; object-fit: contain;
+    --stage-sx: 1; --stage-sy: 1; transform-origin: 50% 92%;
+    animation: bob 2.6s ease-in-out infinite;
+    filter: drop-shadow(0 7px 12px rgba(10,2,34,.45)); pointer-events: none; -webkit-user-drag: none;
+  }
+  .cls-petbar img.stage-baby { --stage-sx: 1.08; --stage-sy: .92; }
+  .cls-petbar img.stage-teen { --stage-sx: 1.03; --stage-sy: .98; }
+  .cls-petbar img.mood-happy { animation: moodhappy 1.5s ease-in-out infinite; }
+  .cls-petbar img.mood-sad { animation: moodsad 3.2s ease-in-out infinite; }
+  .cls-petbar img.mood-tired { animation: moodtired 3.8s ease-in-out infinite; }
+  .cls-petbar img.sleeping { animation: breathe 3.4s ease-in-out infinite; }
+  .cls-petbar img.gp-bounce { animation: gp-bounce .62s ease; }
+  .cls-petbar img.gp-shake { animation: gp-shake .5s ease; }
+  .cls-petbar img.gp-spin { animation: gp-spin .7s ease; }
+  .cls-line {
+    flex: 1; min-width: 0; font-size: 14px; font-weight: 900; line-height: 1.4; color: var(--msg-ink);
+    background: linear-gradient(180deg, var(--msg-a, var(--msg-b)), var(--msg-b));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    border-radius: 15px; padding: 8px 12px; position: relative;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px rgba(10,2,34,.35);
+    text-wrap: balance;
+  }
+  .cls-line::before {
+    content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px;
+    transform: translateY(-50%) rotate(45deg); background: var(--msg-b);
+    border-left: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+  }
+  /* 分頁列：6 格圖示＋短字，固定兩列高，切換不跳 */
+  .cls-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 8px 0 4px; }
+  .cls-tab {
+    min-height: 52px; border-radius: 16px; padding: 5px 2px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 13px; font-weight: 900; letter-spacing: .06em; color: var(--ink-soft);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 38%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .12s, background .2s, color .2s;
+  }
+  .cls-tab svg { width: 22px; height: 22px; }
+  .cls-tab:active { transform: scale(.95); }
+  .cls-tab.selected {
+    color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border-color: rgba(255,255,255,.5); box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  :root[data-mode="light"] .cls-tab {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, rgba(255,255,255,.6)), color-mix(in srgb, var(--accent) 7%, rgba(255,255,255,.4)));
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--ink);
+  }
+  :root[data-mode="light"] .cls-tab.selected { color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); }
+  /* 內容區：自己捲，標題/分頁不動 */
+  .cls-body { flex: 1; min-height: 0; position: relative; }
+  .cls-pane {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; padding: 8px 2px 6px; touch-action: pan-y;
+  }
+  .cls-pane::-webkit-scrollbar { display: none; }
+  .cls-pane.on { display: flex; }
+  #pane-clock { justify-content: center; }
+  .cls-pane input, .cls-pane textarea, .cls-edit input, .cls-edit textarea {
+    user-select: text; -webkit-user-select: text;
+  }
+  /* 通用小圖示鈕（編輯/設定藏在這裡） */
+  .cls-iconbtn {
+    flex: none; width: 46px; height: 46px; border-radius: 15px;
+    display: flex; align-items: center; justify-content: center; color: var(--ink-soft);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 9%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s, color .2s, background .2s;
+  }
+  .cls-iconbtn svg { width: 22px; height: 22px; }
+  .cls-iconbtn:active { transform: scale(.92); }
+  .cls-iconbtn.on { color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); border-color: rgba(255,255,255,.5); }
+  :root[data-mode="light"] .cls-iconbtn { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+  :root[data-mode="light"] .cls-iconbtn.on { color: #fff; }
+  .cls-toolbar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 50px; }
+  .cls-toolbar .spacer { flex: 1; }
+  .cls-chipbtn {
+    display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 16px;
+    border-radius: 15px; font-size: 14px; font-weight: 900; letter-spacing: .05em; color: #fff;
+    background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border: 1px solid rgba(255,255,255,.45); box-shadow: 0 5px 14px rgba(20,4,55,.4);
+    transition: transform .12s;
+  }
+  .cls-chipbtn svg { width: 20px; height: 20px; }
+  .cls-chipbtn:active { transform: scale(.94); }
+  .cls-chipbtn.ghost {
+    color: var(--ink-soft); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
+    border-color: color-mix(in srgb, var(--accent-soft) 42%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  :root[data-mode="light"] .cls-chipbtn.ghost { color: var(--ink); }
+  .cls-status {
+    flex: none; min-height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 13.5px; font-weight: 900; color: var(--ink-soft); text-align: center; text-wrap: balance;
+    font-variant-numeric: tabular-nums; padding: 2px 4px;
+  }
+  /* 抽籤：牌桌。卡背＝記憶大考驗同款雕刻紋＋寵表情，翻牌抽號碼 */
+  .draw-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    gap: 8px; padding: 4px 2px 8px; width: 100%; max-width: 600px; margin: 0 auto;
+  }
+  .draw-card { aspect-ratio: 3 / 4; }
+  .draw-card .mem-back .mb-art { position: absolute; inset: 6% 6%; width: auto; max-width: none; opacity: .8; }
+  .draw-card .mem-back .mb-art svg { width: 100%; height: 100%; }
+  .draw-back-pet {
+    position: relative; z-index: 2; width: 64%; max-height: 64%; object-fit: contain;
+    filter: drop-shadow(0 4px 7px rgba(0,0,0,.5)); pointer-events: none; -webkit-user-drag: none;
+  }
+  .draw-card.flipped { cursor: default; }
+  .draw-front-num {
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-weight: 800;
+    font-size: clamp(26px, 7.5vw, 36px); line-height: 1; color: #2b3350;
+    font-variant-numeric: tabular-nums;
+  }
+  .draw-front-unit { font-size: 12px; font-weight: 900; color: #7a8199; margin-top: 3px; letter-spacing: .2em; }
+  .draw-card.flipped .mem-front {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px rgba(251,191,36,.55), 0 10px 22px rgba(245,158,11,.4), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  .draw-card.just-drawn { animation: mem-pop .5s ease; z-index: 2; }
+  .draw-card.shuffling .mem-inner { animation: draw-shuffle .55s ease; }
+  @keyframes draw-shuffle {
+    0% { transform: translate(0,0) rotate(0); }
+    30% { transform: translate(var(--shx, 6px), -7px) rotate(var(--shr, 5deg)); }
+    65% { transform: translate(calc(var(--shx, 6px) * -0.7), 3px) rotate(calc(var(--shr, 5deg) * -0.8)); }
+    100% { transform: translate(0,0) rotate(0); }
+  }
+  .drawn-row {
+    flex: none; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 5px; padding: 2px 2px 6px;
+  }
+  .drawn-row .d-chip {
+    min-width: 30px; height: 28px; padding: 0 8px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; color: #7c4a03;
+    background: linear-gradient(180deg, #fde68a, #fbbf24); border: 1px solid rgba(255,255,255,.65);
+    box-shadow: 0 3px 8px rgba(245,158,11,.4);
+  }
+  .drawn-row .d-none { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+  /* 時間 / 倒數：大數字＋寵跑量條 */
+  .cls-bigtime {
+    flex: none; text-align: center; font-family: "Orbitron", "Noto Sans TC", sans-serif; font-weight: 800;
+    font-size: clamp(54px, 17vw, 92px); line-height: 1.12; letter-spacing: .02em;
+    font-variant-numeric: tabular-nums; color: var(--ink);
+    text-shadow: 0 3px 18px color-mix(in srgb, var(--accent) 55%, transparent);
+    padding-top: 6px;
+  }
+  .cls-bigtime.done { color: #fbbf24; animation: cls-done .5s ease 4; }
+  @keyframes cls-done { 0%,100% { transform: scale(1); } 40% { transform: scale(1.06); } }
+  .cls-dateline {
+    flex: none; text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .14em;
+    color: var(--ink-soft); min-height: 24px;
+  }
+  .runbar-zone { flex: none; padding: 10px 6px 2px; }
+  .runbar-lab {
+    display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 900;
+    letter-spacing: .1em; color: var(--ink-muted); padding: 0 2px 2px; font-variant-numeric: tabular-nums;
+  }
+  .runbar { position: relative; height: 52px; }
+  .runbar .track {
+    position: absolute; left: 0; right: 0; bottom: 4px; height: 13px; border-radius: 99px;
+    background: color-mix(in srgb, var(--bg-a) 62%, transparent);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.5); overflow: hidden;
+  }
+  :root[data-mode="light"] .runbar .track {
+    background: color-mix(in srgb, var(--accent) 16%, rgba(255,255,255,.6));
+    box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .runbar .fill {
+    display: block; height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--bar-a), var(--bar-b));
+  }
+  .runbar .runner {
+    position: absolute; bottom: 12px; left: 0%; width: 46px; height: 46px; object-fit: contain;
+    transform: translateX(-50%); pointer-events: none; -webkit-user-drag: none;
+    filter: drop-shadow(0 5px 7px rgba(10,2,34,.45));
+    animation: cls-run .36s ease-in-out infinite alternate;
+  }
+  @keyframes cls-run {
+    from { transform: translateX(-50%) translateY(0) rotate(-4deg); }
+    to { transform: translateX(-50%) translateY(-6px) rotate(4deg); }
+  }
+  .runbar.resting .runner { animation: bob 2.6s ease-in-out infinite; }
+  /* 倒數快捷分鐘：一點就開始 */
+  .timer-presets { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 2px 4px; }
+  .timer-preset {
+    min-height: 56px; border-radius: 17px; font-family: "Orbitron", "Noto Sans TC", sans-serif;
+    font-size: 19px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4); transition: transform .12s, background .2s, color .2s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.15;
+  }
+  .timer-preset small { font-family: "Noto Sans TC", sans-serif; font-size: 11px; font-weight: 900; color: var(--ink-muted); letter-spacing: .2em; }
+  .timer-preset:active { transform: scale(.93); }
+  .timer-preset.selected { color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); border-color: rgba(255,255,255,.5); }
+  .timer-preset.selected small { color: rgba(255,255,255,.85); }
+  :root[data-mode="light"] .timer-preset { border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+  .timer-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 6px; }
+  .timer-main {
+    width: 78px; height: 78px; border-radius: 50%; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
+    border: 1.5px solid rgba(255,255,255,.55);
+    box-shadow: 0 9px 22px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.5);
+    transition: transform .12s;
+  }
+  .timer-main svg { width: 34px; height: 34px; }
+  .timer-main:active { transform: scale(.92); }
+  .timer-side {
+    width: 56px; height: 56px; border-radius: 50%; color: var(--ink-soft);
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 9%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s;
+  }
+  .timer-side svg { width: 25px; height: 25px; }
+  .timer-side:active { transform: scale(.92); }
+  :root[data-mode="light"] .timer-side { color: var(--ink); }
+  /* 考程 / 功課：大字表格，鉛筆切編輯（列高固定，顯示/編輯不跳） */
+  .cls-table-head {
+    flex: none; display: grid; gap: 7px; padding: 4px 8px 5px;
+    font-size: 11.5px; font-weight: 900; letter-spacing: .14em; color: var(--ink-muted);
+  }
+  .exam-head, .exam-row { grid-template-columns: 62px 118px minmax(0, 1fr) 36px; }
+  .hw-head, .hw-row { grid-template-columns: 82px minmax(0, 1fr) 36px; }
+  .cls-row {
+    flex: none; display: grid; gap: 7px; align-items: center; min-height: 58px;
+    padding: 5px 8px; margin-bottom: 7px; border-radius: 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 15%, transparent), color-mix(in srgb, var(--accent) 7%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 34%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  :root[data-mode="light"] .cls-row {
+    background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.5));
+    border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .cls-row.now {
+    border-color: #fbbf24; box-shadow: 0 0 0 1.5px rgba(251,191,36,.6), 0 8px 20px rgba(245,158,11,.35);
+  }
+  .cls-cell { min-width: 0; font-size: 16.5px; font-weight: 900; color: var(--ink); overflow-wrap: anywhere; line-height: 1.3; }
+  .cls-cell.time { font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .cls-cell.subject { font-size: 19px; letter-spacing: .04em; }
+  .cls-cell.empty { color: var(--ink-muted); font-weight: 700; }
+  .cls-row input {
+    display: none; width: 100%; min-width: 0; height: 46px; border-radius: 12px; padding: 0 9px;
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    background: rgba(255,255,255,.12); color: var(--ink);
+    font: inherit; font-size: 16px; font-weight: 800;
+  }
+  :root[data-mode="light"] .cls-row input { background: rgba(255,255,255,.8); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+  .cls-row input::placeholder { color: var(--ink-muted); font-weight: 700; }
+  .cls-pane.editing .cls-row input { display: block; }
+  .cls-pane.editing .cls-row .cls-cell { display: none; }
+  .cls-del {
+    display: none; width: 36px; height: 46px; border-radius: 12px; color: #fda4af;
+    align-items: center; justify-content: center;
+    background: rgba(244,63,94,.14); border: 1px solid rgba(251,113,133,.4);
+  }
+  .cls-del svg { width: 18px; height: 18px; }
+  .cls-pane.editing .cls-del { display: flex; }
+  .cls-add {
+    flex: none; display: none; align-items: center; justify-content: center; gap: 6px;
+    min-height: 52px; border-radius: 16px; font-size: 15px; font-weight: 900; letter-spacing: .06em;
+    color: var(--ink-soft); border: 1.5px dashed color-mix(in srgb, var(--accent-soft) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent); transition: transform .12s;
+  }
+  .cls-add svg { width: 20px; height: 20px; }
+  .cls-add:active { transform: scale(.97); }
+  .cls-pane.editing .cls-add { display: flex; }
+  /* 導師的話：大字呈現 */
+  .note-stage {
+    flex: 1; min-height: 180px; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 14px 10px;
+  }
+  .note-text {
+    font-size: clamp(27px, 7.6vw, 44px); font-weight: 900; line-height: 1.55; letter-spacing: .03em;
+    color: var(--ink); text-wrap: balance; white-space: pre-wrap; overflow-wrap: anywhere;
+    text-shadow: 0 3px 16px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .note-text.empty { color: var(--ink-muted); font-size: clamp(19px, 5.4vw, 26px); text-shadow: none; }
+  /* 編輯浮層（抽籤設定 / 自訂倒數 / 導師的話）：蓋在內容上，不推擠版面 */
+  .cls-edit {
+    position: absolute; left: var(--pad); right: var(--pad);
+    bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 5; display: none; flex-direction: column; gap: 10px;
+    max-height: calc(100% - 150px); overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: none; touch-action: pan-y;
+    background: linear-gradient(180deg, var(--sheet-a), var(--sheet-b));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 45%, transparent); border-radius: 24px;
+    padding: 16px; box-shadow: 0 24px 50px rgba(5,0,25,.65), inset 0 1px 0 rgba(255,255,255,.25);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .cls-edit::-webkit-scrollbar { display: none; }
+  .cls-edit.open { display: flex; animation: sheetin .25s ease; }
+  .cls-edit h4 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: .05em; }
+  .cls-edit .edit-lab { font-size: 12px; font-weight: 900; letter-spacing: .12em; color: var(--ink-muted); }
+  .cls-edit .range-row { display: flex; align-items: center; gap: 8px; }
+  .cls-edit .range-row input[type="number"] {
+    flex: 1; min-width: 0; height: 52px; border-radius: 14px; padding: 0 10px; text-align: center;
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    background: rgba(255,255,255,.12); color: var(--ink);
+    font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 20px; font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  :root[data-mode="light"] .cls-edit .range-row input[type="number"] { background: rgba(255,255,255,.8); }
+  .cls-edit .range-row .tilde { font-size: 18px; font-weight: 900; color: var(--ink-muted); }
+  .cls-edit .range-row .unit { font-size: 14px; font-weight: 900; color: var(--ink-soft); }
+  .absent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; }
+  .absent-chip {
+    min-height: 46px; border-radius: 13px; font-size: 16px; font-weight: 900; color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 9%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: transform .1s, opacity .15s;
+    position: relative;
+  }
+  .absent-chip:active { transform: scale(.92); }
+  .absent-chip.absent {
+    opacity: .45; color: var(--ink-muted); text-decoration: line-through 2px;
+    background: rgba(120,120,140,.16); border-color: color-mix(in srgb, var(--ink-muted) 45%, transparent);
+    box-shadow: none;
+  }
+  :root[data-mode="light"] .absent-chip { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .cls-edit textarea {
+    width: 100%; min-height: 120px; border-radius: 16px; padding: 13px 14px; resize: none;
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 50%, transparent);
+    background: rgba(255,255,255,.12); color: var(--ink);
+    font: inherit; font-size: 17px; font-weight: 800; line-height: 1.6;
+  }
+  :root[data-mode="light"] .cls-edit textarea { background: rgba(255,255,255,.85); }
+  .cls-edit textarea::placeholder { color: var(--ink-muted); }
+  .cls-edit .done-row { display: flex; gap: 10px; }
+  .cls-edit .done-row .btn { flex: 1; min-height: 50px; font-size: 15px; border-radius: 16px; }
+  @media (max-height: 640px) {
+    .cls-head { min-height: 56px; }
+    .cls-petbar .gp-pet, .cls-petbar img { width: 50px; height: 50px; }
+    .cls-tab { min-height: 46px; }
+    .cls-tab svg { width: 19px; height: 19px; }
+    .cls-bigtime { font-size: clamp(46px, 15vw, 72px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .class-flash.go { animation-duration: .4s; }
+    .runbar .runner, .draw-card.shuffling .mem-inner, .cls-bigtime.done { animation: none; }
+    .draw-card .mem-inner { transition-duration: .01s; }
+  }
   @media (prefers-reduced-motion: reduce) {
     #petImg, .egg, .zzz span, .call-badge { animation: none !important; }
     .egg .shell-top, .egg .shell-bottom, .egg .hatch-glow, .egg .cracks path { transition: none !important; }
@@ -1790,6 +2208,7 @@
     <div class="nest-veil" aria-hidden="true"></div>
     <canvas class="starfield" id="starfield" aria-hidden="true"></canvas>
     <button class="lamp on" id="lampBtn" aria-label="關燈，讓寵物睡覺" aria-pressed="false">
+      <span class="lamp-halo" aria-hidden="true"></span>
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <g class="rays"><path d="M24 1.5v4.5M8.5 7l3.2 3.2M39.5 7l-3.2 3.2M3.5 19.5H8M44.5 19.5H40"/></g>
         <path class="glass" d="M24 8a11 11 0 0 1 6.6 19.9c-1.2 1-1.9 2-2 3.1h-9.2c-.1-1.1-.8-2.1-2-3.1A11 11 0 0 1 24 8z"/>
@@ -2161,6 +2580,161 @@
     </div>
   </div>
 
+  <!-- 教室模式：長按燈泡 7 秒進入的隱藏分頁。主題/顯示模式/寵/窩
+       全部沿用同一套設定；圖示優先，編輯藏在小圖示後。 -->
+  <div class="classroom" id="classroom" role="dialog" aria-label="教室模式">
+    <div class="cls-nest" id="clsNest" aria-hidden="true"></div>
+    <div class="cls-veil" aria-hidden="true"></div>
+    <div class="cls-head">
+      <button class="cls-back" id="clsBack" aria-label="回寵物主畫面">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>
+        回寵物
+      </button>
+      <div class="cls-petbar">
+        <span class="gp-pet"><img id="classPetImg" alt="" draggable="false"><span class="gp-moodfx" aria-hidden="true"></span><span class="gp-fx" aria-hidden="true"></span></span>
+        <div class="cls-line" id="classPetLine">教室模式！</div>
+      </div>
+    </div>
+    <nav class="cls-tabs" id="clsTabs" aria-label="教室工具">
+      <button class="cls-tab selected" data-pane="draw" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="18" rx="2.5"/><path d="M7 17.5H5.5A1.5 1.5 0 0 1 4 16V6.5A1.5 1.5 0 0 1 5.5 5H7"/><path d="M10.5 9.5 13.5 12l3-2.5"/></svg>
+        抽籤
+      </button>
+      <button class="cls-tab" data-pane="clock" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+        時間
+      </button>
+      <button class="cls-tab" data-pane="timer" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5M12 2.5V6"/><circle cx="12" cy="14" r="7.5"/><path d="M12 10.5V14l2.5 1.8"/></svg>
+        倒數
+      </button>
+      <button class="cls-tab" data-pane="exam" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="4" rx="1.2"/><path d="M9 12h6M9 16h4"/></svg>
+        考程表
+      </button>
+      <button class="cls-tab" data-pane="homework" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2.5H6.5A2.5 2.5 0 0 0 4 5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+        功課表
+      </button>
+      <button class="cls-tab" data-pane="note" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>
+        導師的話
+      </button>
+    </nav>
+    <div class="cls-body">
+      <!-- 抽籤 -->
+      <section class="cls-pane on" id="pane-draw" aria-label="抽籤">
+        <div class="cls-toolbar">
+          <button class="cls-chipbtn" id="drawShuffle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3.5h4.5V8M4 20 20.5 3.5M20.5 16v4.5H16M14.5 14.5l6 6M4 4l5 5"/></svg>
+            洗牌
+          </button>
+          <button class="cls-chipbtn ghost" id="drawReset">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/></svg>
+            重置
+          </button>
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="drawSettingsBtn" aria-label="抽籤設定：號碼範圍與缺席">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
+          </button>
+        </div>
+        <div class="cls-status" id="drawStatus"></div>
+        <div class="draw-grid" id="drawGrid" aria-label="抽籤牌桌，點一張牌翻開"></div>
+        <div class="drawn-row" id="drawnRow" aria-label="已抽出的號碼"></div>
+      </section>
+      <!-- 現在時間 -->
+      <section class="cls-pane" id="pane-clock" aria-label="現在時間">
+        <div class="cls-bigtime" id="clockTime">--:--:--</div>
+        <div class="cls-dateline" id="clockDate"></div>
+        <div class="runbar-zone">
+          <div class="runbar-lab"><span>這一分鐘</span><span id="clockMinLab"></span></div>
+          <div class="runbar" id="clockRunbar">
+            <img class="runner" id="clockRunner" alt="" draggable="false">
+            <span class="track"><i class="fill" id="clockMinFill"></i></span>
+          </div>
+          <div class="runbar-lab"><span>這一小時</span><span id="clockHourLab"></span></div>
+          <div class="runbar resting" style="height:30px">
+            <span class="track"><i class="fill" id="clockHourFill"></i></span>
+          </div>
+        </div>
+      </section>
+      <!-- 倒數計時 -->
+      <section class="cls-pane" id="pane-timer" aria-label="倒數計時">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="timerSettingsBtn" aria-label="自訂倒數時間">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
+          </button>
+        </div>
+        <div class="cls-bigtime" id="timerTime">5:00</div>
+        <div class="runbar-zone">
+          <div class="runbar" id="timerRunbar">
+            <img class="runner" id="timerRunner" alt="" draggable="false">
+            <span class="track"><i class="fill" id="timerFill"></i></span>
+          </div>
+        </div>
+        <div class="timer-presets" id="timerPresets" aria-label="快速倒數，點了就開始"></div>
+        <div class="timer-controls">
+          <button class="timer-side" id="timerResetBtn" aria-label="倒數重置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/></svg>
+          </button>
+          <button class="timer-main" id="timerMainBtn" aria-label="開始倒數"></button>
+          <span style="width:56px" aria-hidden="true"></span>
+        </div>
+      </section>
+      <!-- 考程表 -->
+      <section class="cls-pane" id="pane-exam" aria-label="考程表">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="examEditBtn" aria-label="編輯考程表" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
+          </button>
+        </div>
+        <div class="cls-table-head exam-head" aria-hidden="true"><span>節次</span><span>時間</span><span>科目</span><span></span></div>
+        <div id="examRows"></div>
+        <button class="cls-add" id="examAdd">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          新增一節
+        </button>
+      </section>
+      <!-- 功課表 -->
+      <section class="cls-pane" id="pane-homework" aria-label="功課表">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="hwEditBtn" aria-label="編輯功課表" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
+          </button>
+        </div>
+        <div class="cls-table-head hw-head" aria-hidden="true"><span>科目</span><span>功課</span><span></span></div>
+        <div id="hwRows"></div>
+        <button class="cls-add" id="hwAdd">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          新增一項
+        </button>
+      </section>
+      <!-- 導師的話 -->
+      <section class="cls-pane" id="pane-note" aria-label="導師的話">
+        <div class="cls-toolbar">
+          <span class="spacer"></span>
+          <button class="cls-iconbtn" id="noteEditBtn" aria-label="編輯導師的話">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
+          </button>
+        </div>
+        <div class="note-stage"><div class="note-text empty" id="noteText"></div></div>
+      </section>
+    </div>
+    <!-- 編輯浮層：內容依工具切換 -->
+    <div class="cls-edit" id="clsEdit" role="dialog" aria-label="編輯">
+      <h4 id="clsEditTitle">設定</h4>
+      <div id="clsEditBody"></div>
+      <div class="done-row">
+        <button class="btn ghost" id="clsEditCancel">取消</button>
+        <button class="btn" id="clsEditDone">完成</button>
+      </div>
+    </div>
+  </div>
+  <div class="class-flash" id="classFlash" aria-hidden="true"></div>
+
   <div class="hatch-flash" id="hatchFlash" aria-hidden="true"></div>
 
   <div class="celebrate" id="celebrate">
@@ -2174,7 +2748,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v43", APP_UPDATED = "2026-12-15"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v44", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -2207,7 +2781,23 @@
       // 記憶（第一期）：互動次數、一起來的日子、第一次、已慶祝的紀念日。
       // 只影響台詞與特效，不動任何玩法數值；舊存檔自動補上，不重置。
       mem: { pat: 0, feed: 0, play: 0, gym: 0, photo: 0, sleepPat: 0,
-             days: [], firsts: {}, anniv: 0, lastRareAt: 0 }
+             days: [], firsts: {}, anniv: 0, lastRareAt: 0 },
+      // 教室模式（v44）：跟寵住在同一個班，資料跟存檔一起記在這台裝置。
+      // 抽籤範圍/缺席/已抽、倒數預設、考程表、功課表、導師的話。
+      classroom: {
+        draw: { from: 1, to: 30, absent: [], drawn: [] },
+        timer: { min: 5, sec: 0 },
+        exam: [
+          { period: "第一節", time: "", subject: "" },
+          { period: "第二節", time: "", subject: "" },
+          { period: "第三節", time: "", subject: "" },
+          { period: "第四節", time: "", subject: "" }
+        ],
+        homework: [
+          { subject: "", task: "" }, { subject: "", task: "" }, { subject: "", task: "" }
+        ],
+        note: ""
+      }
     };
   }
   var S = freshState();
@@ -2282,6 +2872,44 @@
     by: clamp(S.nestView.by, -0.5, 1.6),
     ar: typeof S.nestView.ar === "number" && isFinite(S.nestView.ar) && S.nestView.ar > 0 ? S.nestView.ar : 0
   };
+  // 教室模式欄位消毒：舊存檔沒有 classroom 就用 freshState 的預設補上，
+  // 其他欄位完全不動；壞掉的列/號碼一律丟掉，不讓教室頁秀出怪資料
+  (function sanitizeClassroom() {
+    var C = S.classroom;
+    if (!C || typeof C !== "object" || Array.isArray(C)) C = S.classroom = freshState().classroom;
+    var num = function (v, lo, hi, dflt) {
+      v = typeof v === "number" && isFinite(v) ? Math.floor(v) : dflt;
+      return clamp(v, lo, hi);
+    };
+    var intList = function (a) {
+      var seen = {}, out = [];
+      (Array.isArray(a) ? a : []).forEach(function (n) {
+        n = typeof n === "number" && isFinite(n) ? Math.floor(n) : NaN;
+        if (n >= 1 && n <= 99 && !seen[n]) { seen[n] = 1; out.push(n); }
+      });
+      return out.sort(function (x, y) { return x - y; });
+    };
+    var str = function (v, max) { return typeof v === "string" ? v.slice(0, max) : ""; };
+    if (!C.draw || typeof C.draw !== "object") C.draw = { from: 1, to: 30, absent: [], drawn: [] };
+    C.draw.from = num(C.draw.from, 1, 99, 1);
+    C.draw.to = num(C.draw.to, C.draw.from, Math.min(99, C.draw.from + 59), Math.min(99, C.draw.from + 29));
+    C.draw.absent = intList(C.draw.absent).filter(function (n) { return n >= C.draw.from && n <= C.draw.to; });
+    C.draw.drawn = intList(C.draw.drawn).filter(function (n) {
+      return n >= C.draw.from && n <= C.draw.to && C.draw.absent.indexOf(n) < 0;
+    });
+    if (!C.timer || typeof C.timer !== "object") C.timer = { min: 5, sec: 0 };
+    C.timer.min = num(C.timer.min, 0, 180, 5);
+    C.timer.sec = num(C.timer.sec, 0, 59, 0);
+    C.exam = (Array.isArray(C.exam) ? C.exam : []).slice(0, 12).map(function (r) {
+      r = r && typeof r === "object" ? r : {};
+      return { period: str(r.period, 12), time: str(r.time, 24), subject: str(r.subject, 24) };
+    });
+    C.homework = (Array.isArray(C.homework) ? C.homework : []).slice(0, 12).map(function (r) {
+      r = r && typeof r === "object" ? r : {};
+      return { subject: str(r.subject, 16), task: str(r.task, 80) };
+    });
+    C.note = str(C.note, 600);
+  })();
   // 預設寵定案 Jolly：舊存檔還是預設名 Aether 且沒上傳自訂圖/表情包者，名字跟著換 Jolly；
   // 已改名或已上傳自己的 Muse 圖者完全不受影響。
   if (S.name === "Aether" && !S.custom && !S.img && !Object.keys(S.faces).length) S.name = "Jolly";
@@ -3157,6 +3785,8 @@
     renderPoops();
     renderFlies();
     renderActions();
+    // 教室模式開著時，寵圖/窩跟舞台即時同步（同一套系統）
+    if (typeof clsState !== "undefined" && clsState.open) syncClassroomChrome();
   }
   // 天使疊加對齊：翅膀寬約寵圖 1.6 倍、貼在背後上半部；光環置於頭頂。
   // 寵圖尺寸隨階段/視窗變，render、圖片載入、視窗縮放時都重新對齊。
@@ -4350,7 +4980,7 @@
   }
   $("screen").addEventListener("pointerup", endStroke);
   $("screen").addEventListener("pointercancel", endStroke);
-  $("lampBtn").addEventListener("click", function () { doAction("sleep"); });
+  // 燈泡點按開關燈／長按 7 秒進教室模式：判定在教室模式模組（檔案後段）
   $("screen").addEventListener("dragstart", function (e) { e.preventDefault(); });
   $("screen").addEventListener("contextmenu", function (e) { e.preventDefault(); });
   $("petImg").addEventListener("keydown", function (e) {
@@ -6381,6 +7011,621 @@
     showGameResult(line, settle);
   }
 
+  /* ---------- 教室模式（v44）----------
+     入口：燈泡點按仍開關燈，長按滿 7 秒光芒綻放進教室分頁；
+     提早放開（超過點按門檻）取消且不觸發開關燈。
+     同一套系統：主題/顯示模式走全域 CSS 變數，寵圖/表情/窩背景
+     跟舞台即時同步；資料存 S.classroom，跟存檔一起記住這個班。
+     操作原則：圖示優先、一步到位，編輯藏在小圖示後的浮層。 */
+  var clsState = {
+    open: false, pane: "draw", deck: [], editKind: "", editApply: null,
+    appliedNest: undefined, lastExamMinute: -1,
+    timer: { durationMs: 0, remainMs: 0, endAt: 0, running: false, done: false }
+  };
+  var CLS_LINES = {
+    draw: "點一張牌！", clock: "陪你看時間。", timer: "點分鐘就開始。",
+    exam: "今天的考程。", homework: "今天的功課。", note: "導師的話。"
+  };
+  function clsPetSrc(mood) {
+    return moodFace(mood) || defaultFace(mood) || userBaseImage() || DEFAULT_FACES[mood] || DEFAULT_FACES.normal;
+  }
+  function syncClassroomChrome() {
+    if (clsState.appliedNest !== S.nest) {
+      clsState.appliedNest = S.nest;
+      $("classroom").classList.toggle("has-nest", !!S.nest);
+      $("clsNest").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
+    }
+    applyGamePetMood($("classPetImg"), S.dead ? "angel" : currentMood());
+    var runner = clsPetSrc("exercise");
+    ["clockRunner", "timerRunner"].forEach(function (id) {
+      var im = $(id);
+      if (im.getAttribute("src") !== runner) im.src = runner;
+    });
+    var back = clsPetSrc("happy");
+    document.querySelectorAll(".draw-back-pet").forEach(function (im) {
+      if (im.getAttribute("src") !== back) im.src = back;
+    });
+  }
+  function clsReact(mood, line, anim) { petReact("classPetImg", "classPetLine", mood, line, anim); }
+  function openClassroom() {
+    closeSheets();
+    clsState.open = true;
+    $("classroom").classList.add("open");
+    syncClassroomChrome();
+    buildDrawDeck(false);
+    renderExamRows(); renderHwRows(); renderNote(); renderTimerUI();
+    switchClsPane(clsState.pane, true);
+    clsReact(S.sleeping ? "sleep" : "happy",
+      S.sleeping ? S.name + " 睡著了，工具照常陪你。" : "教室模式！今天上什麼課？", "gp-bounce");
+    tickClassroom();
+  }
+  function closeClassroom() {
+    clsState.open = false;
+    closeClsEdit();
+    $("classroom").classList.remove("open");
+    beep(660, 0.08);
+    render();
+  }
+  function switchClsPane(name, keepLine) {
+    clsState.pane = name;
+    document.querySelectorAll(".cls-tab").forEach(function (b) {
+      var on = b.getAttribute("data-pane") === name;
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    ["draw", "clock", "timer", "exam", "homework", "note"].forEach(function (p) {
+      $("pane-" + p).classList.toggle("on", p === name);
+    });
+    if (!keepLine) clsReact(S.sleeping ? "sleep" : "normal", CLS_LINES[name]);
+    tickClassroom();
+  }
+  document.querySelectorAll(".cls-tab").forEach(function (b) {
+    b.addEventListener("click", function () { beep(990, 0.06); switchClsPane(b.getAttribute("data-pane")); });
+  });
+  $("clsBack").addEventListener("click", closeClassroom);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !clsState.open) return;
+    if ($("clsEdit").classList.contains("open")) closeClsEdit();
+    else closeClassroom();
+  });
+
+  /* ----- 抽籤：翻牌抽號碼，缺席不進牌堆，抽過不重複 ----- */
+  function drawPool() {
+    var d = S.classroom.draw, pool = [];
+    for (var n = d.from; n <= d.to; n++) if (d.absent.indexOf(n) < 0) pool.push(n);
+    return pool;
+  }
+  function buildDrawDeck(shuffleAnim) {
+    clsState.deck = shuffleArr(drawPool().slice());
+    renderDrawGrid(shuffleAnim);
+  }
+  function renderDrawGrid(shuffleAnim) {
+    var grid = $("drawGrid");
+    grid.innerHTML = "";
+    var backSrc = clsPetSrc("happy");
+    clsState.deck.forEach(function (n) {
+      var drawn = S.classroom.draw.drawn.indexOf(n) >= 0;
+      var card = document.createElement("button");
+      card.className = "mem-card draw-card" + (drawn ? " flipped" : "") + (shuffleAnim ? " shuffling" : "");
+      card.dataset.num = n;
+      card.setAttribute("aria-label", drawn ? n + " 號，已抽出" : "翻牌抽籤");
+      if (shuffleAnim) {
+        card.style.setProperty("--shx", (Math.random() * 16 - 8).toFixed(1) + "px");
+        card.style.setProperty("--shr", (Math.random() * 12 - 6).toFixed(1) + "deg");
+      }
+      card.innerHTML =
+        '<span class="mem-inner">' +
+        '<span class="mem-face mem-back"><span class="mb-art">' + MEM_BACK_ART + "</span>" +
+        '<img class="draw-back-pet" alt="" draggable="false"></span>' +
+        '<span class="mem-face mem-front"><span class="draw-front-num">' + n + "</span>" +
+        '<span class="draw-front-unit">號</span></span></span>';
+      card.querySelector(".draw-back-pet").src = backSrc;
+      card.addEventListener("click", function () { flipDrawCard(n, card); });
+      grid.appendChild(card);
+    });
+    updateDrawStatus();
+  }
+  function updateDrawStatus() {
+    var d = S.classroom.draw;
+    var remain = drawPool().length - d.drawn.length;
+    $("drawStatus").textContent = drawPool().length === 0
+      ? "全班都缺席？點右上角調整。"
+      : remain > 0
+        ? "還剩 " + remain + " 張" + (d.absent.length ? " · 缺席 " + d.absent.length + " 人" : "")
+        : "全部抽完了！按重置再來一輪。";
+    var row = $("drawnRow");
+    row.innerHTML = "";
+    if (!d.drawn.length) {
+      var none = document.createElement("span");
+      none.className = "d-none"; none.textContent = "—";
+      row.appendChild(none);
+    } else {
+      d.drawn.forEach(function (n) {
+        var chip = document.createElement("span");
+        chip.className = "d-chip"; chip.textContent = n;
+        row.appendChild(chip);
+      });
+    }
+  }
+  function flipDrawCard(n, card) {
+    var d = S.classroom.draw;
+    if (d.drawn.indexOf(n) >= 0) return;
+    d.drawn.push(n);
+    save();
+    card.classList.add("flipped", "just-drawn");
+    card.setAttribute("aria-label", n + " 號，已抽出");
+    setTimeout(function () { card.classList.remove("just-drawn"); }, 540);
+    beep(1047, 0.09);
+    setTimeout(function () { beep(1568, 0.13); }, 110);
+    gamePetFx($("classPetImg"), "heart", 5);
+    var remain = drawPool().length - d.drawn.length;
+    clsReact("happy", remain > 0 ? "抽中 " + n + " 號！" : n + " 號，全部抽完啦！", "gp-bounce");
+    updateDrawStatus();
+  }
+  $("drawShuffle").addEventListener("click", function () {
+    beep(880, 0.07);
+    buildDrawDeck(true);
+    clsReact("happy", S.name + " 把牌推來推去，洗好了！", "gp-spin");
+  });
+  $("drawReset").addEventListener("click", function () {
+    S.classroom.draw.drawn = [];
+    save();
+    beep(784, 0.08);
+    buildDrawDeck(true);
+    clsReact("happy", "重新開始，點一張牌！", "gp-bounce");
+  });
+
+  /* ----- 編輯浮層（抽籤設定 / 自訂倒數 / 導師的話） ----- */
+  function openClsEdit(kind, title, buildBody, apply, doneLabel) {
+    clsState.editKind = kind;
+    clsState.editApply = apply;
+    $("clsEditTitle").textContent = title;
+    $("clsEditDone").textContent = doneLabel || "完成";
+    var body = $("clsEditBody");
+    body.innerHTML = "";
+    buildBody(body);
+    $("clsEdit").classList.add("open");
+    beep(990, 0.06);
+  }
+  function closeClsEdit() {
+    $("clsEdit").classList.remove("open");
+    clsState.editKind = ""; clsState.editApply = null;
+  }
+  $("clsEditCancel").addEventListener("click", function () { beep(550, 0.06); closeClsEdit(); });
+  $("clsEditDone").addEventListener("click", function () {
+    if (clsState.editApply) clsState.editApply();
+    closeClsEdit();
+  });
+  function clsEditLabel(text) {
+    var el = document.createElement("div");
+    el.className = "edit-lab"; el.textContent = text;
+    el.style.margin = "4px 0 7px";
+    return el;
+  }
+  function clsNumInput(value, min, max, label) {
+    var input = document.createElement("input");
+    input.type = "number"; input.inputMode = "numeric";
+    input.min = min; input.max = max; input.value = value;
+    input.setAttribute("aria-label", label);
+    return input;
+  }
+  $("drawSettingsBtn").addEventListener("click", function () {
+    var d = S.classroom.draw;
+    var absent = d.absent.slice();
+    var fromInput, toInput, grid;
+    function renderAbsentGrid() {
+      var from = clamp(parseInt(fromInput.value, 10) || 1, 1, 99);
+      var to = clamp(parseInt(toInput.value, 10) || from, from, Math.min(99, from + 59));
+      grid.innerHTML = "";
+      for (var n = from; n <= to; n++) {
+        (function (num) {
+          var chip = document.createElement("button");
+          chip.className = "absent-chip" + (absent.indexOf(num) >= 0 ? " absent" : "");
+          chip.textContent = num;
+          chip.setAttribute("aria-label", num + " 號" + (absent.indexOf(num) >= 0 ? "，缺席" : ""));
+          chip.setAttribute("aria-pressed", absent.indexOf(num) >= 0 ? "true" : "false");
+          chip.addEventListener("click", function () {
+            var i = absent.indexOf(num);
+            if (i >= 0) absent.splice(i, 1); else absent.push(num);
+            beep(i >= 0 ? 880 : 520, 0.06);
+            renderAbsentGrid();
+          });
+          grid.appendChild(chip);
+        })(n);
+      }
+    }
+    openClsEdit("draw", "抽籤設定", function (body) {
+      body.appendChild(clsEditLabel("號碼範圍"));
+      var row = document.createElement("div");
+      row.className = "range-row";
+      fromInput = clsNumInput(d.from, 1, 99, "起始號碼");
+      toInput = clsNumInput(d.to, 1, 99, "結束號碼");
+      var tilde = document.createElement("span"); tilde.className = "tilde"; tilde.textContent = "–";
+      var unit = document.createElement("span"); unit.className = "unit"; unit.textContent = "號";
+      row.appendChild(fromInput); row.appendChild(tilde); row.appendChild(toInput); row.appendChild(unit);
+      body.appendChild(row);
+      body.appendChild(clsEditLabel("缺席（點號碼切換）"));
+      grid = document.createElement("div");
+      grid.className = "absent-grid";
+      body.appendChild(grid);
+      fromInput.addEventListener("change", renderAbsentGrid);
+      toInput.addEventListener("change", renderAbsentGrid);
+      renderAbsentGrid();
+    }, function () {
+      var from = clamp(parseInt(fromInput.value, 10) || 1, 1, 99);
+      var to = clamp(parseInt(toInput.value, 10) || from, from, Math.min(99, from + 59));
+      d.from = from; d.to = to;
+      d.absent = absent.filter(function (n) { return n >= from && n <= to; })
+        .sort(function (a, b) { return a - b; });
+      d.drawn = d.drawn.filter(function (n) {
+        return n >= from && n <= to && d.absent.indexOf(n) < 0;
+      });
+      save();
+      buildDrawDeck(true);
+      clsReact("happy", from + "–" + to + " 號" +
+        (d.absent.length ? "，缺席 " + d.absent.length + " 人" : "") + "，記好了！", "gp-bounce");
+    });
+  });
+
+  /* ----- 現在時間：大時鐘＋寵跑分鐘量條 ----- */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function tickClock(now) {
+    $("clockTime").textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+    var week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
+    $("clockDate").textContent = (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · 星期" + week;
+    var minP = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
+    $("clockMinFill").style.width = (minP * 100).toFixed(2) + "%";
+    $("clockRunner").style.left = clamp(minP * 100, 4, 96).toFixed(2) + "%";
+    $("clockMinLab").textContent = "剩 " + (60 - now.getSeconds()) + " 秒";
+    var hourP = (now.getMinutes() * 60 + now.getSeconds()) / 3600;
+    $("clockHourFill").style.width = (hourP * 100).toFixed(2) + "%";
+    $("clockHourLab").textContent = "剩 " + (60 - now.getMinutes()) + " 分";
+  }
+
+  /* ----- 倒數計時：點分鐘就開始，寵跑量條 ----- */
+  var TIMER_PRESETS = [1, 3, 5, 10];
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+  function timerDurationFromSave() {
+    var t = S.classroom.timer;
+    return Math.max(1000, (t.min * 60 + t.sec) * 1000);
+  }
+  function fmtTimer(ms) {
+    var total = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+    return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : m + ":" + pad2(s);
+  }
+  function renderTimerUI() {
+    var T = clsState.timer;
+    $("timerTime").textContent = fmtTimer(T.remainMs);
+    $("timerTime").classList.toggle("done", T.done);
+    var p = T.durationMs > 0 ? clamp(1 - T.remainMs / T.durationMs, 0, 1) : 0;
+    $("timerFill").style.width = (p * 100).toFixed(2) + "%";
+    $("timerRunner").style.left = clamp(p * 100, 4, 96).toFixed(2) + "%";
+    $("timerRunbar").classList.toggle("resting", !T.running);
+    $("timerMainBtn").innerHTML = T.running ? ICON_PAUSE : ICON_PLAY;
+    $("timerMainBtn").setAttribute("aria-label", T.running ? "暫停倒數" : "開始倒數");
+    document.querySelectorAll(".timer-preset").forEach(function (b) {
+      b.classList.toggle("selected",
+        parseInt(b.dataset.min, 10) * 60000 === T.durationMs);
+    });
+  }
+  function startTimer() {
+    var T = clsState.timer;
+    if (T.done || T.remainMs <= 0) { T.remainMs = T.durationMs; T.done = false; }
+    T.running = true;
+    T.endAt = Date.now() + T.remainMs;
+    beep(1047, 0.09);
+    renderTimerUI();
+  }
+  function pauseTimer() {
+    var T = clsState.timer;
+    T.remainMs = Math.max(0, T.endAt - Date.now());
+    T.running = false;
+    beep(660, 0.08);
+    renderTimerUI();
+  }
+  function resetTimer() {
+    var T = clsState.timer;
+    T.running = false; T.done = false;
+    T.remainMs = T.durationMs;
+    beep(784, 0.08);
+    renderTimerUI();
+  }
+  function finishTimer() {
+    var T = clsState.timer;
+    T.running = false; T.done = true; T.remainMs = 0;
+    renderTimerUI();
+    [1047, 1319, 1568].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.16); }, i * 170);
+    });
+    if (clsState.open) {
+      gamePetFx($("classPetImg"), "star", 7);
+      clsReact("happy", "時間到！", "gp-spin");
+    } else {
+      say("時間到！" + S.name + " 跳起來提醒你。", true);
+      animatePet("act-bounce"); fx("star", 9); setTransient("happy", 2400); render();
+    }
+  }
+  function tickTimer() {
+    var T = clsState.timer;
+    if (!T.running) return;
+    T.remainMs = T.endAt - Date.now();
+    if (T.remainMs <= 0) finishTimer();
+    else if (clsState.open) renderTimerUI();
+  }
+  TIMER_PRESETS.forEach(function (min) {
+    var b = document.createElement("button");
+    b.className = "timer-preset";
+    b.dataset.min = min;
+    b.innerHTML = min + "<small>分鐘</small>";
+    b.setAttribute("aria-label", "倒數 " + min + " 分鐘，點了就開始");
+    b.addEventListener("click", function () {
+      S.classroom.timer = { min: min, sec: 0 };
+      save();
+      clsState.timer.durationMs = min * 60000;
+      clsState.timer.remainMs = clsState.timer.durationMs;
+      clsState.timer.done = false;
+      startTimer();
+      clsReact("happy", min + " 分鐘，開始！", "gp-bounce");
+    });
+    $("timerPresets").appendChild(b);
+  });
+  $("timerMainBtn").addEventListener("click", function () {
+    if (clsState.timer.running) pauseTimer();
+    else { startTimer(); clsReact("happy", "開始！", "gp-bounce"); }
+  });
+  $("timerResetBtn").addEventListener("click", resetTimer);
+  $("timerSettingsBtn").addEventListener("click", function () {
+    var minInput, secInput;
+    openClsEdit("timer", "自訂倒數", function (body) {
+      body.appendChild(clsEditLabel("分鐘 / 秒"));
+      var row = document.createElement("div");
+      row.className = "range-row";
+      minInput = clsNumInput(S.classroom.timer.min, 0, 180, "分鐘");
+      secInput = clsNumInput(S.classroom.timer.sec, 0, 59, "秒");
+      var colon = document.createElement("span"); colon.className = "tilde"; colon.textContent = ":";
+      row.appendChild(minInput); row.appendChild(colon); row.appendChild(secInput);
+      body.appendChild(row);
+    }, function () {
+      var min = clamp(parseInt(minInput.value, 10) || 0, 0, 180);
+      var sec = clamp(parseInt(secInput.value, 10) || 0, 0, 59);
+      if (min === 0 && sec === 0) sec = 30;
+      S.classroom.timer = { min: min, sec: sec };
+      save();
+      clsState.timer.durationMs = (min * 60 + sec) * 1000;
+      clsState.timer.remainMs = clsState.timer.durationMs;
+      clsState.timer.done = false;
+      startTimer();
+      clsReact("happy", "開始！", "gp-bounce");
+    }, "開始倒數");
+  });
+  clsState.timer.durationMs = timerDurationFromSave();
+  clsState.timer.remainMs = clsState.timer.durationMs;
+
+  /* ----- 考程表 / 功課表：大字呈現，鉛筆切編輯 ----- */
+  var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function clsRowEl(rowClass, fields, onChange, onDelete) {
+    var row = document.createElement("div");
+    row.className = "cls-row " + rowClass;
+    fields.forEach(function (f) {
+      var cell = document.createElement("span");
+      cell.className = "cls-cell" + (f.cls ? " " + f.cls : "") + (f.value ? "" : " empty");
+      cell.textContent = f.value || f.emptyText || "—";
+      row.appendChild(cell);
+      var input = document.createElement("input");
+      input.type = "text"; input.value = f.value; input.maxLength = f.max || 40;
+      input.placeholder = f.placeholder || "";
+      input.setAttribute("aria-label", f.label);
+      input.addEventListener("input", function () {
+        f.set(input.value);
+        cell.textContent = input.value || f.emptyText || "—";
+        cell.classList.toggle("empty", !input.value);
+        saveSoon();
+        if (onChange) onChange();
+      });
+      row.appendChild(input);
+    });
+    var del = document.createElement("button");
+    del.className = "cls-del"; del.innerHTML = ICON_X;
+    del.setAttribute("aria-label", "刪除這一列");
+    del.addEventListener("click", onDelete);
+    row.appendChild(del);
+    return row;
+  }
+  function examIsNow(timeText, now) {
+    var m = /(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/.exec(timeText || "");
+    if (!m) return false;
+    var cur = now.getHours() * 60 + now.getMinutes();
+    return cur >= (+m[1]) * 60 + (+m[2]) && cur < (+m[3]) * 60 + (+m[4]);
+  }
+  function renderExamRows() {
+    var box = $("examRows");
+    box.innerHTML = "";
+    var now = new Date();
+    S.classroom.exam.forEach(function (r, i) {
+      var el = clsRowEl("exam-row", [
+        { value: r.period, label: "節次", placeholder: "第一節", max: 12, set: function (v) { r.period = v; } },
+        { value: r.time, label: "時間", placeholder: "08:10–09:00", cls: "time", emptyText: "--:--", max: 24, set: function (v) { r.time = v; } },
+        { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 24, set: function (v) { r.subject = v; } }
+      ], null, function () {
+        S.classroom.exam.splice(i, 1); save(); beep(520, 0.07); renderExamRows();
+      });
+      if (examIsNow(r.time, now)) el.classList.add("now");
+      box.appendChild(el);
+    });
+  }
+  function renderHwRows() {
+    var box = $("hwRows");
+    box.innerHTML = "";
+    S.classroom.homework.forEach(function (r, i) {
+      box.appendChild(clsRowEl("hw-row", [
+        { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 16, set: function (v) { r.subject = v; } },
+        { value: r.task, label: "功課", placeholder: "功課內容", max: 80, set: function (v) { r.task = v; } }
+      ], null, function () {
+        S.classroom.homework.splice(i, 1); save(); beep(520, 0.07); renderHwRows();
+      }));
+    });
+  }
+  function wireClsEditToggle(btnId, paneId, onExit) {
+    $(btnId).addEventListener("click", function () {
+      var pane = $(paneId);
+      var editing = pane.classList.toggle("editing");
+      $(btnId).classList.toggle("on", editing);
+      $(btnId).setAttribute("aria-pressed", editing ? "true" : "false");
+      beep(editing ? 990 : 784, 0.07);
+      if (!editing) { save(); if (onExit) onExit(); }
+    });
+  }
+  wireClsEditToggle("examEditBtn", "pane-exam", renderExamRows);
+  wireClsEditToggle("hwEditBtn", "pane-homework", renderHwRows);
+  $("examAdd").addEventListener("click", function () {
+    if (S.classroom.exam.length >= 12) return;
+    S.classroom.exam.push({ period: "", time: "", subject: "" });
+    save(); beep(880, 0.07); renderExamRows();
+    var inputs = $("examRows").querySelectorAll("input");
+    if (inputs.length >= 3) inputs[inputs.length - 3].focus();
+  });
+  $("hwAdd").addEventListener("click", function () {
+    if (S.classroom.homework.length >= 12) return;
+    S.classroom.homework.push({ subject: "", task: "" });
+    save(); beep(880, 0.07); renderHwRows();
+    var inputs = $("hwRows").querySelectorAll("input");
+    if (inputs.length >= 2) inputs[inputs.length - 2].focus();
+  });
+
+  /* ----- 導師的話：大字呈現，鉛筆編輯 ----- */
+  function renderNote() {
+    var el = $("noteText");
+    var text = S.classroom.note.trim();
+    el.textContent = text || "點鉛筆，寫下要跟全班說的話";
+    el.classList.toggle("empty", !text);
+  }
+  $("noteEditBtn").addEventListener("click", function () {
+    var area;
+    openClsEdit("note", "導師的話", function (body) {
+      area = document.createElement("textarea");
+      area.maxLength = 600;
+      area.placeholder = "寫給全班的話…";
+      area.setAttribute("aria-label", "導師的話內容");
+      area.value = S.classroom.note;
+      body.appendChild(area);
+      setTimeout(function () { area.focus(); }, 60);
+    }, function () {
+      S.classroom.note = area.value.slice(0, 600);
+      save(); renderNote();
+      clsReact("happy", "記好了，念給全班聽！", "gp-bounce");
+    });
+  });
+
+  /* ----- 教室計時：時鐘/倒數/考程進行中標示 ----- */
+  function tickClassroom() {
+    var now = new Date();
+    if (clsState.open) {
+      if (clsState.pane === "clock") tickClock(now);
+      if (clsState.pane === "exam" && !$("pane-exam").classList.contains("editing") &&
+          now.getMinutes() !== clsState.lastExamMinute) {
+        clsState.lastExamMinute = now.getMinutes();
+        renderExamRows();
+      }
+    }
+    tickTimer();
+  }
+  setInterval(tickClassroom, 200);
+  renderExamRows(); renderHwRows(); renderNote(); renderTimerUI(); buildDrawDeck(false);
+
+  /* ----- 燈泡：點按開關燈，長按 7 秒進教室 ----- */
+  var LAMP_HOLD_MS = 7000, LAMP_TAP_MS = 450;
+  var lampHold = { active: false, start: 0, raf: 0, id: null, moved: false, done: false, suppressClickUntil: 0 };
+  function lampHoldFrame() {
+    if (!lampHold.active) return;
+    var p = clamp((Date.now() - lampHold.start) / LAMP_HOLD_MS, 0, 1);
+    $("lampBtn").style.setProperty("--hold", p.toFixed(3));
+    if (p >= 1) { completeLampHold(); return; }
+    lampHold.raf = requestAnimationFrame(lampHoldFrame);
+  }
+  function startLampHold(id, x, y) {
+    if (lampHold.active || clsState.open) return;
+    lampHold.active = true; lampHold.done = false; lampHold.moved = false;
+    lampHold.id = id; lampHold.start = Date.now();
+    lampHold.x = x; lampHold.y = y;
+    $("lampBtn").classList.add("holding");
+    $("lampBtn").style.setProperty("--hold", "0");
+    lampHold.raf = requestAnimationFrame(lampHoldFrame);
+  }
+  function endLampHold(cancelled) {
+    if (!lampHold.active) return;
+    var held = Date.now() - lampHold.start;
+    var wasDone = lampHold.done, moved = lampHold.moved;
+    lampHold.active = false;
+    cancelAnimationFrame(lampHold.raf);
+    $("lampBtn").classList.remove("holding");
+    $("lampBtn").style.setProperty("--hold", "0");
+    lampHold.suppressClickUntil = Date.now() + 600;
+    if (wasDone || cancelled || moved) return; // 提早放開＝取消，不觸發開關燈
+    if (held < LAMP_TAP_MS) doAction("sleep"); // 點按照常開關燈
+  }
+  function completeLampHold() {
+    lampHold.done = true;
+    lampHold.active = false;
+    cancelAnimationFrame(lampHold.raf);
+    lampHold.suppressClickUntil = Date.now() + 1500;
+    var flash = $("classFlash");
+    flash.classList.remove("go");
+    void flash.offsetWidth;
+    flash.classList.add("go");
+    [880, 1175, 1568].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.15); }, i * 130);
+    });
+    setTimeout(function () {
+      $("lampBtn").classList.remove("holding");
+      $("lampBtn").style.setProperty("--hold", "0");
+      openClassroom();
+    }, 380);
+    setTimeout(function () { flash.classList.remove("go"); }, 1250);
+  }
+  (function wireLamp() {
+    var lamp = $("lampBtn");
+    lamp.addEventListener("pointerdown", function (e) {
+      if (e.button && e.button > 0) return;
+      e.preventDefault();
+      try { lamp.setPointerCapture(e.pointerId); } catch (err) { /* 抓不到也不影響判定 */ }
+      startLampHold(e.pointerId, e.clientX, e.clientY);
+    });
+    lamp.addEventListener("pointermove", function (e) {
+      if (!lampHold.active || e.pointerId !== lampHold.id) return;
+      if (Math.hypot(e.clientX - lampHold.x, e.clientY - lampHold.y) > 28) {
+        lampHold.moved = true;
+        endLampHold(true);
+      }
+    });
+    lamp.addEventListener("pointerup", function (e) {
+      if (e.pointerId !== lampHold.id) return;
+      e.preventDefault();
+      endLampHold(false);
+    });
+    lamp.addEventListener("pointercancel", function () { endLampHold(true); });
+    lamp.addEventListener("click", function (e) {
+      // 點按判定已在 pointerup 完成；鍵盤 Enter/空白的 click（detail 0）
+      // 且不在長按抑制期內，才當點按開關燈
+      if (e.detail === 0 && Date.now() > lampHold.suppressClickUntil && !lampHold.active)
+        doAction("sleep");
+    });
+    lamp.addEventListener("keydown", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+        e.preventDefault();
+        startLampHold("key", 0, 0);
+      }
+    });
+    lamp.addEventListener("keyup", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && lampHold.id === "key") {
+        e.preventDefault();
+        endLampHold(false);
+      }
+    });
+    lamp.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  })();
+
   /* ---------- 面板 ---------- */
   function openSheet(id) { closeSheets(); $(id).classList.add("open"); }
   function closeSheets() {
@@ -7449,9 +8694,9 @@
       $("resetBtn").textContent = "確定嗎？現在這隻會消失，再按一次";
       return;
     }
-    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces, keepNest = S.nest, keepNestView = S.nestView, keepSound = S.sound, keepTheme = S.theme, keepMode = S.mode, gen = S.generation + 1;
+    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces, keepNest = S.nest, keepNestView = S.nestView, keepSound = S.sound, keepTheme = S.theme, keepMode = S.mode, keepClassroom = S.classroom, gen = S.generation + 1;
     S = freshState();
-    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces; S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound; S.theme = keepTheme; S.mode = keepMode; S.generation = gen;
+    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces; S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound; S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom; S.generation = gen;
     lastStage = "egg";
     if (ar.on) stopAR({ render: false });
     $("egg").className = "egg"; eggTaps = 0;
@@ -8042,7 +9287,7 @@
   // 不被這裡的 preventDefault 擋掉（窩調整面板漏在白名單外會讓
   // iOS 上拖曳/滑桿手勢被全域攔截，所以三個面板都要列）
   document.addEventListener("touchmove", function (e) {
-    if (!(e.target.closest && (e.target.closest("#myPetSheet") || e.target.closest("#cutoutSheet") || e.target.closest("#nestEditSheet") || e.target.closest("#arControls")))) e.preventDefault();
+    if (!(e.target.closest && (e.target.closest("#myPetSheet") || e.target.closest("#cutoutSheet") || e.target.closest("#nestEditSheet") || e.target.closest("#arControls") || e.target.closest("#classroom")))) e.preventDefault();
   }, { passive: false });
 })();
 </script>
