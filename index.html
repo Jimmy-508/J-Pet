@@ -3112,6 +3112,13 @@
   #eventsList { flex: none; width: 100%; margin-top: auto; margin-bottom: auto; }
   #eventsList .event-card:first-child { margin-top: 2px; }
   #eventsList .event-empty { padding: 6px 12px; }
+
+  /* ---------- 百寶箱 v50：抽籤只顯示數字 ----------
+     卡面與開牌大數字都拿掉「號」，不被座號綁死、萬用；
+     數字在卡面正中央（mem-face 本來就置中），字級加大
+     利用原本「號」占的空間，個位數再放大 1.5 倍填滿。 */
+  .draw-front-num { line-height: 1; text-align: center; }
+  .draw-front-num.one { font-size: calc(var(--draw-num-fs, 30px) * 1.5); }
 </style>
 </head>
 <body>
@@ -3581,7 +3588,7 @@
             重置
           </button>
           <span class="spacer"></span>
-          <button class="cls-iconbtn" id="drawSettingsBtn" aria-label="抽籤設定：號碼範圍與缺席">
+          <button class="cls-iconbtn" id="drawSettingsBtn" aria-label="抽籤設定：數字範圍與缺席">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
           </button>
         </div>
@@ -3589,7 +3596,7 @@
         <div class="draw-stage" id="drawStage">
           <div class="draw-grid" id="drawGrid" aria-label="抽籤牌桌，點一張牌翻開"></div>
         </div>
-        <div class="drawn-row" id="drawnRow" aria-label="已抽出的號碼"></div>
+        <div class="drawn-row" id="drawnRow" aria-label="已抽出的數字"></div>
       </section>
       <!-- 現在時間 -->
       <section class="cls-pane" id="pane-clock" aria-label="現在時間">
@@ -3717,7 +3724,7 @@
     <div class="draw-reveal" id="drawReveal" aria-hidden="true">
       <div class="dr-back"></div>
       <div class="dr-ring"></div>
-      <div class="dr-inner" id="drawRevealInner"><div class="dr-num" id="drawRevealNum"></div><div class="dr-unit">號</div></div>
+      <div class="dr-inner" id="drawRevealInner"><div class="dr-num" id="drawRevealNum"></div></div>
     </div>
     <!-- 編輯浮層：內容依工具切換 -->
     <div class="cls-edit" id="clsEdit" role="dialog" aria-label="編輯">
@@ -3744,7 +3751,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v49", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v50", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8528,8 +8535,7 @@
     grid.style.setProperty("--draw-card-h", ch + "px");
     grid.style.setProperty("--draw-gap", gap + "px");
     grid.style.setProperty("--draw-radius", clamp(cw * 0.2, 7, 16).toFixed(0) + "px");
-    grid.style.setProperty("--draw-num-fs", clamp(cw * 0.54, 13, 48).toFixed(0) + "px");
-    grid.style.setProperty("--draw-unit-fs", clamp(cw * 0.17, 8, 13).toFixed(0) + "px");
+    grid.style.setProperty("--draw-num-fs", clamp(cw * 0.58, 14, 54).toFixed(0) + "px");
   }
   /* 已抽籌碼：固定預留區內依張數縮放寬度，抽再多也不溢出、
      不推擠牌牆（預留高度固定，版面不跳） */
@@ -8564,13 +8570,13 @@
       card.className = "mem-card draw-card" + (drawn ? " flipped" : "");
       card.dataset.num = n;
       card.style.setProperty("--i", i);
-      card.setAttribute("aria-label", drawn ? n + " 號，已抽出" : "翻牌抽籤");
+      card.setAttribute("aria-label", drawn ? n + "，已抽出" : "翻牌抽籤");
       card.innerHTML =
         '<span class="mem-inner">' +
         '<span class="mem-face mem-back"><span class="mb-art">' + MEM_BACK_ART + "</span>" +
         '<img class="draw-back-pet" alt="" draggable="false"></span>' +
-        '<span class="mem-face mem-front"><span class="draw-front-num">' + n + "</span>" +
-        '<span class="draw-front-unit">號</span></span></span>';
+        '<span class="mem-face mem-front"><span class="draw-front-num' +
+        (n < 10 ? " one" : "") + '">' + n + "</span></span></span>";
       card.querySelector(".draw-back-pet").src = backSrc;
       card.addEventListener("click", function () { flipDrawCard(n, card); });
       grid.appendChild(card);
@@ -8648,13 +8654,13 @@
     d.drawn.push(n);
     save();
     card.classList.add("flipped");
-    card.setAttribute("aria-label", n + " 號，已抽出");
+    card.setAttribute("aria-label", n + "，已抽出");
     beep(1047, 0.09);
     setTimeout(function () { beep(1568, 0.13); }, 110);
     setTimeout(function () { beep(2093, 0.1); }, 230);
     gamePetFx($("classPetImg"), "heart", 5);
     var remain = drawPool().length - d.drawn.length;
-    clsReact("happy", remain > 0 ? "抽中 " + n + " 號！" : n + " 號，全部抽完啦！", "gp-bounce");
+    clsReact("happy", remain > 0 ? "抽中 " + n + "！" : "抽中 " + n + "，全部抽完啦！", "gp-bounce");
     updateDrawStatus();
     /* 落地爆光：金環擴散＋星芒四散（大數字縮回卡片時觸發） */
     function land() {
@@ -8699,8 +8705,8 @@
     ov.style.height = stage.height + "px";
     num.textContent = n;
     num.style.fontSize = Math.round(clamp(
-      Math.min(stage.width * 0.42, stage.height * 0.5),
-      84, stage.width >= 640 ? 260 : 190)) + "px";
+      Math.min(stage.width * 0.46, stage.height * 0.56),
+      88, stage.width >= 640 ? 290 : 210)) + "px";
     ov.querySelectorAll(".dr-spark").forEach(function (el) { el.remove(); });
     for (var i = 0; i < 14; i++) {
       var spark = document.createElement("span");
@@ -8810,7 +8816,7 @@
           var chip = document.createElement("button");
           chip.className = "absent-chip" + (absent.indexOf(num) >= 0 ? " absent" : "");
           chip.textContent = num;
-          chip.setAttribute("aria-label", num + " 號" + (absent.indexOf(num) >= 0 ? "，缺席" : ""));
+          chip.setAttribute("aria-label", num + (absent.indexOf(num) >= 0 ? "，缺席" : ""));
           chip.setAttribute("aria-pressed", absent.indexOf(num) >= 0 ? "true" : "false");
           chip.addEventListener("click", function () {
             var i = absent.indexOf(num);
@@ -8823,16 +8829,15 @@
       }
     }
     openClsEdit("draw", "抽籤設定", function (body) {
-      body.appendChild(clsEditLabel("號碼範圍"));
+      body.appendChild(clsEditLabel("數字範圍"));
       var row = document.createElement("div");
       row.className = "range-row";
-      fromInput = clsNumInput(d.from, 1, 99, "起始號碼");
-      toInput = clsNumInput(d.to, 1, 99, "結束號碼");
+      fromInput = clsNumInput(d.from, 1, 99, "起始數字");
+      toInput = clsNumInput(d.to, 1, 99, "結束數字");
       var tilde = document.createElement("span"); tilde.className = "tilde"; tilde.textContent = "–";
-      var unit = document.createElement("span"); unit.className = "unit"; unit.textContent = "號";
-      row.appendChild(fromInput); row.appendChild(tilde); row.appendChild(toInput); row.appendChild(unit);
+      row.appendChild(fromInput); row.appendChild(tilde); row.appendChild(toInput);
       body.appendChild(row);
-      body.appendChild(clsEditLabel("缺席（點號碼切換）"));
+      body.appendChild(clsEditLabel("缺席（點數字切換）"));
       grid = document.createElement("div");
       grid.className = "absent-grid";
       body.appendChild(grid);
@@ -8851,7 +8856,7 @@
       save();
       buildDrawDeck();
       playShuffleCeremony();
-      clsReact("happy", from + "–" + to + " 號，記好了！", "gp-bounce");
+      clsReact("happy", from + "–" + to + "，記好了！", "gp-bounce");
     });
   });
 
