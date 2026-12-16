@@ -2033,21 +2033,6 @@
     to { transform: translateX(-50%) translateY(-6px) rotate(4deg); }
   }
   .runbar.resting .runner { animation: bob 2.6s ease-in-out infinite; }
-  /* 倒數快捷分鐘：只設定時間，按開吃才開始 */
-  .timer-presets { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 2px 4px; }
-  .timer-preset {
-    min-height: 56px; border-radius: 17px; font-family: "Orbitron", "Noto Sans TC", sans-serif;
-    font-size: 19px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
-    border: 1px solid color-mix(in srgb, var(--accent-soft) 45%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.4); transition: transform .12s, background .2s, color .2s;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.15;
-  }
-  .timer-preset small { font-family: "Noto Sans TC", sans-serif; font-size: 11px; font-weight: 900; color: var(--ink-muted); letter-spacing: .2em; }
-  .timer-preset:active { transform: scale(.93); }
-  .timer-preset.selected { color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b)); border-color: rgba(255,255,255,.5); }
-  .timer-preset.selected small { color: rgba(255,255,255,.85); }
-  :root[data-mode="light"] .timer-preset { border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
   .timer-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 6px; }
   .timer-main {
     width: 78px; height: 78px; border-radius: 50%; color: #fff;
@@ -2923,7 +2908,7 @@
     border-bottom-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
   }
   .classroom .cls-tab, .classroom .cls-iconbtn, .classroom .cls-chipbtn.ghost,
-  .classroom .day-chip, .classroom .clock-link button, .classroom .timer-preset,
+  .classroom .day-chip, .classroom .clock-link button,
   .classroom .timer-side, .classroom .absent-chip,
   .classroom .cls-add, .classroom .ev-add {
     box-shadow: var(--cls-shadow-soft), var(--cls-inset);
@@ -2933,7 +2918,6 @@
   :root[data-mode="light"] .classroom .cls-iconbtn,
   :root[data-mode="light"] .classroom .day-chip,
   :root[data-mode="light"] .classroom .clock-link button,
-  :root[data-mode="light"] .classroom .timer-preset,
   :root[data-mode="light"] .classroom .timer-side,
   :root[data-mode="light"] .classroom .cls-add,
   :root[data-mode="light"] .classroom .ev-add {
@@ -3047,7 +3031,6 @@
     flex: 1 0 auto; min-height: 0;
     display: flex; flex-direction: column; justify-content: center;
   }
-  #pane-timer .timer-presets { padding-top: 6px; }
   #pane-timer .timer-controls { padding-bottom: 2px; }
   /* 考程天數操作只在編輯模式顯示，排在編輯筆左邊：
      +新增天數 / +複製這一天 / -刪除這一天 / 筆。
@@ -3270,8 +3253,6 @@
     .note-mqline { height: 56px; }
     .note-mqline .mq-track span { font-size: 25px; }
     .note-mqline.empty .mq-track span { font-size: 17px; }
-    .timer-preset { min-height: 66px; font-size: 23px; }
-    .timer-preset small { font-size: 13px; }
     .timer-main { width: 92px; height: 92px; }
     .timer-side { width: 66px; height: 66px; }
     .exam-head, .exam-row { grid-template-columns: 46px 92px 176px minmax(0, 1fr) 46px; }
@@ -3548,6 +3529,79 @@
   .exam-row .cls-cell.subject.fit-wrap { white-space: normal; }
   .sched-cell .sc-text { white-space: nowrap; }
   .sched-cell .sc-text.fit-wrap { white-space: normal; }
+  /* ---------- 百寶箱 v64：倒數拿掉快捷鍵，點大數字滾輪選時分秒 ----------
+     大數字本身是按鈕，點按叫出滾輪浮層（沿用 cls-edit 浮層，
+     蓋在內容上不推擠版面，開/關都不跳版；浮層開著時沉浸
+     本來就被擋，剩 10 秒喚回也不受影響）。三欄時/分/秒
+     scroll-snap 置中選取，觸屏原生滑動、滑鼠滾輪＋按住拖曳
+     皆可；中央亮帶＋單位字像 iPhone 計時器，上下淡出。 */
+  #timerTime {
+    width: 100%; background: none; border: 0; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    transition: transform .12s;
+  }
+  #timerTime:active { transform: scale(.975); }
+  #timerTime:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 4px; border-radius: 18px;
+  }
+  .wheel-wrap {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
+    --wheel-item: 48px; --wheel-h: 240px;
+  }
+  .wheel-band {
+    position: absolute; left: 0; right: 0; top: 50%; height: var(--wheel-item);
+    transform: translateY(-50%); border-radius: 14px; pointer-events: none;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 26%, transparent),
+      color-mix(in srgb, var(--accent) 14%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 55%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .wheel-colwrap { position: relative; min-width: 0; }
+  .wheel-col {
+    position: relative; height: var(--wheel-h); overflow-y: auto;
+    scroll-snap-type: y mandatory; overscroll-behavior: contain;
+    scrollbar-width: none; touch-action: pan-y; cursor: grab;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 24%, #000 76%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 24%, #000 76%, transparent);
+  }
+  .wheel-col::-webkit-scrollbar { display: none; }
+  /* 上下留白用 spacer 不用 padding：捲動容器的底 padding
+     在 Chrome 會被吃掉，最後一個數字（59）捲不到中央 */
+  .wheel-spacer { height: calc((var(--wheel-h) - var(--wheel-item)) / 2); }
+  .wheel-col.dragging { scroll-snap-type: none; cursor: grabbing; }
+  .wheel-col:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: -2px; border-radius: 14px;
+  }
+  .wheel-item {
+    height: var(--wheel-item); scroll-snap-align: center;
+    display: flex; align-items: center; justify-content: center;
+    padding-right: 32px; user-select: none; -webkit-user-select: none;
+    font-family: "Orbitron", "Noto Sans TC", sans-serif;
+    font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums;
+    color: var(--ink-muted); opacity: .5;
+    transition: opacity .15s, transform .15s, color .15s;
+  }
+  .wheel-item.sel { color: var(--ink); opacity: 1; transform: scale(1.18); }
+  .wheel-unit {
+    position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    font-size: 13px; font-weight: 900; letter-spacing: .06em;
+    color: var(--ink-soft); pointer-events: none; white-space: nowrap;
+  }
+  @media (max-height: 640px) {
+    .wheel-wrap { --wheel-item: 44px; --wheel-h: 220px; }
+    .wheel-item { font-size: 23px; }
+  }
+  @media (min-width: 900px) {
+    .wheel-wrap { --wheel-item: 56px; --wheel-h: 280px; }
+    .wheel-item { font-size: 30px; padding-right: 40px; }
+    .wheel-unit { font-size: 15px; right: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #timerTime, .wheel-item { transition-duration: .01s; }
+  }
 </style>
 </head>
 <body>
@@ -4054,14 +4108,8 @@
       </section>
       <!-- 倒數計時 -->
       <section class="cls-pane" id="pane-timer" aria-label="倒數計時">
-        <div class="cls-toolbar">
-          <span class="spacer"></span>
-          <button class="cls-iconbtn" id="timerSettingsBtn" aria-label="自訂倒數時間">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
-          </button>
-        </div>
         <div class="timer-main-zone">
-          <div class="cls-bigtime fxnum" id="timerTime">05:00</div>
+          <button type="button" class="cls-bigtime fxnum" id="timerTime" aria-label="倒數 05:00，點按選時間">05:00</button>
           <div class="runbar-zone">
             <div class="runbar-lab"><span>終點</span><span id="timerBarLab">開吃</span></div>
             <div class="runbar eatbar" id="timerRunbar">
@@ -4070,7 +4118,6 @@
             </div>
           </div>
         </div>
-        <div class="timer-presets" id="timerPresets" aria-label="快速設定倒數時間"></div>
         <div class="timer-controls">
           <button class="timer-side" id="timerResetBtn" aria-label="倒數重置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/></svg>
@@ -4167,7 +4214,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v63", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v64", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4358,7 +4405,7 @@
       return n >= C.draw.from && n <= C.draw.to && C.draw.absent.indexOf(n) < 0;
     });
     if (!C.timer || typeof C.timer !== "object") C.timer = { min: 5, sec: 0 };
-    C.timer.min = num(C.timer.min, 0, 180, 5);
+    C.timer.min = num(C.timer.min, 0, 1439, 5); /* 分鐘欄含小時：滾輪選的時分秒存成總分鐘＋秒 */
     C.timer.sec = num(C.timer.sec, 0, 59, 0);
     var cleanExamRows = function (a) {
       return (Array.isArray(a) ? a : []).slice(0, 12).map(function (r) {
@@ -8528,7 +8575,7 @@
   var CLS_PANES = ["events", "draw", "clock", "timer", "exam", "schedule", "homework", "note"];
   var CLS_LINES = {
     events: "今天的大事。", draw: "點一張牌！", clock: "陪你看時間。",
-    timer: "選分鐘，按開吃！", exam: "今天的考程。", schedule: "一週功課表。",
+    timer: "點大數字選時間，按開吃！", exam: "今天的考程。", schedule: "一週功課表。",
     homework: "寫完就打勾！", note: "導師的話。"
   };
   function clsPetSrc(mood) {
@@ -9274,6 +9321,7 @@
     clsState.editApply = apply;
     $("clsEditTitle").textContent = title;
     $("clsEditDone").textContent = doneLabel || "完成";
+    $("clsEditDone").disabled = false;
     var body = $("clsEditBody");
     body.innerHTML = "";
     buildBody(body);
@@ -9282,6 +9330,7 @@
   }
   function closeClsEdit() {
     $("clsEdit").classList.remove("open");
+    $("clsEditDone").disabled = false;
     clsState.editKind = ""; clsState.editApply = null;
   }
   $("clsEditCancel").addEventListener("click", function () { beep(550, 0.06); closeClsEdit(); });
@@ -9600,10 +9649,11 @@
     $("clockBarLabR").textContent = labR;
   }
 
-  /* ----- 倒數計時：快捷分鐘只設定時間，按開吃（播放鍵）才開始，
-     寵從右邊向左把量條吃掉。重置位置（左端終點休息）
-     跟開始位置（右端開吃）不同 ----- */
-  var TIMER_PRESETS = [1, 3, 5, 10];
+  /* ----- 倒數計時（v64）：點大數字滾輪選時分秒，只設定
+     時間不自動開始，按開吃（播放鍵）才跑；進行中點數字
+     先暫停再重選，取消就停在暫停（按播放續跑）；重置回
+     選好的時間待命。寵從右邊向左把量條吃掉，重置位置
+     （左端終點休息）跟開始位置（右端開吃）不同 ----- */
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
   function timerDurationFromSave() {
@@ -9619,6 +9669,7 @@
     var T = clsState.timer;
     var tStr = fmtTimer(T.remainMs);
     setFxNum($("timerTime"), tStr);
+    $("timerTime").setAttribute("aria-label", "倒數 " + tStr + "，點按選時間");
     $("timerTime").classList.toggle("long", tStr.length > 5);
     $("timerTime").classList.toggle("done", T.phase === "done");
     /* 量條剩下多少＝還沒被吃掉的部分，寵站在剩餘量條的右端往左吃 */
@@ -9641,10 +9692,6 @@
       T.phase === "done" ? "吃完了！" : "開吃";
     $("timerMainBtn").innerHTML = T.phase === "running" ? ICON_PAUSE : ICON_PLAY;
     $("timerMainBtn").setAttribute("aria-label", T.phase === "running" ? "暫停倒數" : "開始倒數");
-    document.querySelectorAll(".timer-preset").forEach(function (b) {
-      b.classList.toggle("selected",
-        parseInt(b.dataset.min, 10) * 60000 === T.durationMs);
-    });
   }
   function timerHop() {
     var runner = $("timerRunner");
@@ -9726,26 +9773,6 @@
     $("timerRunbar").appendChild(crumb);
     setTimeout(function () { crumb.remove(); }, 760);
   }
-  TIMER_PRESETS.forEach(function (min) {
-    var b = document.createElement("button");
-    b.className = "timer-preset";
-    b.dataset.min = min;
-    b.innerHTML = min + "<small>分鐘</small>";
-    b.setAttribute("aria-label", "設定倒數 " + min + " 分鐘");
-    b.addEventListener("click", function () {
-      /* 只填時間不自動開始：回到待命（左端休息、量條補滿），
-         按開吃（播放鍵）才跑。進行中點快捷也先停下等開吃。 */
-      S.classroom.timer = { min: min, sec: 0 };
-      save();
-      clsState.timer.durationMs = min * 60000;
-      clsState.timer.remainMs = clsState.timer.durationMs;
-      clsState.timer.phase = "idle";
-      beep(880, 0.06);
-      renderTimerUI();
-      clsReact("happy", min + " 分鐘，按開吃！", "gp-bounce");
-    });
-    $("timerPresets").appendChild(b);
-  });
   $("timerMainBtn").addEventListener("click", function () {
     if (clsState.timer.phase === "running") pauseTimer();
     else { startTimer(); clsReact("happy", "開吃！", "gp-bounce"); }
@@ -9774,32 +9801,165 @@
   });
   $("timerResetBtn").addEventListener("click", function () {
     resetTimer();
-    clsReact("normal", "回到終點休息，量條補滿了。");
+    clsReact("normal", "回到 " + fmtTimer(clsState.timer.durationMs) + "，量條補滿了。");
   });
-  $("timerSettingsBtn").addEventListener("click", function () {
-    var minInput, secInput;
-    openClsEdit("timer", "自訂倒數", function (body) {
-      body.appendChild(clsEditLabel("分鐘 / 秒"));
-      var row = document.createElement("div");
-      row.className = "range-row";
-      minInput = clsNumInput(S.classroom.timer.min, 0, 180, "分鐘");
-      secInput = clsNumInput(S.classroom.timer.sec, 0, 59, "秒");
-      var colon = document.createElement("span"); colon.className = "tilde"; colon.textContent = ":";
-      row.appendChild(minInput); row.appendChild(colon); row.appendChild(secInput);
-      body.appendChild(row);
+  /* 滾輪選時分秒：三欄 scroll-snap，觸屏滑動/滑鼠滾輪/
+     按住拖曳/點數字/方向鍵皆可。浮層沿用 cls-edit（開著
+     不沉浸、Esc 取消），版面不推擠。選好只待命不自動
+     開始，跟 v63 快捷鍵同一套；0:00:00 不能確認。 */
+  function fmtDurText(totalSec) {
+    var h = Math.floor(totalSec / 3600), m = Math.floor(totalSec % 3600 / 60), sec = totalSec % 60;
+    var parts = [];
+    if (h) parts.push(h + " 小時");
+    if (m) parts.push(m + " 分鐘");
+    if (sec) parts.push(sec + " 秒");
+    return parts.join(" ") || "0 秒";
+  }
+  function openTimerWheel() {
+    var T = clsState.timer;
+    var wasRunning = T.phase === "running";
+    if (wasRunning) pauseTimer(); /* 進行中點數字：先暫停再重選 */
+    /* 滾輪起點＝眼前看到的時間：進行/暫停看剩餘，
+       待命/結束看選好的時間 */
+    var initSec = Math.max(0, Math.ceil(
+      (T.phase === "paused" ? T.remainMs : T.durationMs) / 1000));
+    var cols = [
+      { unit: "小時", max: 23, val: Math.min(23, Math.floor(initSec / 3600)) },
+      { unit: "分鐘", max: 59, val: Math.floor(initSec % 3600 / 60) },
+      { unit: "秒", max: 59, val: initSec % 60 }
+    ];
+    function totalSec() { return cols[0].val * 3600 + cols[1].val * 60 + cols[2].val; }
+    function refreshDone() { $("clsEditDone").disabled = totalSec() === 0; }
+    openClsEdit("timer", "選倒數時間", function (body) {
+      var wrap = document.createElement("div");
+      wrap.className = "wheel-wrap";
+      var band = document.createElement("div");
+      band.className = "wheel-band"; band.setAttribute("aria-hidden", "true");
+      wrap.appendChild(band);
+      cols.forEach(function (c) {
+        var colWrap = document.createElement("div");
+        colWrap.className = "wheel-colwrap";
+        var col = document.createElement("div");
+        col.className = "wheel-col";
+        col.tabIndex = 0;
+        col.setAttribute("role", "listbox");
+        col.setAttribute("aria-label", c.unit);
+        var spacerTop = document.createElement("div");
+        spacerTop.className = "wheel-spacer"; spacerTop.setAttribute("aria-hidden", "true");
+        col.appendChild(spacerTop);
+        c.items = [];
+        for (var n = 0; n <= c.max; n++) {
+          var item = document.createElement("div");
+          item.className = "wheel-item";
+          item.textContent = n;
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-label", n + " " + c.unit);
+          col.appendChild(item);
+          c.items.push(item);
+        }
+        var spacerBot = document.createElement("div");
+        spacerBot.className = "wheel-spacer"; spacerBot.setAttribute("aria-hidden", "true");
+        col.appendChild(spacerBot);
+        var unit = document.createElement("span");
+        unit.className = "wheel-unit"; unit.textContent = c.unit;
+        unit.setAttribute("aria-hidden", "true");
+        colWrap.appendChild(col); colWrap.appendChild(unit);
+        wrap.appendChild(colWrap);
+        c.el = col;
+        function itemH() { return c.items[0].offsetHeight || 48; }
+        function paint() {
+          for (var i = 0; i < c.items.length; i++) {
+            var on = i === c.val;
+            c.items[i].classList.toggle("sel", on);
+            c.items[i].setAttribute("aria-selected", on ? "true" : "false");
+          }
+        }
+        c.paint = paint;
+        var raf = 0, progUntil = 0;
+        col.addEventListener("scroll", function () {
+          if (raf) return;
+          raf = requestAnimationFrame(function () {
+            raf = 0;
+            /* 程式捲動（點數字/拖曳吸附/方向鍵）途中經過的
+               中途值不算選取，選值已由 goTo 直接定好，
+               立刻按確認也不會用到舊值或中途值 */
+            if (Date.now() < progUntil) return;
+            var v = clamp(Math.round(col.scrollTop / itemH()), 0, c.max);
+            if (v !== c.val) { c.val = v; paint(); refreshDone(); }
+          });
+        }, { passive: true });
+        /* 使用者自己動手（觸摸/滾輪）就取消程式捲動保護 */
+        col.addEventListener("pointerdown", function () { progUntil = 0; }, { passive: true });
+        col.addEventListener("wheel", function () { progUntil = 0; }, { passive: true });
+        function goTo(v, smooth) {
+          v = clamp(v, 0, c.max);
+          c.val = v; paint(); refreshDone();
+          var reduce = window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          progUntil = smooth && !reduce ? Date.now() + 500 : 0;
+          if (col.scrollTo) col.scrollTo({ top: v * itemH(), behavior: smooth && !reduce ? "smooth" : "auto" });
+          else col.scrollTop = v * itemH();
+        }
+        c.goTo = goTo;
+        /* 滑鼠按住拖曳（觸屏走原生捲動，不攔） */
+        var down = false, dragging = false, startY = 0, startTop = 0, suppressUntil = 0;
+        col.addEventListener("pointerdown", function (e) {
+          if (e.pointerType !== "mouse" || e.button !== 0) return;
+          down = true; dragging = false;
+          startY = e.clientY; startTop = col.scrollTop;
+        });
+        col.addEventListener("pointermove", function (e) {
+          if (!down) return;
+          var dy = e.clientY - startY;
+          if (!dragging && Math.abs(dy) > 5) {
+            dragging = true;
+            col.classList.add("dragging");
+            try { col.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+          if (dragging) col.scrollTop = startTop - dy;
+        });
+        function endDrag() {
+          if (!down) return;
+          down = false;
+          if (dragging) {
+            dragging = false;
+            col.classList.remove("dragging");
+            suppressUntil = Date.now() + 250;
+            goTo(Math.round(col.scrollTop / itemH()), true); /* 放開吸附到最近的數字 */
+          }
+        }
+        col.addEventListener("pointerup", endDrag);
+        col.addEventListener("pointercancel", endDrag);
+        col.addEventListener("click", function (e) {
+          if (Date.now() < suppressUntil) return;
+          var idx = c.items.indexOf(e.target);
+          if (idx >= 0 && idx !== c.val) { beep(880, 0.05); goTo(idx, true); }
+        });
+        col.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") { e.preventDefault(); goTo(c.val + 1, true); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); goTo(c.val - 1, true); }
+        });
+      });
+      body.appendChild(wrap);
     }, function () {
-      var min = clamp(parseInt(minInput.value, 10) || 0, 0, 180);
-      var sec = clamp(parseInt(secInput.value, 10) || 0, 0, 59);
-      if (min === 0 && sec === 0) sec = 30;
-      S.classroom.timer = { min: min, sec: sec };
+      var sec = totalSec();
+      if (!sec) return;
+      S.classroom.timer = { min: Math.floor(sec / 60), sec: sec % 60 };
       save();
-      clsState.timer.durationMs = (min * 60 + sec) * 1000;
-      clsState.timer.remainMs = clsState.timer.durationMs;
-      if (clsState.timer.phase !== "running") clsState.timer.phase = "idle";
-      startTimer();
-      clsReact("happy", "開吃！", "gp-bounce");
-    }, "開始倒數");
-  });
+      T.durationMs = sec * 1000;
+      T.remainMs = T.durationMs;
+      T.phase = "idle"; /* 選好待命，量條補滿、寵回左端，按開吃才跑 */
+      renderTimerUI();
+      clsReact("happy", fmtDurText(sec) + "，按開吃！", "gp-bounce");
+    }, "就這個時間");
+    /* 浮層剛打開才量得到欄高：下一幀把三欄捲到起點值 */
+    requestAnimationFrame(function () {
+      cols.forEach(function (c) { c.goTo(c.val, false); c.paint(); });
+      refreshDone();
+    });
+    if (wasRunning) clsReact("normal", "先暫停，選好再開吃。");
+  }
+  $("timerTime").addEventListener("click", openTimerWheel);
   clsState.timer.durationMs = timerDurationFromSave();
   clsState.timer.remainMs = clsState.timer.durationMs;
 
