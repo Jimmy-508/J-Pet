@@ -2033,7 +2033,7 @@
     to { transform: translateX(-50%) translateY(-6px) rotate(4deg); }
   }
   .runbar.resting .runner { animation: bob 2.6s ease-in-out infinite; }
-  /* 倒數快捷分鐘：一點就開始 */
+  /* 倒數快捷分鐘：只設定時間，按開吃才開始 */
   .timer-presets { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 2px 4px; }
   .timer-preset {
     min-height: 56px; border-radius: 17px; font-family: "Orbitron", "Noto Sans TC", sans-serif;
@@ -4070,7 +4070,7 @@
             </div>
           </div>
         </div>
-        <div class="timer-presets" id="timerPresets" aria-label="快速倒數，點了就開始"></div>
+        <div class="timer-presets" id="timerPresets" aria-label="快速設定倒數時間"></div>
         <div class="timer-controls">
           <button class="timer-side" id="timerResetBtn" aria-label="倒數重置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/></svg>
@@ -4167,7 +4167,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v62", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v63", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8528,7 +8528,7 @@
   var CLS_PANES = ["events", "draw", "clock", "timer", "exam", "schedule", "homework", "note"];
   var CLS_LINES = {
     events: "今天的大事。", draw: "點一張牌！", clock: "陪你看時間。",
-    timer: "點分鐘，開吃！", exam: "今天的考程。", schedule: "一週功課表。",
+    timer: "選分鐘，按開吃！", exam: "今天的考程。", schedule: "一週功課表。",
     homework: "寫完就打勾！", note: "導師的話。"
   };
   function clsPetSrc(mood) {
@@ -9600,8 +9600,9 @@
     $("clockBarLabR").textContent = labR;
   }
 
-  /* ----- 倒數計時：點分鐘就開始，寵從右邊向左把量條吃掉。
-     重置位置（左端終點休息）跟開始位置（右端開吃）不同 ----- */
+  /* ----- 倒數計時：快捷分鐘只設定時間，按開吃（播放鍵）才開始，
+     寵從右邊向左把量條吃掉。重置位置（左端終點休息）
+     跟開始位置（右端開吃）不同 ----- */
   var TIMER_PRESETS = [1, 3, 5, 10];
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
@@ -9730,15 +9731,18 @@
     b.className = "timer-preset";
     b.dataset.min = min;
     b.innerHTML = min + "<small>分鐘</small>";
-    b.setAttribute("aria-label", "倒數 " + min + " 分鐘，點了就開始");
+    b.setAttribute("aria-label", "設定倒數 " + min + " 分鐘");
     b.addEventListener("click", function () {
+      /* 只填時間不自動開始：回到待命（左端休息、量條補滿），
+         按開吃（播放鍵）才跑。進行中點快捷也先停下等開吃。 */
       S.classroom.timer = { min: min, sec: 0 };
       save();
       clsState.timer.durationMs = min * 60000;
       clsState.timer.remainMs = clsState.timer.durationMs;
-      if (clsState.timer.phase !== "running") clsState.timer.phase = "idle";
-      startTimer();
-      clsReact("happy", min + " 分鐘，開吃！", "gp-bounce");
+      clsState.timer.phase = "idle";
+      beep(880, 0.06);
+      renderTimerUI();
+      clsReact("happy", min + " 分鐘，按開吃！", "gp-bounce");
     });
     $("timerPresets").appendChild(b);
   });
