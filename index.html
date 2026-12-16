@@ -2119,8 +2119,11 @@
   .cls-add {
     flex: none; display: none; align-items: center; justify-content: center; gap: 6px;
     min-height: 52px; border-radius: 16px; font-size: 15px; font-weight: 900; letter-spacing: .06em;
-    color: var(--ink-soft); border: 1.5px dashed color-mix(in srgb, var(--accent-soft) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent); transition: transform .12s;
+    color: var(--ink-soft); border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s;
   }
   .cls-add svg { width: 20px; height: 20px; }
   .cls-add:active { transform: scale(.97); }
@@ -2542,9 +2545,6 @@
   .cls-pane.editing .sched-cell .sc-text,
   .cls-pane.editing .sched-period .sp-name,
   .cls-pane.editing .sched-period .sp-time { display: none; }
-  .sched-tools { flex: none; display: none; gap: 8px; margin-top: 9px; }
-  .cls-pane.editing .sched-tools { display: flex; }
-  .sched-tools .cls-add { display: flex; flex: 1; }
   @media (max-width: 380px) {
     .sched-grid { grid-template-columns: 58px repeat(5, minmax(0, 1fr)); gap: 5px; }
     .sched-cell { font-size: 15px; min-height: 54px; }
@@ -2630,8 +2630,11 @@
   .ev-add {
     width: 100%; min-height: 52px; border-radius: 16px;
     font-size: 15px; font-weight: 900; color: var(--ink-soft);
-    border: 1.5px dashed color-mix(in srgb, var(--accent-soft) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-soft) 42%, transparent);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
   }
   .timer-side.on {
     color: #fff; background: linear-gradient(180deg, var(--btn-a), var(--btn-b));
@@ -2921,7 +2924,8 @@
   }
   .classroom .cls-tab, .classroom .cls-iconbtn, .classroom .cls-chipbtn.ghost,
   .classroom .day-chip, .classroom .clock-link button, .classroom .timer-preset,
-  .classroom .timer-side, .classroom .absent-chip {
+  .classroom .timer-side, .classroom .absent-chip,
+  .classroom .cls-add, .classroom .ev-add {
     box-shadow: var(--cls-shadow-soft), var(--cls-inset);
     border-color: color-mix(in srgb, var(--accent-soft) 26%, transparent);
   }
@@ -2930,9 +2934,13 @@
   :root[data-mode="light"] .classroom .day-chip,
   :root[data-mode="light"] .classroom .clock-link button,
   :root[data-mode="light"] .classroom .timer-preset,
-  :root[data-mode="light"] .classroom .timer-side {
+  :root[data-mode="light"] .classroom .timer-side,
+  :root[data-mode="light"] .classroom .cls-add,
+  :root[data-mode="light"] .classroom .ev-add {
     border-color: color-mix(in srgb, var(--accent) 20%, transparent);
   }
+  :root[data-mode="light"] .classroom .cls-add,
+  :root[data-mode="light"] .classroom .ev-add { color: var(--ink); }
   .classroom .event-card, .classroom .now-card, .classroom .cls-row,
   .classroom .note-toggle, .classroom .cls-edit, .classroom .ev-edit-row {
     box-shadow: 0 16px 38px color-mix(in srgb, var(--accent) 15%, transparent), var(--cls-inset);
@@ -3171,6 +3179,36 @@
      拿掉早期新增鍵專屬的虛線框，+新增天數改回
      .day-chip 實線邊框，與 +複製這一天、-刪除這一天
      三顆完全同款式；「+」也統一半形。 */
+
+  /* ---------- 百寶箱 v55：新增鍵全統一實線 / 操作鍵收編輯列 ----------
+     整寬新增鍵（考程+新增一節、記事+新增一筆）拿掉虛線，
+     與天數小鍵同一套 .day-chip 實線配方。
+     功課表 +新增一節 / -減少一節、回家作業 +新增一項
+     改成小鍵排在編輯筆左邊（新增、減少、筆），只在編輯
+     模式顯示；滿格藏新增、只剩一節藏減少，跟考程天數鍵
+     同規則。工具列列高固定，顯示/隱藏不跳版。
+     導師的話「顯示在考程表下方」開關移入編輯浮層，
+     呈現頁只留大字。 */
+  .sched-add-period, .sched-remove-period, .hw-add-item { display: none; }
+  #pane-schedule.editing .sched-add-period,
+  #pane-schedule.editing .sched-remove-period,
+  #pane-homework.editing .hw-add-item { display: block; }
+  #pane-schedule.editing .sched-add-period.maxed,
+  #pane-schedule.editing .sched-remove-period.single,
+  #pane-homework.editing .hw-add-item.maxed { display: none; }
+  #pane-schedule .cls-toolbar, #pane-homework .cls-toolbar { gap: 7px; }
+  #pane-schedule .sched-add-period, #pane-schedule .sched-remove-period,
+  #pane-homework .hw-add-item {
+    min-height: 42px; padding: 0 11px; font-size: 13px;
+    letter-spacing: .02em; white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    #pane-schedule .cls-toolbar, #pane-homework .cls-toolbar { gap: 6px; }
+    #pane-schedule .sched-add-period, #pane-schedule .sched-remove-period,
+    #pane-homework .hw-add-item { padding: 0 8px; font-size: 12px; }
+  }
+  /* 開關進編輯浮層：貼齊浮層寬度，不沿用呈現頁的外距 */
+  .cls-edit .note-toggle { margin: 2px 0 0; }
 </style>
 </head>
 <body>
@@ -3728,36 +3766,25 @@
       <section class="cls-pane" id="pane-schedule" aria-label="功課表">
         <div class="cls-toolbar">
           <span class="spacer"></span>
+          <button class="day-chip sched-add-period" id="schedAdd" aria-label="新增一節">+新增一節</button>
+          <button class="day-chip sched-remove-period" id="schedRemove" aria-label="減少一節">-減少一節</button>
           <button class="cls-iconbtn" id="schedEditBtn" aria-label="編輯功課表" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
         </div>
         <div class="sched-grid" id="schedGrid" aria-label="一週功課表"></div>
-        <div class="sched-tools">
-          <button class="cls-add" id="schedAdd">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            新增一節
-          </button>
-          <button class="cls-add" id="schedRemove">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
-            減少一節
-          </button>
-        </div>
       </section>
       <!-- 回家作業：打勾確認完成 -->
       <section class="cls-pane" id="pane-homework" aria-label="回家作業">
         <div class="cls-toolbar">
           <span class="spacer"></span>
+          <button class="day-chip hw-add-item" id="hwAdd" aria-label="新增一項回家作業">+新增一項</button>
           <button class="cls-iconbtn" id="hwEditBtn" aria-label="編輯回家作業" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
         </div>
         <div class="cls-table-head hw-head" aria-hidden="true"><span>完成</span><span>科目</span><span>回家作業</span><span></span></div>
         <div id="hwRows"></div>
-        <button class="cls-add" id="hwAdd">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          新增一項
-        </button>
       </section>
       <!-- 導師的話 -->
       <section class="cls-pane" id="pane-note" aria-label="導師的話">
@@ -3766,10 +3793,6 @@
           <button class="cls-iconbtn" id="noteEditBtn" aria-label="編輯導師的話">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
-        </div>
-        <div class="note-toggle">
-          <span class="nt-text">顯示在考程表下方</span>
-          <button class="cls-switch on" id="noteOnExamSwitch" role="switch" aria-checked="true" aria-label="導師的話顯示在考程表下方"></button>
         </div>
         <div class="note-stage"><div class="note-text empty" id="noteText"></div></div>
       </section>
@@ -3805,7 +3828,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v54", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v55", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -3824,6 +3847,25 @@
 
   /* ---------- 狀態 ---------- */
   function freshState() {
+    // v55 預設考程兩天（僅新存檔/無資料時套用，已編輯的存檔不覆蓋）
+    var examDay1 = [
+      { period: "第一節", time: "08:30-08:40", subject: "測驗說明" },
+      { period: "第一二節", time: "08:40-09:50", subject: "社會" },
+      { period: "第三節", time: "10:20-10:30", subject: "測驗說明" },
+      { period: "第三四節", time: "10:30-11:50", subject: "數學（含非選）" },
+      { period: "第五節", time: "13:10-13:20", subject: "測驗說明" },
+      { period: "第五六節", time: "13:20-14:30", subject: "國文" },
+      { period: "第七節", time: "14:55-15:00", subject: "測驗說明" },
+      { period: "第七節", time: "15:00-15:50", subject: "作文" }
+    ];
+    var examDay2 = [
+      { period: "第一節", time: "08:30-08:40", subject: "測驗說明" },
+      { period: "第一二節", time: "08:40-09:50", subject: "自然" },
+      { period: "第三節", time: "10:20-10:30", subject: "測驗說明" },
+      { period: "第三四節", time: "10:30-11:30", subject: "英語（閱讀）" },
+      { period: "第五節", time: "13:10-13:15", subject: "測驗說明" },
+      { period: "第五六節", time: "13:15-13:40", subject: "英語（聽力）" }
+    ];
     return {
       name: "Jolly", img: null, custom: false, nest: null, nestView: null, faces: {},
       hatched: false, bornAt: 0, lastSeen: Date.now(),
@@ -3848,31 +3890,24 @@
         clockLink: "exam",
         timerSound: false,
         timer: { min: 5, sec: 0 },
-        exam: [
-          { period: "第一節", time: "", subject: "" },
-          { period: "第二節", time: "", subject: "" },
-          { period: "第三節", time: "", subject: "" },
-          { period: "第四節", time: "", subject: "" }
-        ],
+        exam: examDay1,
         // v46 考程多天：第一天/第二天…可新增；examDay＝考程表頁選的天，
         // clockExamDay＝時間頁連結考程時跟的那一天（各自記住）
-        examDays: [{ rows: [
-          { period: "第一節", time: "", subject: "" },
-          { period: "第二節", time: "", subject: "" },
-          { period: "第三節", time: "", subject: "" },
-          { period: "第四節", time: "", subject: "" }
-        ] }],
+        // v55 預設就是兩天（內容見上方 examDay1/examDay2）
+        examDays: [{ rows: examDay1 }, { rows: examDay2 }],
         examDay: 0,
         clockExamDay: 0,
         schedule: {
+          // v55 預設八節時間（僅新存檔/無資料時套用）
           periods: [
-            { period: "第一節", time: "08:10–08:55" },
-            { period: "第二節", time: "09:05–09:50" },
-            { period: "第三節", time: "10:10–10:55" },
-            { period: "第四節", time: "11:05–11:50" },
-            { period: "第五節", time: "13:05–13:50" },
-            { period: "第六節", time: "14:00–14:45" },
-            { period: "第七節", time: "14:55–15:40" }
+            { period: "第一節", time: "08:30-09:15" },
+            { period: "第二節", time: "09:25-10:10" },
+            { period: "第三節", time: "10:20-11:05" },
+            { period: "第四節", time: "11:15-12:00" },
+            { period: "第五節", time: "13:10-13:55" },
+            { period: "第六節", time: "14:05-14:50" },
+            { period: "第七節", time: "15:00-15:45" },
+            { period: "第八節", time: "15:55-16:40" }
           ],
           days: [[], [], [], [], []]
         },
@@ -8522,7 +8557,7 @@
       });
       if (rows.length < 6) {
         var add = document.createElement("button");
-        add.className = "ev-add"; add.textContent = "＋ 新增一筆";
+        add.className = "ev-add"; add.textContent = "+ 新增一筆";
         add.addEventListener("click", function () {
           rows.push({ text: "", date: "", countdown: true });
           beep(880, 0.07); renderEditRows();
@@ -9439,7 +9474,7 @@
     C.examDays[C.examDay].rows.forEach(function (r, i) {
       var el = clsRowEl("exam-row", [
         { value: r.period, label: "節次", placeholder: "第一節", cls: "period", fit3: true, max: 12, set: function (v) { r.period = v; } },
-        { value: r.time, label: "時間", placeholder: "08:10–09:00", cls: "time", emptyText: "--:--", max: 24, set: function (v) { r.time = v; } },
+        { value: r.time, label: "時間", placeholder: "08:30-09:40", cls: "time", emptyText: "--:--", max: 24, set: function (v) { r.time = v; } },
         { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 24, set: function (v) { r.subject = v; } }
       ], null, function () {
         C.examDays[C.examDay].rows.splice(i, 1); save(); beep(520, 0.07); renderExamRows();
@@ -9504,6 +9539,9 @@
   function renderSchedule() {
     var grid = $("schedGrid");
     grid.innerHTML = "";
+    /* 筆左小鍵狀態：滿 10 節藏新增、只剩 1 節藏減少 */
+    $("schedAdd").classList.toggle("maxed", S.classroom.schedule.periods.length >= 10);
+    $("schedRemove").classList.toggle("single", S.classroom.schedule.periods.length <= 1);
     var now = new Date();
     var dow = now.getDay();
     var todayIdx = dow >= 1 && dow <= 5 ? dow - 1 : -1;
@@ -9532,7 +9570,7 @@
       });
       var timeIn = document.createElement("input");
       timeIn.type = "text"; timeIn.className = "sp-time-in"; timeIn.value = p.time;
-      timeIn.maxLength = 24; timeIn.placeholder = "08:10–08:55";
+      timeIn.maxLength = 24; timeIn.placeholder = "08:30-09:15";
       timeIn.setAttribute("aria-label", "節次時間");
       timeIn.addEventListener("input", function () {
         p.time = timeIn.value; fillSchedTime(time, timeIn.value); saveSoon();
@@ -9569,6 +9607,7 @@
   function renderHwRows() {
     var box = $("hwRows");
     box.innerHTML = "";
+    $("hwAdd").classList.toggle("maxed", S.classroom.homework.length >= 12);
     S.classroom.homework.forEach(function (r, i) {
       var el = clsRowEl("hw-row", [
         { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 16, set: function (v) { r.subject = v; } },
@@ -9652,27 +9691,17 @@
     save(); beep(520, 0.07); renderSchedule();
   });
 
-  /* ----- 導師的話：大字呈現，鉛筆編輯，可選顯示在考程表下方 ----- */
+  /* ----- 導師的話：大字呈現，鉛筆編輯（顯示開關也在編輯裡） ----- */
   function renderNote() {
     var el = $("noteText");
     var text = S.classroom.note.trim();
     el.textContent = text || "點鉛筆，寫下要跟全班說的話";
     el.classList.toggle("empty", !text);
-    var sw = $("noteOnExamSwitch");
-    sw.classList.toggle("on", S.classroom.noteOnExam);
-    sw.setAttribute("aria-checked", S.classroom.noteOnExam ? "true" : "false");
     renderExamNote();
     renderClockNote();
   }
-  $("noteOnExamSwitch").addEventListener("click", function () {
-    S.classroom.noteOnExam = !S.classroom.noteOnExam;
-    save(); renderNote();
-    beep(S.classroom.noteOnExam ? 1047 : 660, 0.07);
-    clsReact("happy",
-      S.classroom.noteOnExam ? "會顯示在考程表下方。" : "考程表下方先收起來。", "gp-bounce");
-  });
   $("noteEditBtn").addEventListener("click", function () {
-    var area;
+    var area, onExam = S.classroom.noteOnExam;
     openClsEdit("note", "導師的話", function (body) {
       area = document.createElement("textarea");
       area.maxLength = 600;
@@ -9680,11 +9709,33 @@
       area.setAttribute("aria-label", "導師的話內容");
       area.value = S.classroom.note;
       body.appendChild(area);
+      /* v55：「顯示在考程表下方」開關移入編輯裡，
+         跟文字一樣按完成才生效、取消不動 */
+      var toggle = document.createElement("div");
+      toggle.className = "note-toggle";
+      var lab = document.createElement("span");
+      lab.className = "nt-text"; lab.textContent = "顯示在考程表下方";
+      var sw = document.createElement("button");
+      sw.className = "cls-switch" + (onExam ? " on" : "");
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", onExam ? "true" : "false");
+      sw.setAttribute("aria-label", "導師的話顯示在考程表下方");
+      sw.addEventListener("click", function () {
+        onExam = !onExam;
+        sw.classList.toggle("on", onExam);
+        sw.setAttribute("aria-checked", onExam ? "true" : "false");
+        beep(onExam ? 1047 : 660, 0.07);
+      });
+      toggle.appendChild(lab); toggle.appendChild(sw);
+      body.appendChild(toggle);
       setTimeout(function () { area.focus(); }, 60);
     }, function () {
       S.classroom.note = area.value.slice(0, 600);
+      S.classroom.noteOnExam = onExam;
       save(); renderNote();
-      clsReact("happy", "記好了，念給全班聽！", "gp-bounce");
+      clsReact("happy",
+        onExam ? "記好了，會顯示在考程表下方！" : "記好了，考程表下方先收起來。",
+        "gp-bounce");
     });
   });
 
