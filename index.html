@@ -3209,6 +3209,97 @@
   }
   /* 開關進編輯浮層：貼齊浮層寬度，不沿用呈現頁的外距 */
   .cls-edit .note-toggle { margin: 2px 0 0; }
+
+  /* ---------- 百寶箱 v56：觸屏寬螢幕用滿 / 訊息框放大 /
+     時間頁去狀態列與日期列 / 天數標籤不再被大時鐘重疊 ----------
+     重疊根因：clock-main 垂直置中，內容高於可用高度時上下
+     同時溢出，壓到天數列。改 safe center（塞不下就靠上、
+     照常捲動）＋大時鐘字級同時受 vh 上限約束，短橫屏
+     自動縮小，天數列固定高度區永遠不被壓。 */
+  .clock-main, .timer-main-zone { justify-content: safe center; }
+  .clock-dayrow { position: relative; z-index: 2; }
+  #clockTime { font-size: clamp(46px, min(14.5vw, 15vh), 84px); }
+  /* 訊息框文字放大：百寶箱對話框＋主畫面訊息框，
+     框高同步微增，長訊息仍塞得下、不跳版 */
+  .cls-line { height: 84px; font-size: clamp(16.5px, 1.1vw + 12px, 21px); }
+  .msg { height: 68px; font-size: 15.5px; }
+  .msg.long { font-size: 13.5px; }
+  #msgStats { font-size: 12px; min-height: 17px; }
+  @media (max-height: 640px) {
+    .cls-line { height: 74px; font-size: 15.5px; }
+    .msg { height: 62px; font-size: 14.5px; }
+    .msg.long { font-size: 13px; }
+  }
+  /* 寬螢幕（觸屏/桌機橫向）：百寶箱跳出手機寬度上限，
+     內容放大到 1240px 用滿、字級隨寬縮放；手機維持原樣。
+     --pad 改寫成置中留白，編輯浮層左右邊自動跟著對齊。 */
+  @media (min-width: 900px) {
+    .classroom {
+      position: fixed; inset: 0;
+      --pad: max(32px, calc((100vw - 1240px) / 2));
+    }
+    .cls-head { min-height: 76px; }
+    .cls-back { min-height: 54px; font-size: 16.5px; padding: 0 20px 0 15px; }
+    .cls-back svg { width: 22px; height: 22px; }
+    .cls-petbar .gp-pet, .cls-petbar img { width: 74px; height: 74px; }
+    .cls-line { height: 92px; font-size: clamp(19px, 1.5vw + 8px, 24px); padding: 10px 18px; border-radius: 18px; }
+    .cls-tabs { gap: 10px; justify-content: safe center; }
+    .cls-tab { min-width: 118px; min-height: 66px; font-size: 15.5px; border-radius: 18px; }
+    .cls-tab svg { width: 26px; height: 26px; }
+    .cls-iconbtn { width: 54px; height: 54px; border-radius: 17px; }
+    .cls-iconbtn svg { width: 26px; height: 26px; }
+    .cls-toolbar { min-height: 58px; }
+    .cls-chipbtn { min-height: 52px; font-size: 16px; padding: 0 20px; }
+    .cls-status { font-size: 16px; min-height: 36px; }
+    .clock-link { gap: 10px; }
+    .clock-link button { min-height: 56px; font-size: 17px; border-radius: 16px; }
+    .clock-dayrow { height: 52px; }
+    .clock-daylab { font-size: 16px; }
+    .day-chip { min-height: 44px; font-size: 15.5px; padding: 0 20px; }
+    .exam-dayrow .day-chip { min-height: 48px; }
+    #clockTime { font-size: clamp(84px, min(9.5vw, 17vh), 138px); }
+    #timerTime { font-size: clamp(84px, min(11vw, 19vh), 150px); }
+    #timerTime.long { font-size: clamp(64px, min(8vw, 15vh), 112px); }
+    .now-card { min-height: 196px; margin-top: 16px; padding: 18px 24px 16px; border-radius: 24px; }
+    .now-card .nc-period { font-size: 28px; }
+    .now-card .nc-subject { font-size: 50px; }
+    .now-card.idle .nc-subject { font-size: 30px; }
+    .now-card .nc-time { font-size: 34px; margin-top: 6px; }
+    .now-card .nc-sub { font-size: 17px; }
+    .runbar-lab { font-size: 14.5px; }
+    .note-mqline { height: 56px; }
+    .note-mqline .mq-track span { font-size: 25px; }
+    .note-mqline.empty .mq-track span { font-size: 17px; }
+    .timer-preset { min-height: 66px; font-size: 23px; }
+    .timer-preset small { font-size: 13px; }
+    .timer-main { width: 92px; height: 92px; }
+    .timer-side { width: 66px; height: 66px; }
+    .exam-head, .exam-row { grid-template-columns: 46px 92px 176px minmax(0, 1fr) 46px; }
+    .hw-head, .hw-row { grid-template-columns: 60px 110px minmax(0, 1fr) 46px; }
+    .cls-table-head { font-size: 14px; }
+    .cls-row { min-height: 68px; border-radius: 18px; }
+    .cls-cell { font-size: 20px; }
+    .cls-cell.time { font-size: 18px; }
+    .cls-cell.subject { font-size: 24px; }
+    .sched-grid { grid-template-columns: 92px repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .sched-head { font-size: 16px; }
+    .sched-period, .sched-cell { min-height: 76px; border-radius: 16px; }
+    .sched-period .sp-name { font-size: 17.5px; }
+    .sched-period .sp-time { font-size: 13px; }
+    .sched-cell { font-size: 20px; }
+    .sched-cell.now { font-size: 22px; }
+    .note-text { font-size: clamp(46px, 5vw, 68px); }
+    .note-text.empty { font-size: clamp(24px, 3vw, 34px); }
+    .event-card { padding: 22px 26px 20px; border-radius: 26px; }
+    .mq-track span { font-size: 36px; }
+    .plaque-days .pd-num { font-size: 60px; }
+    .plaque-days .pd-lab { font-size: 18px; }
+    .plaque-days .pd-unit { font-size: 20px; }
+    .plaque-date .pd-ymd { font-size: 24px; }
+    .plaque-date .pd-week { font-size: 15px; }
+    .event-empty { font-size: 19px; }
+    .drawn-row .d-chip { height: 32px; }
+  }
 </style>
 </head>
 <body>
@@ -3698,9 +3789,7 @@
         <div class="clock-dayrow" id="clockDayRow" aria-label="連結的考程天數"></div>
         <div class="clock-main">
           <div class="cls-bigtime fxnum" id="clockTime">--:--:--</div>
-          <div class="cls-dateline" id="clockDate"></div>
           <div class="now-card idle" id="nowCard">
-            <div class="nc-state" id="ncState">現在</div>
             <div class="nc-main"><span class="nc-period" id="ncPeriod"></span><span class="nc-subject" id="ncSubject"></span></div>
             <div class="nc-time fxnum" id="ncTime"></div>
             <div class="nc-sub" id="ncSub"></div>
@@ -3828,7 +3917,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v55", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v56", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9077,8 +9166,6 @@
   });
   function tickClock(now) {
     setFxNum($("clockTime"), pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds()));
-    var week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
-    $("clockDate").textContent = (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · 星期" + week;
     var card = $("nowCard");
     var link = S.classroom.clockLink;
     /* 量條預設以這一分鐘計量；連結到正在進行的節次時改以該節起訖計量 */
@@ -9129,12 +9216,9 @@
           sub = link === "exam" ? "到考程表填節次時間，這裡就會跟著走" : "到功課表填節次時間，這裡就會跟著走";
         }
       }
-      if (link === "exam" && S.classroom.examDays.length > 1 && state)
-        state = examDayName(S.classroom.clockExamDay) + " · " + state;
       card.classList.toggle("idle", idle);
-      $("ncState").textContent = state;
       $("ncPeriod").textContent = period;
-      fitPeriodFont($("ncPeriod"), period, 22);
+      fitPeriodFont($("ncPeriod"), period, window.innerWidth >= 900 ? 28 : 22);
       $("ncPeriod").style.display = period ? "" : "none";
       $("ncSubject").textContent = subject;
       setFxNum($("ncTime"), time);
@@ -9357,7 +9441,7 @@
       cell.className = "cls-cell" + (f.cls ? " " + f.cls : "") + (f.value ? "" : " empty");
       if (f.cls === "time") { cell.classList.add("fxnum"); setFxNum(cell, f.value || f.emptyText || "—"); }
       else cell.textContent = f.value || f.emptyText || "—";
-      if (f.fit3) fitPeriodFont(cell, f.value, 16.5);
+      if (f.fit3) fitPeriodFont(cell, f.value, window.innerWidth >= 900 ? 20 : 16.5);
       row.appendChild(cell);
       var input = document.createElement("input");
       input.type = "text"; input.value = f.value; input.maxLength = f.max || 40;
@@ -9369,7 +9453,7 @@
         if (f.cls === "time") setFxNum(cell, input.value || f.emptyText || "—");
         else cell.textContent = input.value || f.emptyText || "—";
         cell.classList.toggle("empty", !input.value);
-        if (f.fit3) { fitPeriodFont(cell, input.value, 16.5); fitPeriodFont(input, input.value, 16); }
+        if (f.fit3) { fitPeriodFont(cell, input.value, window.innerWidth >= 900 ? 20 : 16.5); fitPeriodFont(input, input.value, 16); }
         saveSoon();
         if (onChange) onChange();
       });
