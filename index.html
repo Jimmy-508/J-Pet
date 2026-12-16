@@ -4005,7 +4005,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v58", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v59", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8468,7 +8468,9 @@
      或編輯浮層開啟時不觸發（計時到了就再等 10 秒）；
      跑馬燈、量條寵、記事遊玩寵、倒數都照常運作，
      因為只收合外框、內容本身不動。喚回的那一下觸控
-     吞掉 click，避免誤勾回家作業/誤按倒數鍵。 ----- */
+     吞掉 click，避免誤勾回家作業/誤按倒數鍵。
+     例外（v59）：倒數剩 10 秒自動喚回滑回標題列，
+     最後 10 秒不准再沉浸，結束反應接得上、看得到。 ----- */
   var CLS_IMMERSIVE_PANES = { events: 1, clock: 1, timer: 1, exam: 1, schedule: 1, homework: 1, note: 1 };
   var clsImmersiveTimer = 0, clsImmersiveMoveTimer = 0, clsWakeSwallowUntil = 0;
   function clsImmersiveBlocked() {
@@ -8478,6 +8480,9 @@
     if (pane && pane.classList.contains("editing")) return true;
     var ae = document.activeElement;
     if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && $("classroom").contains(ae)) return true;
+    /* 倒數最後 10 秒不沉浸：標題列已在剩 10 秒時滑回來，
+       不能在結束那一刻又收合蓋掉「時間到」反應 */
+    if (clsState.timer.phase === "running" && clsState.timer.endAt - Date.now() <= 10000) return true;
     return false;
   }
   function armClsImmersive() {
@@ -9519,9 +9524,9 @@
       setTimeout(function () { beep(1568, 0.22); }, 780);
     }
     if (clsState.open) {
-      /* 沉浸中結束：先把標題列滑回來，「時間到」的寵反應才看得到；
-         不切分頁，人在哪一頁就在哪一頁看到。喚回同時重置
-         10 秒計時，反應至少停留 10 秒才再沉浸。 */
+      /* 剩 10 秒時標題列已滑回來（tickTimer），結束這裡再喚回
+         一次是重置 10 秒計時：不切分頁，人在哪一頁就在哪一頁
+         看到「時間到」反應，反應至少停留 10 秒才再沉浸。 */
       wakeClsImmersive();
       gamePetFx($("classPetImg"), "star", 7);
       clsReact("happy", "時間到！量條吃光光。", "gp-spin");
@@ -9534,8 +9539,17 @@
     var T = clsState.timer;
     if (T.phase !== "running") return;
     T.remainMs = T.endAt - Date.now();
-    if (T.remainMs <= 0) finishTimer();
-    else if (clsState.open) renderTimerUI();
+    if (T.remainMs <= 0) { finishTimer(); return; }
+    /* 剩 10 秒：沉浸中就回復原狀，標題列滑回來，
+       最後倒數跟結束反應都看得到。喚回同時重置
+       10 秒計時，且最後 10 秒不准再沉浸
+       （clsImmersiveBlocked），不會立刻又收合。
+       不在沉浸中（編輯/抽籤/已喚回）就不重複喚回，
+       不去干擾使用者當下的計時。 */
+    if (clsState.open && T.remainMs <= 10000 &&
+        $("classroom").classList.contains("immersive"))
+      wakeClsImmersive();
+    if (clsState.open) renderTimerUI();
   }
   /* 吃的碎屑：從寵嘴邊掉下來 */
   function spawnCrumb() {
