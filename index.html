@@ -2795,7 +2795,6 @@
     box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 40%, transparent),
       inset 0 1px 0 rgba(255,255,255,.45);
   }
-  .day-chip.add { border-style: dashed; }
   .day-chip.del-armed { color: #fff; background: linear-gradient(180deg, #f43f5e, #be123c); border-color: rgba(255,255,255,.5); }
   :root[data-mode="light"] .day-chip { color: var(--ink); }
   :root[data-mode="light"] .day-chip.selected, :root[data-mode="light"] .day-chip.del-armed { color: #fff; }
@@ -3025,7 +3024,7 @@
   #pane-timer .timer-presets { padding-top: 6px; }
   #pane-timer .timer-controls { padding-bottom: 2px; }
   /* 考程天數操作只在編輯模式顯示，排在編輯筆左邊：
-     ＋新增天數 / +複製這一天 / -刪除這一天 / 筆。
+     +新增天數 / +複製這一天 / -刪除這一天 / 筆。
      非編輯模式全隱藏；滿 7 天藏新增與複製；只剩 1 天藏刪除。
      工具列列高固定（min-height 50px），顯示/隱藏不跳版。 */
   .exam-add-day, .exam-copy-day, .exam-del-day { display: none; }
@@ -3149,6 +3148,11 @@
       padding: 0 8px; font-size: 12px;
     }
   }
+
+  /* ---------- 百寶箱 v53：+新增天數與複製/刪除同款式 ----------
+     拿掉早期新增鍵專屬的虛線框，+新增天數改回
+     .day-chip 實線邊框，與 +複製這一天、-刪除這一天
+     三顆完全同款式；「+」也統一半形。 */
 </style>
 </head>
 <body>
@@ -3686,7 +3690,7 @@
       <section class="cls-pane" id="pane-exam" aria-label="考程表">
         <div class="cls-toolbar">
           <span class="spacer"></span>
-          <button class="day-chip add exam-add-day" id="examAddDay" aria-label="新增一天考程">＋新增天數</button>
+          <button class="day-chip exam-add-day" id="examAddDay" aria-label="新增一天考程">+新增天數</button>
           <button class="day-chip exam-copy-day" id="examCopyDay" aria-label="複製這一天的考程">+複製這一天</button>
           <button class="day-chip day-del exam-del-day" id="examDelDay" aria-label="刪除這一天的考程">-刪除這一天</button>
           <button class="cls-iconbtn" id="examEditBtn" aria-label="編輯考程表" aria-pressed="false">
@@ -3783,7 +3787,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v52", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v53", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
