@@ -3024,10 +3024,17 @@
   }
   #pane-timer .timer-presets { padding-top: 6px; }
   #pane-timer .timer-controls { padding-bottom: 2px; }
-  /* 考程「＋新增天數」只在編輯模式顯示，位置在編輯筆左邊 */
-  .exam-add-day { display: none; min-height: 46px; }
-  #pane-exam.editing .exam-add-day { display: block; }
-  #pane-exam.editing .exam-add-day.maxed { display: none; }
+  /* 考程天數操作只在編輯模式顯示，排在編輯筆左邊：
+     ＋新增天數 / +複製這一天 / -刪除這一天 / 筆。
+     非編輯模式全隱藏；滿 7 天藏新增與複製；只剩 1 天藏刪除。
+     工具列列高固定（min-height 50px），顯示/隱藏不跳版。 */
+  .exam-add-day, .exam-copy-day, .exam-del-day { display: none; }
+  #pane-exam.editing .exam-add-day,
+  #pane-exam.editing .exam-copy-day,
+  #pane-exam.editing .exam-del-day { display: block; }
+  #pane-exam.editing .exam-add-day.maxed,
+  #pane-exam.editing .exam-copy-day.maxed,
+  #pane-exam.editing .exam-del-day.single { display: none; }
   /* 考程導師沒留言：不顯示提示語、不佔版面 */
   #pane-exam .note-mqline.off { display: none; }
   /* 功課表節次時間分隔：短直式 |（取代橫線） */
@@ -3126,6 +3133,22 @@
      一行塞進欄框、不換行不溢出。時間頁連結考程的節次
      （nc-period）套同一規則。 */
   .cls-cell.period { white-space: nowrap; overflow: hidden; }
+
+  /* ---------- 百寶箱 v52：考程複製/刪除這一天移到編輯筆左邊 ----------
+     三顆文字鍵＋筆同一列，緊湊尺寸塞進手機寬度不擠；
+     窄螢幕字級與內距再縮一階。刪除鍵平時低調，
+     按下武裝（del-armed）才轉紅確認，防誤刪。 */
+  #pane-exam .cls-toolbar { gap: 7px; }
+  #pane-exam .exam-add-day, #pane-exam .exam-copy-day, #pane-exam .exam-del-day {
+    min-height: 42px; padding: 0 11px; font-size: 13px;
+    letter-spacing: .02em; white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    #pane-exam .cls-toolbar { gap: 6px; }
+    #pane-exam .exam-add-day, #pane-exam .exam-copy-day, #pane-exam .exam-del-day {
+      padding: 0 8px; font-size: 12px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -3663,7 +3686,9 @@
       <section class="cls-pane" id="pane-exam" aria-label="考程表">
         <div class="cls-toolbar">
           <span class="spacer"></span>
-          <button class="day-chip add exam-add-day" id="examAddDay" aria-label="新增一天考程">＋ 新增天數</button>
+          <button class="day-chip add exam-add-day" id="examAddDay" aria-label="新增一天考程">＋新增天數</button>
+          <button class="day-chip exam-copy-day" id="examCopyDay" aria-label="複製這一天的考程">+複製這一天</button>
+          <button class="day-chip day-del exam-del-day" id="examDelDay" aria-label="刪除這一天的考程">-刪除這一天</button>
           <button class="cls-iconbtn" id="examEditBtn" aria-label="編輯考程表" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
@@ -3758,7 +3783,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v51", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v52", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9294,30 +9319,50 @@
       });
       row.appendChild(b);
     });
-    $("examAddDay").classList.toggle("maxed", C.examDays.length >= 7);
-    if ($("pane-exam").classList.contains("editing") && C.examDays.length > 1) {
-      var armed = Date.now() < clsState.delDayArmed;
-      var del = document.createElement("button");
-      del.className = "day-chip day-del" + (armed ? " del-armed" : "");
-      del.textContent = armed ? "確定刪除" + examDayName(C.examDay) + "？" : "刪除這一天";
-      del.addEventListener("click", function () {
-        if (Date.now() >= clsState.delDayArmed) {
-          clsState.delDayArmed = Date.now() + 3000;
-          beep(660, 0.07); renderExamDayRow();
-          return;
-        }
-        C.examDays.splice(C.examDay, 1);
-        C.examDay = clamp(C.examDay, 0, C.examDays.length - 1);
-        C.clockExamDay = clamp(C.clockExamDay, 0, C.examDays.length - 1);
-        C.exam = C.examDays[0].rows;
-        clsState.delDayArmed = 0;
-        save(); beep(520, 0.08);
-        renderExamRows(); renderClockDayRow();
-        clsReact("normal", "刪掉一天，考程剩 " + C.examDays.length + " 天。");
-      });
-      row.appendChild(del);
-    }
+    /* 工具列三顆鍵的狀態：滿 7 天藏新增/複製，只剩 1 天藏刪除，
+       刪除武裝中轉紅顯示「確定刪除？」 */
+    var maxed = C.examDays.length >= 7;
+    $("examAddDay").classList.toggle("maxed", maxed);
+    $("examCopyDay").classList.toggle("maxed", maxed);
+    var delBtn = $("examDelDay");
+    delBtn.classList.toggle("single", C.examDays.length <= 1);
+    var armed = Date.now() < clsState.delDayArmed;
+    delBtn.classList.toggle("del-armed", armed);
+    delBtn.textContent = armed ? "確定刪除？" : "-刪除這一天";
   }
+  $("examDelDay").addEventListener("click", function () {
+    var C = S.classroom;
+    if (C.examDays.length <= 1) return;
+    if (Date.now() >= clsState.delDayArmed) {
+      clsState.delDayArmed = Date.now() + 3000;
+      beep(660, 0.07); renderExamDayRow();
+      return;
+    }
+    C.examDays.splice(C.examDay, 1);
+    C.examDay = clamp(C.examDay, 0, C.examDays.length - 1);
+    C.clockExamDay = clamp(C.clockExamDay, 0, C.examDays.length - 1);
+    C.exam = C.examDays[0].rows;
+    clsState.delDayArmed = 0;
+    save(); beep(520, 0.08);
+    renderExamRows(); renderClockDayRow();
+    clsReact("normal", "刪掉一天，考程剩 " + C.examDays.length + " 天。");
+  });
+  $("examCopyDay").addEventListener("click", function () {
+    var C = S.classroom;
+    if (C.examDays.length >= 7) return;
+    /* 複製目前選取那一天的全部內容（節次/時間/科目全抄）
+       成新的一天加在最後，不動既有天數順序，並切過去編輯 */
+    var srcName = examDayName(C.examDay);
+    var src = C.examDays[C.examDay].rows;
+    C.examDays.push({ rows: src.map(function (r) {
+      return { period: r.period, time: r.time, subject: r.subject };
+    }) });
+    C.examDay = C.examDays.length - 1;
+    clsState.delDayArmed = 0;
+    save(); beep(1047, 0.08);
+    renderExamRows(); renderClockDayRow();
+    clsReact("happy", srcName + "全複製好了，這是" + examDayName(C.examDay) + "！", "gp-bounce");
+  });
   $("examAddDay").addEventListener("click", function () {
     var C = S.classroom;
     if (C.examDays.length >= 7) return;
