@@ -3360,6 +3360,34 @@
     #pane-exam::before, #pane-exam::after, #pane-schedule::before, #pane-schedule::after,
     #pane-homework::before, #pane-homework::after { transition-duration: .01s; }
   }
+
+  /* ---------- 百寶箱 v58：時間頁資訊框文字兩倍 ----------
+     考程表/功課表模式大時鐘下方的資訊框（節次/科目/時間/
+     附註）字級全部變成 v57 的兩倍，觸屏後排也看得清。
+     長科目名、時間串、附註塞不下時由 JS（fitNowCard）等比
+     縮小到一行塞得下、不溢出，下限不低於 v57 字級（科目/
+     附註），再長就照舊換行。卡片 min-height 涵蓋進行中與
+     第一節前兩種最高狀態，切換狀態不跳版；行高收緊讓
+     兩倍字不把卡片撐得過高。 */
+  .now-card { min-height: 232px; }
+  .now-card .nc-main { gap: 20px; }
+  .now-card .nc-period { font-size: 44px; line-height: 1.15; }
+  .now-card .nc-subject { font-size: 74px; }
+  .now-card.idle .nc-subject { font-size: 44px; }
+  .now-card .nc-time { font-size: 48px; line-height: 1.15; }
+  .now-card .nc-sub { font-size: 28px; line-height: 1.3; }
+  @media (max-height: 640px) {
+    .now-card { min-height: 224px; }
+    .now-card .nc-subject { font-size: 62px; }
+  }
+  @media (min-width: 900px) {
+    .now-card { min-height: 240px; padding: 14px 24px 12px; }
+    .now-card .nc-period { font-size: 56px; }
+    .now-card .nc-subject { font-size: 100px; }
+    .now-card.idle .nc-subject { font-size: 60px; }
+    .now-card .nc-time { font-size: 68px; }
+    .now-card .nc-sub { font-size: 34px; }
+  }
 </style>
 </head>
 <body>
@@ -3977,7 +4005,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v57", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v58", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9290,6 +9318,50 @@
         : "只看時間，陪你。", "gp-bounce");
     });
   });
+  /* 資訊框字級（v58 兩倍）：CSS 定義兩倍基準字級，這裡只在
+     塞不下時等比縮小——長科目名縮到一行塞進卡片（節次同列
+     塞不下就先換到上一行、科目維持兩倍；科目自己也塞不下
+     才縮），時間串依固定槽寬 7.98em 縮，附註縮到一行。
+     科目/附註縮小下限＝v57 字級，再長照舊換行，永遠不比
+     以前小。基準字級須與 CSS v58 區塊同步。 */
+  function ncTextUnits(text) {
+    var units = 0;
+    String(text || "").split("").forEach(function (ch) {
+      units += ch === " " || ch === "　" ? 0.35
+        : /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 1 : 0.55;
+    });
+    return units;
+  }
+  function fitNowCard(period, subject, time, sub, idle) {
+    var key = [window.innerWidth, window.innerHeight <= 640 ? 1 : 0,
+      period, subject, time, sub, idle ? 1 : 0].join("|");
+    if (fitNowCard._key === key) return;
+    var wide = window.innerWidth >= 900;
+    var avail = $("nowCard").clientWidth - (wide ? 48 : 32) - 2; /* 扣左右 padding，留 2px 防次像素誤差把最後一字擠換行 */
+    if (avail <= 0) return; /* 卡片隱藏中，顯示後的 tick 會補算 */
+    fitNowCard._key = key;
+    var periodBase = wide ? 56 : 44;
+    var subjectBase = idle ? (wide ? 60 : 44)
+      : wide ? 100 : (window.innerHeight <= 640 ? 62 : 74);
+    var subjectFloor = idle ? (wide ? 30 : 22)
+      : wide ? 50 : (window.innerHeight <= 640 ? 31 : 37);
+    var subjectUnits = ncTextUnits(subject) * 1.05; /* 含 letter-spacing .05em */
+    var periodW = period ? Math.min(ncTextUnits(period), 3) * periodBase + 20 : 0;
+    var subjectSize = subjectBase;
+    if (subjectUnits > 0 && periodW + subjectUnits * subjectSize > avail &&
+        subjectUnits * subjectSize > avail)
+      subjectSize = Math.max(subjectFloor, avail / subjectUnits);
+    $("ncSubject").style.fontSize =
+      subjectSize < subjectBase ? subjectSize.toFixed(1) + "px" : "";
+    var timeBase = wide ? 68 : 48;
+    var timeSize = time ? Math.min(timeBase, avail / 7.98) : timeBase;
+    $("ncTime").style.fontSize = timeSize < timeBase ? timeSize.toFixed(1) + "px" : "";
+    var subBase = wide ? 34 : 28, subFloor = wide ? 17 : 14;
+    var subUnits = ncTextUnits(sub);
+    var subSize = subUnits > 0
+      ? Math.max(subFloor, Math.min(subBase, avail / subUnits)) : subBase;
+    $("ncSub").style.fontSize = subSize < subBase ? subSize.toFixed(1) + "px" : "";
+  }
   function tickClock(now) {
     setFxNum($("clockTime"), pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds()));
     var card = $("nowCard");
@@ -9344,13 +9416,14 @@
       }
       card.classList.toggle("idle", idle);
       $("ncPeriod").textContent = period;
-      fitPeriodFont($("ncPeriod"), period, window.innerWidth >= 900 ? 28 : 22);
+      fitPeriodFont($("ncPeriod"), period, window.innerWidth >= 900 ? 56 : 44);
       $("ncPeriod").style.display = period ? "" : "none";
       $("ncSubject").textContent = subject;
       setFxNum($("ncTime"), time);
       $("ncTime").style.display = time ? "" : "none";
       $("ncSub").textContent = sub;
       $("ncSub").style.display = sub ? "" : "none";
+      fitNowCard(period, subject, time, sub, idle);
     }
     p = clamp(p, 0, 1);
     $("clockFill").style.width = (p * 100).toFixed(2) + "%";
@@ -9446,6 +9519,10 @@
       setTimeout(function () { beep(1568, 0.22); }, 780);
     }
     if (clsState.open) {
+      /* 沉浸中結束：先把標題列滑回來，「時間到」的寵反應才看得到；
+         不切分頁，人在哪一頁就在哪一頁看到。喚回同時重置
+         10 秒計時，反應至少停留 10 秒才再沉浸。 */
+      wakeClsImmersive();
       gamePetFx($("classPetImg"), "star", 7);
       clsReact("happy", "時間到！量條吃光光。", "gp-spin");
     } else {
