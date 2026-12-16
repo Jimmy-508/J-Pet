@@ -3536,6 +3536,18 @@
       flex: none; max-width: none; padding: 0 16px; font-size: 15px;
     }
   }
+
+  /* ---------- 百寶箱 v62：科目長名自動縮字一行 ----------
+     考程科目欄（顯示格＋編輯輸入框）與功課表科目格
+     （顯示字＋編輯輸入框）長名不再換行/截斷：JS 依實測
+     欄寬等比縮小字級塞進一行（如「數學（含非選）」），
+     跟節次 fitPeriodFont 同一套字寬估算。下限約原字級
+     六成，再長就停在下限改回換行（fit-wrap），不縮到
+     看不見、也不裁字。 */
+  .exam-row .cls-cell.subject { white-space: nowrap; }
+  .exam-row .cls-cell.subject.fit-wrap { white-space: normal; }
+  .sched-cell .sc-text { white-space: nowrap; }
+  .sched-cell .sc-text.fit-wrap { white-space: normal; }
 </style>
 </head>
 <body>
@@ -4155,7 +4167,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v61", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v62", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9800,6 +9812,71 @@
     });
     el.style.fontSize = units > 3 ? (base * 3 / units).toFixed(1) + "px" : "";
   }
+  /* 科目長名縮字（v62）：依實測欄寬把字級等比縮到一行
+     塞得下，短名維持原字級（清掉 inline）。factor 含
+     letter-spacing 與估算餘裕；下限 floorRatio×原字級，
+     到下限還塞不下就回傳 true，顯示格改回換行不裁字。
+     基準字級須與 CSS 同步：考程科目 19/當節 21.5、
+     寬螢幕 24/當節 27，輸入框 16；功課表科目 16
+     （窄螢幕 15）/進行中 17.5、寬螢幕 20/進行中 22，
+     輸入框 15。 */
+  function fitSubjectFont(el, text, base, avail, factor) {
+    var units = ncTextUnits(text);
+    if (!units || avail <= 0) { el.style.fontSize = ""; return false; }
+    var need = units * factor * base;
+    if (need <= avail) { el.style.fontSize = ""; return false; }
+    var size = avail / (units * factor);
+    var floor = base * 0.6;
+    el.style.fontSize = Math.max(floor, size).toFixed(1) + "px";
+    return size < floor;
+  }
+  /* 考程科目一對（顯示格＋編輯輸入框）同步縮：欄寬取
+     目前看得見的那個（編輯中顯示格隱藏、反之亦然），
+     輸入框可用寬再扣左右 padding 18＋邊框 2＋餘裕 2。 */
+  function fitExamSubjectPair(cell, input, text) {
+    var colW = cell.clientWidth || input.clientWidth;
+    if (!colW) return; /* 分頁隱藏中，切到考程表重繪時補算 */
+    var wide = window.innerWidth >= 900;
+    var now = cell.parentElement && cell.parentElement.classList.contains("now");
+    var wrap = fitSubjectFont(cell, text, wide ? (now ? 27 : 24) : (now ? 21.5 : 19), colW - 2, 1.05);
+    cell.classList.toggle("fit-wrap", wrap);
+    fitSubjectFont(input, text, 16, colW - 22, 1.02);
+  }
+  function fitExamSubjects() {
+    $("examRows").querySelectorAll(".cls-cell.subject").forEach(function (cell) {
+      var input = cell.nextElementSibling;
+      if (input) fitExamSubjectPair(cell, input, input.value);
+    });
+  }
+  /* 功課表科目格一對（顯示字＋編輯輸入框）同步縮：
+     欄寬取格子實寬，顯示字扣格 padding 4＋邊框 2，
+     輸入框扣自己 padding 6＋邊框 2。 */
+  function fitSchedSubjectPair(textEl, input, text) {
+    var sc = textEl.parentElement;
+    var colW = sc ? sc.clientWidth : 0;
+    if (!colW) return; /* 分頁隱藏中，切到功課表重繪時補算 */
+    var wide = window.innerWidth >= 900;
+    var now = sc.classList.contains("now");
+    var base = wide ? (now ? 22 : 20)
+      : now ? 17.5 : (window.innerWidth <= 380 ? 15 : 16);
+    var wrap = fitSubjectFont(textEl, text, base, colW - 8, 1.02);
+    textEl.classList.toggle("fit-wrap", wrap);
+    fitSubjectFont(input, text, 15, colW - 14, 1.02);
+  }
+  function fitSchedSubjects() {
+    $("schedGrid").querySelectorAll(".sched-cell .sc-text").forEach(function (textEl) {
+      var input = textEl.nextElementSibling;
+      if (input) fitSchedSubjectPair(textEl, input, input.value);
+    });
+  }
+  /* 旋轉/視窗寬度改變就地重算縮字，不重繪（編輯中
+     不丟焦點）；只看寬度，手機鍵盤彈出改高度不觸發。 */
+  var fitSubjectW = window.innerWidth;
+  window.addEventListener("resize", function () {
+    if (window.innerWidth === fitSubjectW) return;
+    fitSubjectW = window.innerWidth;
+    if (clsState.open) { fitExamSubjects(); fitSchedSubjects(); }
+  });
   function clsRowEl(rowClass, fields, onChange, onDelete) {
     var row = document.createElement("div");
     row.className = "cls-row " + rowClass;
@@ -9821,6 +9898,7 @@
         else cell.textContent = input.value || f.emptyText || "—";
         cell.classList.toggle("empty", !input.value);
         if (f.fit3) { fitPeriodFont(cell, input.value, window.innerWidth >= 900 ? 20 : 16.5); fitPeriodFont(input, input.value, 16); }
+        if (f.fitSubject) fitExamSubjectPair(cell, input, input.value);
         saveSoon();
         if (onChange) onChange();
       });
@@ -9976,7 +10054,7 @@
       var el = clsRowEl("exam-row", [
         { value: r.period, label: "節次", placeholder: "第一節", cls: "period", fit3: true, max: 12, set: function (v) { r.period = v; } },
         { value: r.time, label: "時間", placeholder: "08:30-09:40", cls: "time", emptyText: "--:--", max: 24, set: function (v) { r.time = v; } },
-        { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 24, set: function (v) { r.subject = v; } }
+        { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", fitSubject: true, max: 24, set: function (v) { r.subject = v; } }
       ], null, function () {
         C.examDays[C.examDay].rows.splice(i, 1); save(); beep(520, 0.07); renderExamRows();
       });
@@ -9987,6 +10065,7 @@
       if (examIsNow(r.time, now)) el.classList.add("now");
       box.appendChild(el);
     });
+    fitExamSubjects(); /* 列都進版面、當節標好後才量得到欄寬 */
     renderExamNote();
   }
   function fillNoteMarquee(el, text, placeholder) {
@@ -10097,6 +10176,7 @@
             S.classroom.schedule.days[dayIdx][pi] = input.value;
             text.textContent = input.value || "—";
             sc.classList.toggle("empty", !input.value);
+            fitSchedSubjectPair(text, input, input.value);
             saveSoon();
           });
           sc.appendChild(text); sc.appendChild(input);
@@ -10104,6 +10184,7 @@
         })(di);
       }
     });
+    fitSchedSubjects(); /* 格都進版面後才量得到欄寬 */
   }
   function renderHwRows() {
     var box = $("hwRows");
