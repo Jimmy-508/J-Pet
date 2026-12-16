@@ -3049,6 +3049,59 @@
     #pane-events > .events-petwrap { transition: opacity .01s; }
     .dr-inner.fly { transition-duration: .01s; }
   }
+
+  /* ---------- 百寶箱 v48：抽籤一屏塞完 / 開牌數字錨定中央 ----------
+     牌牆尺寸由 JS 依牌數與舞台實際寬高算好寫入 CSS 變數：
+     列數、牌寬高、間距、數字大小全部連動，全部牌＋已抽列
+     一屏看完不捲動；桌機寬就多列、手機窄就多行但牌縮到塞完，
+     牌面在塞得下的前提下盡量大。 */
+  #pane-draw { overflow: hidden; }
+  .draw-stage { flex: 1 1 auto; min-height: 0; }
+  .draw-grid {
+    height: 100%; width: 100%; max-width: none; margin: 0 auto; padding: 2px;
+    gap: var(--draw-gap, 8px);
+    grid-template-columns: repeat(var(--draw-cols, 6), var(--draw-card-w, 52px));
+    grid-auto-rows: var(--draw-card-h, 69px);
+    align-content: center; justify-content: center;
+  }
+  .draw-card { width: 100%; height: 100%; aspect-ratio: auto; }
+  .draw-card .mem-face { border-radius: var(--draw-radius, 14px); }
+  .draw-front-num { font-size: var(--draw-num-fs, 30px); }
+  .draw-front-unit { font-size: var(--draw-unit-fs, 12px); margin-top: 2px; }
+  /* 已抽列固定預留兩行高度：抽幾張都不推擠牌牆、不跳版；
+     籌碼寬度由 JS 依已抽張數縮放，全部塞進預留區 */
+  .drawn-row {
+    height: 62px; min-height: 62px; flex: none;
+    align-content: center; overflow: hidden; padding: 2px 2px 4px;
+    gap: 5px var(--chip-gap, 5px);
+  }
+  .drawn-row .d-chip {
+    width: var(--chip-w, 34px); min-width: 0; height: 27px; padding: 0;
+    font-size: var(--chip-fs, 13px);
+  }
+  @media (max-height: 640px) {
+    #pane-draw .cls-toolbar { min-height: 44px; }
+    #pane-draw .cls-status { min-height: 24px; }
+    .drawn-row { height: 38px; min-height: 38px; }
+    .drawn-row .d-chip { height: 24px; }
+  }
+  /* 開牌大數字：絕對錨定舞台正中央，全程單一 WAAPI 動畫
+     （放大→停留→縮回目標卡＋淡化），不再有 CSS 動畫 fill
+     與 inline transform/transition 互相覆蓋造成的下墜跳變 */
+  .draw-reveal .dr-inner {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); transform-origin: 50% 50%;
+    transition: none; opacity: 0;
+  }
+  .draw-reveal.show .dr-inner { animation: none; }
+  @media (min-width: 700px) {
+    .draw-grid {
+      max-width: none; padding: 2px; gap: var(--draw-gap, 11px);
+      grid-template-columns: repeat(var(--draw-cols, 8), var(--draw-card-w, 72px));
+    }
+    .draw-front-num { font-size: var(--draw-num-fs, 38px); }
+    .draw-front-unit { font-size: var(--draw-unit-fs, 13px); }
+  }
 </style>
 </head>
 <body>
@@ -3681,7 +3734,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v47", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v48", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8109,7 +8162,7 @@
       else tabs.scrollLeft = Math.max(0, target);
     }
     if (name === "events") { renderEvents(); eventsPetPlay(); } else stopEventsPet();
-    if (name === "draw" && !keepLine) enterDrawCeremony();
+    if (name === "draw") { fitDrawGrid(); if (!keepLine) enterDrawCeremony(); }
     if (name === "clock") { renderClockDayRow(); renderClockNote(); tickClock(new Date()); clockPetPlay(); }
     else stopClockPet();
     if (name === "timer") renderTimerUI();
@@ -8411,6 +8464,64 @@
     clsState.deck = shuffleArr(drawPool().slice());
     renderDrawGrid();
   }
+  /* 抽籤一屏（v48）：依牌數與舞台實際寬高試遍所有列數，
+     選牌面最大的一組（同大小選空格少的那組）；牌寬高/間距/
+     字級寫入 CSS 變數，全部牌＋已抽列一屏塞完、不捲動。
+     桌機寬自動多列、手機窄自動多行，牌縮到塞完為止。 */
+  function fitDrawGrid() {
+    var stage = $("drawStage"), grid = $("drawGrid");
+    if (!stage || !grid) return;
+    var W = stage.clientWidth, H = stage.clientHeight;
+    if (W < 40 || H < 40) return; /* 分頁還沒顯示，切進來再算 */
+    fitDrawnChips();
+    var n = Math.max(1, clsState.deck.length);
+    var gap = W >= 640 ? 11 : W >= 420 ? 9 : 7;
+    var best = null;
+    for (var cols = 1; cols <= n; cols++) {
+      var rows = Math.ceil(n / cols);
+      var byW = (W - 4 - (cols - 1) * gap) / cols;
+      var byH = ((H - 4 - (rows - 1) * gap) / rows) * 0.75; /* 牌 3:4 */
+      var w = Math.min(byW, byH, 132);
+      if (w <= 0) continue;
+      var empty = cols * rows - n;
+      if (!best || w > best.w + 0.5 ||
+          (Math.abs(w - best.w) <= 0.5 && empty < best.empty))
+        best = { cols: cols, w: w, empty: empty };
+    }
+    if (!best) return;
+    var cw = Math.floor(best.w * 10) / 10;
+    var ch = Math.floor(cw * 4 / 3 * 10) / 10;
+    grid.style.setProperty("--draw-cols", best.cols);
+    grid.style.setProperty("--draw-card-w", cw + "px");
+    grid.style.setProperty("--draw-card-h", ch + "px");
+    grid.style.setProperty("--draw-gap", gap + "px");
+    grid.style.setProperty("--draw-radius", clamp(cw * 0.2, 7, 16).toFixed(0) + "px");
+    grid.style.setProperty("--draw-num-fs", clamp(cw * 0.54, 13, 48).toFixed(0) + "px");
+    grid.style.setProperty("--draw-unit-fs", clamp(cw * 0.17, 8, 13).toFixed(0) + "px");
+  }
+  /* 已抽籌碼：固定預留區內依張數縮放寬度，抽再多也不溢出、
+     不推擠牌牆（預留高度固定，版面不跳） */
+  function fitDrawnChips() {
+    var row = $("drawnRow");
+    if (!row || row.clientWidth < 40) return;
+    var n = S.classroom.draw.drawn.length;
+    var rows = row.clientHeight >= 56 ? 2 : 1;
+    var cols = Math.max(1, Math.ceil(n / rows));
+    var gap = cols > 16 ? 2 : cols > 12 ? 3 : 5;
+    var w = Math.min(34, Math.floor((row.clientWidth - 4 - (cols - 1) * gap) / cols));
+    row.style.setProperty("--chip-gap", gap + "px");
+    row.style.setProperty("--chip-w", Math.max(8, w) + "px");
+    row.style.setProperty("--chip-fs", clamp(w * 0.4, 8, 13).toFixed(0) + "px");
+  }
+  var drawFitQueued = false;
+  function queueFitDraw() {
+    if (drawFitQueued) return;
+    drawFitQueued = true;
+    requestAnimationFrame(function () { drawFitQueued = false; fitDrawGrid(); });
+  }
+  window.addEventListener("resize", queueFitDraw);
+  window.addEventListener("orientationchange", queueFitDraw);
+  if (window.ResizeObserver) new ResizeObserver(queueFitDraw).observe($("drawStage"));
   function renderDrawGrid() {
     var grid = $("drawGrid");
     grid.innerHTML = "";
@@ -8433,6 +8544,7 @@
       grid.appendChild(card);
     });
     updateDrawStatus();
+    fitDrawGrid();
   }
   function updateDrawStatus() {
     var d = S.classroom.draw;
@@ -8456,6 +8568,7 @@
         row.appendChild(chip);
       });
     }
+    fitDrawnChips();
   }
   /* 洗牌儀式（v46 集中散開，v47 進頁/重置/洗牌共用同一套）：
      所有牌華麗集中到中央疊成一疊、交叉翻攪，再華麗散開回牌桌 */
@@ -8537,22 +8650,25 @@
     if (reduce) { land(); return; }
     revealDrawNumber(n, card, land);
   }
-  /* 開牌儀式（v46）：畫面正中央華麗超大數字＋金環＋星芒，
-     停留一下再縮回翻開的那張卡，中籤儀式感滿滿 */
+  /* 開牌儀式（v48 重寫）：大數字錨定牌桌舞台正中央，單一
+     WAAPI 動畫全程走完「放大→停留→直線縮回目標卡＋淡化」。
+     舊版 CSS 動畫 fill 與 inline transform/transition 互相
+     覆蓋，數字會在中央突然下墜再消失；新版座標只在開演前
+     量一次，途中不切 class、不換 transform，錨點不跳變。 */
   function revealDrawNumber(n, card, land) {
-    var ov = $("drawReveal"), inner = $("drawRevealInner");
-    /* 大數字在卡牌顯示區（可見牌桌範圍）正中央放大，
-       不是整頁中央；縮回翻開卡的同時逐漸淡化，一段到位不下移 */
+    var ov = $("drawReveal"), inner = $("drawRevealInner"), num = $("drawRevealNum");
+    if (!inner.animate) { land(); return; }
     var room = $("classroom").getBoundingClientRect();
-    var pane = $("pane-draw").getBoundingClientRect();
     var stage = $("drawStage").getBoundingClientRect();
-    var top = Math.max(stage.top, pane.top), bottom = Math.min(stage.bottom, pane.bottom);
-    if (bottom - top < 160) { top = pane.top; bottom = pane.bottom; }
-    ov.style.left = (pane.left - room.left) + "px";
-    ov.style.top = (top - room.top) + "px";
-    ov.style.width = pane.width + "px";
-    ov.style.height = (bottom - top) + "px";
-    $("drawRevealNum").textContent = n;
+    var cr = card.getBoundingClientRect();
+    ov.style.left = (stage.left - room.left) + "px";
+    ov.style.top = (stage.top - room.top) + "px";
+    ov.style.width = stage.width + "px";
+    ov.style.height = stage.height + "px";
+    num.textContent = n;
+    num.style.fontSize = Math.round(clamp(
+      Math.min(stage.width * 0.42, stage.height * 0.5),
+      84, stage.width >= 640 ? 260 : 190)) + "px";
     ov.querySelectorAll(".dr-spark").forEach(function (el) { el.remove(); });
     for (var i = 0; i < 14; i++) {
       var spark = document.createElement("span");
@@ -8564,29 +8680,40 @@
       spark.style.animationDelay = (Math.random() * 0.18).toFixed(2) + "s";
       ov.appendChild(spark);
     }
-    inner.classList.remove("fly");
-    inner.style.transform = ""; inner.style.opacity = "";
+    inner.getAnimations().forEach(function (a) { a.cancel(); });
     ov.classList.remove("show"); void ov.offsetWidth; ov.classList.add("show");
-    setTimeout(function () {
-      var cr = card.getBoundingClientRect(), or = ov.getBoundingClientRect();
-      var ir = inner.getBoundingClientRect();
-      var dx = (cr.left + cr.width / 2) - (or.left + or.width / 2);
-      var dy = (cr.top + cr.height / 2) - (or.top + or.height / 2);
-      var sc = Math.max(0.08, Math.min(cr.width / ir.width, cr.height / ir.height) * 1.15);
-      inner.classList.add("fly");
-      inner.style.transform = "translate(0px, 0px) scale(1)";
-      inner.style.opacity = "1";
-      void inner.offsetWidth;
-      /* 直線縮向翻開卡＋同步淡化，沒有先下移再回卡的段落 */
-      inner.style.transform = "translate(" + dx.toFixed(0) + "px, " + dy.toFixed(0) + "px) scale(" + sc.toFixed(3) + ")";
-      inner.style.opacity = "0";
-      setTimeout(function () {
-        ov.classList.remove("show");
-        inner.classList.remove("fly");
-        inner.style.transform = ""; inner.style.opacity = "";
-        land();
-      }, 560);
-    }, 800);
+    /* 中心到中心：數字中心全程 = 舞台中心 + (dx,dy)*進度，
+       縮放以自身中心為原點，不產生額外位移 */
+    var dx = (cr.left + cr.width / 2) - (stage.left + stage.width / 2);
+    var dy = (cr.top + cr.height / 2) - (stage.top + stage.height / 2);
+    var iw = inner.offsetWidth || 1, ih = inner.offsetHeight || 1;
+    var sc = clamp(Math.min(cr.width / iw, cr.height / ih) * 1.08, 0.05, 1);
+    var base = "translate(-50%, -50%)";
+    var anim = inner.animate([
+      { transform: base + " scale(.28) rotate(-7deg)", opacity: 0,
+        offset: 0, easing: "cubic-bezier(.2,1.55,.35,1)" },
+      { transform: base + " scale(1.13) rotate(2deg)", opacity: 1,
+        offset: 0.24, easing: "ease-out" },
+      { transform: base + " scale(.97) rotate(-1deg)", opacity: 1,
+        offset: 0.33, easing: "ease-in-out" },
+      { transform: base + " scale(1) rotate(0deg)", opacity: 1,
+        offset: 0.38, easing: "linear" },
+      { transform: base + " scale(1) rotate(0deg)", opacity: 1,
+        offset: 0.58, easing: "cubic-bezier(.5,.05,.3,1)" },
+      { transform: base + " translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) +
+          "px) scale(" + sc.toFixed(3) + ") rotate(0deg)", opacity: 0, offset: 1 }
+    ], { duration: 1400, fill: "forwards" });
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(guard);
+      ov.classList.remove("show");
+      try { anim.cancel(); } catch (e) { /* 已結束就不用收 */ }
+      land();
+    }
+    var guard = setTimeout(finish, 1650); /* 動畫被系統暫停時的保險 */
+    anim.onfinish = finish;
   }
   $("drawShuffle").addEventListener("click", function () {
     if (clsState.drawBusy) return;
