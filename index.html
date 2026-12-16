@@ -3102,6 +3102,16 @@
     .draw-front-num { font-size: var(--draw-num-fs, 38px); }
     .draw-front-unit { font-size: var(--draw-unit-fs, 13px); }
   }
+
+  /* ---------- 百寶箱 v49：重要記事訊息框垂直置中 ----------
+     記事卡（或空狀態提示）用上下 auto margin 置中於工具列以下
+     的顯示區；卡片多到塞不下時 auto margin 歸零、照常捲動，
+     不裁切。原本固定高度的寵遊玩區（events-hero）收掉，
+     隨機寵改在卡片上方／下方空白區遊玩（JS 算範圍），不擋卡。 */
+  #pane-events .events-hero { display: none; }
+  #eventsList { flex: none; width: 100%; margin-top: auto; margin-bottom: auto; }
+  #eventsList .event-card:first-child { margin-top: 2px; }
+  #eventsList .event-empty { padding: 6px 12px; }
 </style>
 </head>
 <body>
@@ -3734,7 +3744,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v48", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v49", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8330,22 +8340,34 @@
   }
   function eventsPetPlay() {
     if (!clsState.open || clsState.pane !== "events") return;
-    var pane = $("pane-events"), hero = $("eventsHero"), list = $("eventsList");
+    var pane = $("pane-events"), list = $("eventsList");
     var wrap = $("eventsPetWrap"), img = $("eventsPet");
     var mood = Math.random() < 0.06 ? "angel" : pickJoyMood(clsState.eventsPetMood);
     clsState.eventsPetMood = mood;
     applyGamePetMood(img, mood);
-    /* 遊玩範圍（v47）：記事卡上方區＋訊息欄下方整頁空白區。
-       只落在空白處，不擋訊息欄/記事卡文字；跨區移動用淡出淡入，
-       不從卡片上滑過去遮字 */
-    var pr = pane.getBoundingClientRect(), hr = hero.getBoundingClientRect(),
-        lr = list.getBoundingClientRect();
+    /* 遊玩範圍（v49）：記事卡已垂直置中，寵在卡片上方（工具列
+       以下）與下方兩塊空白區遊玩，只落在空白處、不擋卡；
+       範圍夾在目前可見區內，卡片多到塞滿時取較大的一塊、
+       寵縮小配合。跨區移動用淡出淡入，不從卡片上滑過去遮字 */
+    var pr = pane.getBoundingClientRect(), lr = list.getBoundingClientRect();
+    var toolbar = pane.querySelector(".cls-toolbar");
+    var tr = toolbar ? toolbar.getBoundingClientRect() : pr;
     var W = pane.clientWidth || 320;
-    var zones = [{ id: "hero", y0: hr.top - pr.top + pane.scrollTop,
-                   y1: hr.bottom - pr.top + pane.scrollTop }];
-    var belowY0 = lr.bottom - pr.top + pane.scrollTop + 10;
-    var belowY1 = pane.scrollTop + pane.clientHeight - 10;
-    if (belowY1 - belowY0 >= 76) zones.push({ id: "below", y0: belowY0, y1: belowY1 });
+    var visY0 = pane.scrollTop + 6, visY1 = pane.scrollTop + pane.clientHeight - 10;
+    var above = { id: "above",
+                  y0: Math.max(tr.bottom - pr.top + pane.scrollTop + 6, visY0),
+                  y1: lr.top - pr.top + pane.scrollTop - 8 };
+    var below = { id: "below",
+                  y0: lr.bottom - pr.top + pane.scrollTop + 10,
+                  y1: visY1 };
+    var zones = [];
+    if (above.y1 - above.y0 >= 76) zones.push(above);
+    if (below.y1 - below.y0 >= 76) zones.push(below);
+    if (!zones.length) {
+      var roomier = (above.y1 - above.y0) >= (below.y1 - below.y0) ? above : below;
+      if (roomier.y1 <= roomier.y0) roomier.y1 = roomier.y0 + 44;
+      zones.push(roomier);
+    }
     var totalArea = 0;
     zones.forEach(function (z) { z.area = Math.max(1, (z.y1 - z.y0) * W); totalArea += z.area; });
     var pick = Math.random() * totalArea, zone = zones[0];
@@ -8354,9 +8376,11 @@
       if (pick <= 0) { zone = zones[i]; break; }
     }
     var zoneH = zone.y1 - zone.y0;
-    var size = Math.round(Math.min(80 + Math.random() * 54, Math.max(64, zoneH - 8), W - 16));
+    var size = Math.round(Math.min(80 + Math.random() * 54,
+      Math.max(44, zoneH - 8), zoneH, W - 16));
     var x = size / 2 + 6 + Math.random() * Math.max(8, W - size - 12);
-    var y = zone.y0 + size / 2 + 2 + Math.random() * Math.max(4, zoneH - size - 4);
+    var y = zone.y0 + size / 2 + 2 +
+      Math.random() * Math.max(0, zoneH - size - 4);
     function place() {
       wrap.style.width = size + "px"; wrap.style.height = size + "px";
       wrap.style.left = x.toFixed(0) + "px"; wrap.style.top = y.toFixed(0) + "px";
@@ -8373,6 +8397,11 @@
         wrap.classList.remove("fading");
         setTimeout(function () { wrap.classList.remove("teleport"); }, 320);
       }, 280);
+    } else if (!clsState.eventsPetZone) {
+      wrap.classList.add("teleport"); /* 首次進頁直接到位，不從舊位置滑過卡片 */
+      place();
+      void wrap.offsetWidth;
+      setTimeout(function () { wrap.classList.remove("teleport"); }, 320);
     } else {
       place();
     }
@@ -8380,7 +8409,10 @@
     clearTimeout(clsState.eventsPetTimer);
     clsState.eventsPetTimer = setTimeout(eventsPetPlay, 2600 + Math.random() * 2200);
   }
-  function stopEventsPet() { clearTimeout(clsState.eventsPetTimer); }
+  function stopEventsPet() {
+    clearTimeout(clsState.eventsPetTimer);
+    clsState.eventsPetZone = null; /* 下次進頁直接到位，不滑過置中的卡片 */
+  }
   $("eventsEditBtn").addEventListener("click", function () {
     var rows = S.classroom.events.map(function (e) {
       return { text: e.text, date: e.date, countdown: e.countdown };
@@ -8448,7 +8480,7 @@
           return { text: r.text.slice(0, 120), date: r.date || "", countdown: r.countdown };
         });
       S.classroom.events = kept.length ? kept : [{ text: "", date: "", countdown: true }];
-      save(); renderEvents();
+      save(); renderEvents(); eventsPetPlay(); /* 卡片置中位置變了，寵立刻換到空白區 */
       clsReact("happy", nearestEventLine(), "gp-bounce");
     });
   });
