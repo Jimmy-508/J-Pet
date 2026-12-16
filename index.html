@@ -3388,6 +3388,120 @@
     .now-card .nc-time { font-size: 68px; }
     .now-card .nc-sub { font-size: 34px; }
   }
+
+  /* ---------- 百寶箱 v60：考程當節醒目 / 模擬考・段考預設 ----------
+     當節寵放大（手機 62px、寬螢幕 86px）以負 margin 溢出，
+     不撐高列，上下溢出欄高跳出框外，z-index 蓋過
+     相鄰列不裁切；第一欄同步加寬（42/64px），節次欄只被
+     寵邊緣輕觸、不遮字。當節列加金框呼吸光＋加深金底＋
+     科目放大，後排一眼找到正在考哪一節。
+     編輯列新增「+新增模擬考考程」「+新增段考考程」排在
+     +新增天數右邊；手機寬塞不下五顆鍵＋筆，編輯時工具列
+     平滑長高分兩排（新增組／複製・刪除・筆），不擠不縮字；
+     滿 7 天新增組全藏時收回一排。寬螢幕一排排完、鍵放大。 */
+  .exam-head, .exam-row { grid-template-columns: 42px 56px 118px minmax(0, 1fr) 36px; }
+  @media (max-width: 380px) {
+    .exam-head, .exam-row { grid-template-columns: 38px 50px 112px minmax(0, 1fr) 32px; }
+  }
+  @media (min-width: 900px) {
+    .exam-head, .exam-row { grid-template-columns: 64px 88px 172px minmax(0, 1fr) 46px; }
+  }
+  .exam-row { position: relative; }
+  .exam-row.now { z-index: 2; }
+  /* 寵留在格線第一欄（拿掉會讓後面欄位全部左移一格），
+     用負 margin 把占位縮回欄寬/列高：視覺 62px、占位
+     42×48px，列高不變、上下左右溢出不裁切 */
+  .exam-pet {
+    position: relative; z-index: 3;
+    width: 62px; height: 62px; margin: -7px -10px;
+    transform: scale(.55);
+  }
+  .cls-row.now .exam-pet {
+    transform: scale(1);
+    animation: bob 1.6s ease-in-out infinite;
+  }
+  @media (max-width: 380px) {
+    .exam-pet { width: 58px; height: 58px; margin: -5px -10px; }
+  }
+  @media (min-width: 900px) {
+    .exam-pet { width: 86px; height: 86px; margin: -14px -11px; }
+  }
+  .exam-row.now {
+    background: linear-gradient(160deg, rgba(245,158,11,.44),
+      color-mix(in srgb, var(--accent) 20%, transparent));
+    border-color: #fbbf24;
+    animation: exam-now-glow 2.2s ease-in-out infinite;
+  }
+  /* 淺色模式的列底權重較高，當節金底要同權重才蓋得過去
+     （v59 前淺色當節列只有金框、底色被白底吃掉，不夠醒目） */
+  :root[data-mode="light"] .exam-row.now {
+    background: linear-gradient(160deg, rgba(245,158,11,.44),
+      color-mix(in srgb, var(--accent) 20%, transparent));
+    border-color: #f59e0b;
+  }
+  @keyframes exam-now-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 1.5px rgba(251,191,36,.55),
+        0 10px 26px rgba(245,158,11,.30), var(--cls-inset, inset 0 1px 0 rgba(255,255,255,.3));
+    }
+    50% {
+      box-shadow: 0 0 0 2.5px rgba(251,191,36,.95),
+        0 14px 40px rgba(245,158,11,.52),
+        inset 0 0 26px rgba(251,191,36,.38);
+    }
+  }
+  .exam-row.now .cls-cell.subject { font-size: 21.5px; }
+  @media (min-width: 900px) {
+    .exam-row.now .cls-cell.subject { font-size: 27px; }
+  }
+  /* 新增模擬考/段考鍵：與其他天數鍵同規則（編輯才顯示、滿 7 天藏） */
+  .exam-add-mock, .exam-add-term { display: none; }
+  #pane-exam.editing .exam-add-mock,
+  #pane-exam.editing .exam-add-term { display: block; }
+  #pane-exam.editing .exam-add-mock.maxed,
+  #pane-exam.editing .exam-add-term.maxed { display: none; }
+  #pane-exam .exam-add-mock, #pane-exam .exam-add-term {
+    min-height: 42px; padding: 0 11px; font-size: 13px;
+    letter-spacing: .02em; white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    #pane-exam .exam-add-mock, #pane-exam .exam-add-term {
+      padding: 0 8px; font-size: 12px;
+    }
+  }
+  .exam-toolbar-break { display: none; }
+  /* 工具列高度動畫收快一點：進出編輯長高/收回不拖沓，
+     沉浸收合的淡化上滑維持原速 */
+  #pane-exam .cls-toolbar {
+    transition: height .45s cubic-bezier(.4,.05,.2,1), min-height .45s cubic-bezier(.4,.05,.2,1),
+      padding-top .85s cubic-bezier(.4,.05,.2,1), padding-bottom .85s cubic-bezier(.4,.05,.2,1),
+      opacity .55s ease, transform .85s cubic-bezier(.4,.05,.2,1), visibility 0s;
+  }
+  @media (max-width: 700px) {
+    #pane-exam.editing .cls-toolbar {
+      flex-wrap: wrap; align-content: center; justify-content: flex-end;
+      row-gap: 7px; height: 91px;
+    }
+    #pane-exam.editing .exam-toolbar-break {
+      display: block; flex: 0 0 100%; height: 0;
+    }
+    /* 滿 7 天新增組與複製全藏，只剩刪除＋筆：收回一排高 */
+    #pane-exam.editing .cls-toolbar:has(.exam-add-day.maxed) { height: 50px; }
+    #pane-exam.editing .cls-toolbar:has(.exam-add-day.maxed) .exam-toolbar-break {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    #pane-exam .exam-add-day, #pane-exam .exam-add-mock,
+    #pane-exam .exam-add-term, #pane-exam .exam-copy-day,
+    #pane-exam .exam-del-day {
+      min-height: 48px; padding: 0 16px; font-size: 15px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .exam-row.now, .cls-row.now .exam-pet { animation: none; }
+    #pane-exam .cls-toolbar { transition-duration: .01s; }
+  }
 </style>
 </head>
 <body>
@@ -3924,6 +4038,9 @@
         <div class="cls-toolbar">
           <span class="spacer"></span>
           <button class="day-chip exam-add-day" id="examAddDay" aria-label="新增一天考程">+新增天數</button>
+          <button class="day-chip exam-add-mock" id="examAddMock" aria-label="新增模擬考考程">+新增模擬考考程</button>
+          <button class="day-chip exam-add-term" id="examAddTerm" aria-label="新增段考考程">+新增段考考程</button>
+          <span class="exam-toolbar-break" aria-hidden="true"></span>
           <button class="day-chip exam-copy-day" id="examCopyDay" aria-label="複製這一天的考程">+複製這一天</button>
           <button class="day-chip day-del exam-del-day" id="examDelDay" aria-label="刪除這一天的考程">-刪除這一天</button>
           <button class="cls-iconbtn" id="examEditBtn" aria-label="編輯考程表" aria-pressed="false">
@@ -4005,7 +4122,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v59", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v60", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9710,6 +9827,8 @@
        刪除武裝中轉紅顯示「確定刪除？」 */
     var maxed = C.examDays.length >= 7;
     $("examAddDay").classList.toggle("maxed", maxed);
+    $("examAddMock").classList.toggle("maxed", maxed);
+    $("examAddTerm").classList.toggle("maxed", maxed);
     $("examCopyDay").classList.toggle("maxed", maxed);
     var delBtn = $("examDelDay");
     delBtn.classList.toggle("single", C.examDays.length <= 1);
@@ -9763,6 +9882,54 @@
     save(); beep(1047, 0.08);
     renderExamRows(); renderClockDayRow();
     clsReact("happy", "新增" + examDayName(C.examDay) + "，節次時間先抄好了！", "gp-bounce");
+  });
+  /* v60 預設考程一鍵新增（編輯列 +新增天數右邊）：
+     模擬考＝預設考程第一天（節次/時間/科目全套，作文
+     15:00-15:50 修正版）；段考＝功課表第 1-7 節的節次與
+     時間、科目留空自己填。都加成新的一天在最後並切過去，
+     不動既有天數；課表不足 7 節時缺的節次用預設課表時間補。 */
+  var EXAM_MOCK_DEFAULT = [
+    { period: "第一節", time: "08:30-08:40", subject: "測驗說明" },
+    { period: "第一二節", time: "08:40-09:50", subject: "社會" },
+    { period: "第三節", time: "10:20-10:30", subject: "測驗說明" },
+    { period: "第三四節", time: "10:30-11:50", subject: "數學（含非選）" },
+    { period: "第五節", time: "13:10-13:20", subject: "測驗說明" },
+    { period: "第五六節", time: "13:20-14:30", subject: "國文" },
+    { period: "第七節", time: "14:55-15:00", subject: "測驗說明" },
+    { period: "第七節", time: "15:00-15:50", subject: "作文" }
+  ];
+  var EXAM_TERM_FALLBACK = [
+    { period: "第一節", time: "08:30-09:15" },
+    { period: "第二節", time: "09:25-10:10" },
+    { period: "第三節", time: "10:20-11:05" },
+    { period: "第四節", time: "11:15-12:00" },
+    { period: "第五節", time: "13:10-13:55" },
+    { period: "第六節", time: "14:05-14:50" },
+    { period: "第七節", time: "15:00-15:45" }
+  ];
+  function addExamPresetDay(rows, line) {
+    var C = S.classroom;
+    if (C.examDays.length >= 7) return;
+    C.examDays.push({ rows: rows.map(function (r) {
+      return { period: r.period, time: r.time, subject: r.subject || "" };
+    }) });
+    C.examDay = C.examDays.length - 1;
+    clsState.delDayArmed = 0;
+    save(); beep(1047, 0.08);
+    renderExamRows(); renderClockDayRow();
+    clsReact("happy", line.replace("{day}", examDayName(C.examDay)), "gp-bounce");
+  }
+  $("examAddMock").addEventListener("click", function () {
+    addExamPresetDay(EXAM_MOCK_DEFAULT, "模擬考考程加好了，這是{day}！");
+  });
+  $("examAddTerm").addEventListener("click", function () {
+    var periods = S.classroom.schedule.periods;
+    var rows = EXAM_TERM_FALLBACK.map(function (fb, i) {
+      var p = periods[i];
+      if (!p) return { period: fb.period, time: fb.time, subject: "" };
+      return { period: p.period || fb.period, time: p.time, subject: "" };
+    });
+    addExamPresetDay(rows, "段考考程加好了，這是{day}，填科目就好！");
   });
   function renderExamRows() {
     var box = $("examRows");
