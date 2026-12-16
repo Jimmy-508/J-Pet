@@ -3300,6 +3300,66 @@
     .event-empty { font-size: 19px; }
     .drawn-row .d-chip { height: 32px; }
   }
+
+  /* ---------- 百寶箱 v57：長顯沉浸模式 ----------
+     重要記事/時間/倒數/考程表/功課表/回家作業/導師的話
+     10 秒無操作：筆以上（回寵物/寵/對話框/功能列/筆列；
+     時間頁沒有筆，連結列與天數列同列）淡化上滑收合，
+     主內容隨顯示區長高平滑垂直置中；任意觸控/滑鼠移動
+     反向淡入滑回。收合走固定高度動畫，高度值＝各列原本
+     實高，平時版面與 v56 完全相同、不跳版。抽籤不沉浸。
+     置中靠既有 flex：記事卡 auto margin、時間/倒數/導師
+     的話 flex:1 區自動跟著滑；考程/功課/回家作業用上下
+     彈性空白（flex-grow 動畫）把整組內容推到正中央，
+     內容塞不下時空白歸零、照常捲動。量條寬度不變。 */
+  .cls-head { height: 84px; }
+  .cls-tabs { height: 72px; }
+  .cls-toolbar { height: 50px; }
+  .clock-link { height: 50px; }
+  .cls-head, .cls-tabs, .cls-toolbar, .clock-link, .clock-dayrow {
+    transition: height .85s cubic-bezier(.4,.05,.2,1), min-height .85s cubic-bezier(.4,.05,.2,1),
+      padding-top .85s cubic-bezier(.4,.05,.2,1), padding-bottom .85s cubic-bezier(.4,.05,.2,1),
+      opacity .55s ease, transform .85s cubic-bezier(.4,.05,.2,1), visibility 0s;
+  }
+  @media (max-height: 640px) {
+    .cls-head { height: 74px; }
+    .cls-tabs { height: 62px; }
+  }
+  @media (min-width: 900px) {
+    .cls-head { height: 92px; }
+    .cls-tabs { height: 82px; }
+    .cls-toolbar { height: 58px; }
+    .clock-link { height: 62px; }
+  }
+  .classroom.immersive .cls-head, .classroom.immersive .cls-tabs,
+  .classroom.immersive .cls-toolbar, .classroom.immersive .clock-link,
+  .classroom.immersive .clock-dayrow {
+    height: 0; min-height: 0; padding-top: 0; padding-bottom: 0;
+    opacity: 0; transform: translateY(-16px); pointer-events: none;
+    visibility: hidden;
+    transition: height .85s cubic-bezier(.4,.05,.2,1), min-height .85s cubic-bezier(.4,.05,.2,1),
+      padding-top .85s cubic-bezier(.4,.05,.2,1), padding-bottom .85s cubic-bezier(.4,.05,.2,1),
+      opacity .55s ease, transform .85s cubic-bezier(.4,.05,.2,1), visibility 0s .85s;
+  }
+  #pane-exam::before, #pane-exam::after,
+  #pane-schedule::before, #pane-schedule::after,
+  #pane-homework::before, #pane-homework::after {
+    content: ""; flex: 0 1 0; min-height: 0;
+    transition: flex-grow .85s cubic-bezier(.4,.05,.2,1);
+  }
+  .classroom.immersive #pane-exam::before, .classroom.immersive #pane-exam::after,
+  .classroom.immersive #pane-schedule::before, .classroom.immersive #pane-schedule::after,
+  .classroom.immersive #pane-homework::before, .classroom.immersive #pane-homework::after {
+    flex-grow: 1;
+  }
+  /* 記事遊玩寵：版面滑動期間先淡出，定位後再淡入，
+     不滑過置中的記事卡遮字 */
+  .classroom.immersive-moving #pane-events > .events-petwrap { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .cls-head, .cls-tabs, .cls-toolbar, .clock-link, .clock-dayrow,
+    #pane-exam::before, #pane-exam::after, #pane-schedule::before, #pane-schedule::after,
+    #pane-homework::before, #pane-homework::after { transition-duration: .01s; }
+  }
 </style>
 </head>
 <body>
@@ -3917,7 +3977,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v56", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v57", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8331,6 +8391,8 @@
   }
   function closeClassroom() {
     clsState.open = false;
+    clearTimeout(clsImmersiveTimer); clearTimeout(clsImmersiveMoveTimer);
+    $("classroom").classList.remove("immersive", "immersive-moving");
     stopEventsPet(); stopClockPet();
     closeClsEdit();
     $("classroom").classList.remove("open");
@@ -8365,11 +8427,75 @@
     if (name === "schedule") renderSchedule();
     if (!keepLine) clsReact(S.sleeping ? "sleep" : "normal", CLS_LINES[name]);
     tickClassroom();
+    wakeClsImmersive(); /* 切分頁：滑回原位並重新計時（抽籤不沉浸） */
   }
   document.querySelectorAll(".cls-tab").forEach(function (b) {
     b.addEventListener("click", function () { beep(990, 0.06); switchClsPane(b.getAttribute("data-pane")); });
   });
+
   $("clsBack").addEventListener("click", closeClassroom);
+  /* ----- 長顯沉浸模式（v57）：指定七分頁 10 秒無操作，
+     筆以上淡化上滑收合、主內容垂直置中（CSS .immersive）；
+     任意觸控/滑鼠移動/按鍵/滾輪喚回並重置計時。編輯模式
+     或編輯浮層開啟時不觸發（計時到了就再等 10 秒）；
+     跑馬燈、量條寵、記事遊玩寵、倒數都照常運作，
+     因為只收合外框、內容本身不動。喚回的那一下觸控
+     吞掉 click，避免誤勾回家作業/誤按倒數鍵。 ----- */
+  var CLS_IMMERSIVE_PANES = { events: 1, clock: 1, timer: 1, exam: 1, schedule: 1, homework: 1, note: 1 };
+  var clsImmersiveTimer = 0, clsImmersiveMoveTimer = 0, clsWakeSwallowUntil = 0;
+  function clsImmersiveBlocked() {
+    if (!clsState.open || !CLS_IMMERSIVE_PANES[clsState.pane]) return true;
+    if ($("clsEdit").classList.contains("open")) return true;
+    var pane = $("pane-" + clsState.pane);
+    if (pane && pane.classList.contains("editing")) return true;
+    var ae = document.activeElement;
+    if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && $("classroom").contains(ae)) return true;
+    return false;
+  }
+  function armClsImmersive() {
+    clearTimeout(clsImmersiveTimer);
+    if (!clsState.open || !CLS_IMMERSIVE_PANES[clsState.pane]) return;
+    clsImmersiveTimer = setTimeout(enterClsImmersive, 10000);
+  }
+  function clsImmersiveMoved() {
+    /* 版面滑動期間記事寵先淡出，停穩後依新空白區重新定位 */
+    var room = $("classroom");
+    room.classList.add("immersive-moving");
+    clearTimeout(clsImmersiveMoveTimer);
+    clsImmersiveMoveTimer = setTimeout(function () {
+      room.classList.remove("immersive-moving");
+      if (clsState.open && clsState.pane === "events") eventsPetPlay();
+    }, 900);
+  }
+  function enterClsImmersive() {
+    if (clsImmersiveBlocked()) { armClsImmersive(); return; }
+    $("classroom").classList.add("immersive");
+    clsImmersiveMoved();
+  }
+  function wakeClsImmersive() {
+    if ($("classroom").classList.contains("immersive")) {
+      $("classroom").classList.remove("immersive");
+      clsImmersiveMoved();
+    }
+    armClsImmersive();
+  }
+  function clsActivity(e) {
+    if (!clsState.open) return;
+    if ($("classroom").classList.contains("immersive") && e &&
+        (e.type === "pointerdown" || e.type === "touchstart" || e.type === "keydown"))
+      clsWakeSwallowUntil = Date.now() + 600;
+    wakeClsImmersive();
+  }
+  ["pointerdown", "pointermove", "touchstart", "wheel", "focusin"].forEach(function (t) {
+    $("classroom").addEventListener(t, clsActivity, { passive: true });
+  });
+  document.addEventListener("keydown", clsActivity);
+  $("classroom").addEventListener("click", function (e) {
+    if (Date.now() < clsWakeSwallowUntil) {
+      clsWakeSwallowUntil = 0;
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
   /* 帶狀列桌機滑鼠拖曳捲動（v47）：按住左右拖就滑，拖過門檻
      才算拖曳並吞掉放開時的 click，單純點擊照常切換分頁 */
   function wireDragScroll(el) {
