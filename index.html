@@ -513,6 +513,8 @@
      Zzz（z-index 4）與燈泡不在 pet-wrap 內，保持可見。開燈自動恢復。 */
   .pet-wrap { transition: filter .7s ease; }
   .screen.lights-off .pet-wrap { filter: brightness(.5) saturate(.72) contrast(.97) hue-rotate(-8deg); }
+  /* 天使星空休息：星空出現，但天使保持柔和發光，不跟著壓暗一半 */
+  .screen.lights-off.angel-rest .pet-wrap { filter: brightness(.95) saturate(1.02); }
   .screen.lights-off .ground { opacity: .35; }
   .screen.lights-off .pet-shadow { opacity: .55; }
   /* 星辰型金光暈關燈時大幅減弱，只留一點微光 */
@@ -845,6 +847,15 @@
   .poop { position: absolute; z-index: 3; bottom: 10%; width: 64px; filter: drop-shadow(0 3px 4px rgba(20,4,55,.5)); animation: poopin .4s ease; }
   @keyframes poopin { from { transform: scale(.3); opacity: 0 } }
   .fx { position: absolute; z-index: 4; inset: 0; pointer-events: none; overflow: hidden; }
+  /* 最後一碰：星塵 canvas 在寵物之上飄散，寵圖與翅膀光環柔和淡出 */
+  .stardust { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+  .screen.scattering #petImg, .screen.scattering .angel-wings, .screen.scattering .halo {
+    opacity: 0 !important; transition: opacity 3s ease, filter 3s ease;
+  }
+  .screen.scattering #petImg { filter: blur(7px) brightness(1.7) saturate(1.2); }
+  @media (prefers-reduced-motion: reduce) {
+    .screen.scattering #petImg, .screen.scattering .angel-wings, .screen.scattering .halo { transition-duration: 1.1s; }
+  }
   .fx i { position: absolute; bottom: 34%; font-style: normal; animation: rise 1.5s ease-out forwards; }
   .fx i.at-point { bottom: auto; }
   .fx i svg { display: block; width: 100%; height: 100%;
@@ -1013,6 +1024,13 @@
   .stat.low .bar i { animation: lowblink .8s ease-in-out infinite; }
   @keyframes lowblink { 50% { filter: brightness(1.7) } }
   .stat.wide { grid-column: 1 / -1; }
+  /* 天使期量條：星光淡出到 0，不變紅色低值警告 */
+  .stats.angel .bar i {
+    background: linear-gradient(90deg, #ffe9a8, #ffffff, var(--accent-soft)) !important;
+    box-shadow: 0 0 8px rgba(255,233,168,.8);
+    transition: width 2.4s ease;
+  }
+  .stats.angel .lab { opacity: .72; }
 
   /* ---------- 訊息 ---------- */
   /* 固定高度不跳；內容（訊息＋數值行）整體垂直置中：
@@ -3658,6 +3676,7 @@
     <div class="zzz" id="zzz"><span>Z</span><span>Z</span><span>Z</span></div>
     <div class="call-badge" id="callBadge" aria-label="寵物在呼叫你">!</div>
     <div class="fx" id="fx"></div>
+    <canvas class="stardust" id="stardust" aria-hidden="true"></canvas>
     <div class="ar-controls" id="arControls" aria-label="實境窩拍照控制">
       <button class="ar-btn ar-close" id="arCloseBtn" type="button" aria-label="關閉實境窩" title="關閉實境窩">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -3945,7 +3964,7 @@
           <button class="btn ghost" id="updateBtn">檢查更新</button>
           <button class="btn danger" id="resetBtn">重新孵一顆蛋</button>
         </div>
-        <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。</p>
+        <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。牠的一生最多 15 天，越後期越需要照顧；生病要在 24 小時內治療（離線也算）。化成小天使後會在星光裡陪你 36 小時，最後化成星塵，留下一顆蛋迎接下一代。</p>
         <p class="note" id="aboutGen"></p>
         <p class="note" id="versionInfo"></p>
       </div></div></div>
@@ -4214,7 +4233,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v64", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v65", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4230,6 +4249,28 @@
   } catch (e) { /* 清不掉參數也不影響遊玩 */ }
   var $ = function (id) { return document.getElementById(id); };
   var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+
+  /* ---------- 自然壽命（v65）----------
+     壽命最多 15 天（孵化起算）；生病 24 小時未治療（含離線）化成天使；
+     天使陪伴 36 小時，之後等玩家最後一碰，依主題配色化成星塵散去留蛋。
+     越後期衰退越快、生病與排便越頻繁（AGING 分段表）。
+     未成長就化成天使也接受，不做年齡保底成長。 */
+  var LIFE_MS = 15 * 86400000;
+  var ANGEL_MS = 36 * 3600000;
+  var SICK_LIMIT_MS = 24 * 3600000;
+  var OLD_PET_GRACE_MS = 3 * 86400000; // 新規上線時已超過 15 天的舊寵寬限
+  var TREAT_IMMUNE_MS = 12 * 3600000; // 治療後免疫期（感冒/老年病不連環觸發）
+  // 年齡分段：0–7 青壯／8–10 熟齡／11–13 老年／14–15 暮年
+  // decay 數值衰減、clean 清潔衰減、digest 消化分鐘、cold 感冒風險倍率、
+  // old 老年病機率/小時、regen 健康回復、sleep 睡眠回復體力
+  var AGING = [
+    { decay: 1,    clean: 1,    digest: [30, 60], cold: 1,   old: 0,     regen: 1,    sleep: 1 },
+    { decay: 1.15, clean: 1.25, digest: [25, 50], cold: 1.5, old: 0.003, regen: 0.8,  sleep: 0.9 },
+    { decay: 1.35, clean: 1.6,  digest: [20, 40], cold: 3,   old: 0.008, regen: 0.6,  sleep: 0.75 },
+    { decay: 1.6,  clean: 2,    digest: [15, 30], cold: 5,   old: 0.015, regen: 0.35, sleep: 0.6 }
+  ];
+  function ageDays() { return S.bornAt ? Math.max(0, (Date.now() - S.bornAt) / 86400000) : 0; }
+  function aging() { var d = ageDays(); return AGING[d >= 14 ? 3 : d >= 11 ? 2 : d >= 8 ? 1 : 0]; }
 
   /* ---------- 狀態 ---------- */
   function freshState() {
@@ -4261,8 +4302,12 @@
       // scoldLog 記最近管教時間，冷卻內連罵算過度管教，扣健康與心情。
       medCredits: 1, scoldLog: [],
       careAvg: 75, poops: 0, poopDue: 0, poopQueue: 0,
-      sleeping: false, sick: false, sickSince: 0, cold: false, sleepPatLog: [],
+      sleeping: false, sick: false, sickSince: 0, cold: false, sickKind: "", sleepPatLog: [],
       dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system",
+      // 自然壽命：lifeDeadline 壽終時刻、angelSince 化成天使時刻、
+      // deathCause 死因（age 壽終／sick 生病）、immuneUntil 治療後免疫到期
+      lifeDeadline: 0, angelSince: 0, deathCause: "", immuneUntil: 0,
+      unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
       // 記憶（第一期）：互動次數、一起來的日子、第一次、已慶祝的紀念日。
       // 只影響台詞與特效，不動任何玩法數值；舊存檔自動補上，不重置。
       mem: { pat: 0, feed: 0, play: 0, gym: 0, photo: 0, sleepPat: 0,
@@ -4349,6 +4394,28 @@
   S.scoldLog = S.scoldLog.filter(function (x) {
     return typeof x === "number" && isFinite(x);
   }).slice(-20);
+  // 自然壽命欄位消毒與舊寵過渡（v65）：舊存檔沒有 lifeDeadline，
+  // 還沒滿 15 天的照孵化時刻起算；上線時已超過 15 天的舊寵不立刻
+  // 壽終，給 3 天寬限好好陪牠（graceNote 只在第一次開啟時提醒一次）。
+  // 已經是天使的舊寵，從更新起算 36 小時陪伴，不會一打開就散去。
+  var graceNote = false;
+  ["lifeDeadline", "angelSince", "immuneUntil"].forEach(function (k) {
+    if (typeof S[k] !== "number" || !isFinite(S[k]) || S[k] < 0) S[k] = 0;
+  });
+  if (S.deathCause !== "age" && S.deathCause !== "sick") S.deathCause = "";
+  if (["cold", "old", "weak"].indexOf(S.sickKind) < 0) S.sickKind = S.cold ? "cold" : "";
+  if (S.hatched && !S.dead && !S.lifeDeadline) {
+    var lifeEndAt = (S.bornAt || Date.now()) + LIFE_MS;
+    if (lifeEndAt > Date.now()) S.lifeDeadline = lifeEndAt;
+    else { S.lifeDeadline = Date.now() + OLD_PET_GRACE_MS; graceNote = true; }
+  }
+  if (S.dead && !S.angelSince) { S.angelSince = Date.now(); if (!S.deathCause) S.deathCause = "sick"; }
+  if (S.sick && !S.sickSince) S.sickSince = Date.now();
+  if (S.dead) { S.sick = false; S.cold = false; S.sickKind = ""; S.poops = 0; S.poopDue = 0; S.poopQueue = 0; }
+  S.unlockedRank = typeof S.unlockedRank === "number" && isFinite(S.unlockedRank)
+    ? clamp(Math.floor(S.unlockedRank), 1, 3) : 1;
+  if (S.hatched) // 舊存檔沒記解鎖進度：照目前成長階段補上，不讓已解鎖的遊戲被鎖回去
+    S.unlockedRank = Math.max(S.unlockedRank, S.growth >= 180 ? 3 : S.growth >= 60 ? 2 : 1);
   // 記憶欄位消毒：舊存檔沒有 mem 就用 freshState 的空記憶補上，
   // 其他欄位完全不動、不重置；壞掉的計數一律歸零，不讓台詞秀出怪數字
   if (!S.mem || typeof S.mem !== "object" || Array.isArray(S.mem)) S.mem = {};
@@ -4532,42 +4599,102 @@
   }
   var FORM_LABEL = { star: "星辰型", muscle: "肌肉型", normal: "平穩型", lazy: "慵懶型" };
 
-  /* ---------- 時間結算（溫和衰減，離線不暴斃） ---------- */
-  var SICK_LIMIT_MS = 12 * 3600000; // 生病未治療上限，前景持續超過就變天使
-  var SICK_RESCUE_MS = 2 * 3600000; // 回到前景/開啟時保證的搶救時間
-  // 離線不死、回來還有救：回到前景或開啟時若仍生病，把 sickSince 往後推，
-  // 使剩餘搶救時間至少 2 小時，不會一回來幾秒內變天使。
-  // 只在「回來」時呼叫（開啟、visibility 回前景、裝置睡眠後計時跳躍）；
-  // 前景持續不治療，仍會在剩餘時間到後變天使。回傳是否為待治療的生病狀態。
-  function ensureSickRescueWindow() {
-    if (!S.hatched || S.dead || !S.sick) return false;
+  /* ---------- 時間結算與自然壽命 ----------
+     衰減照年齡分段加速（AGING）；離線衰減結算封頂 12 小時，
+     但生病 24 小時與 15 天壽命照真實時間走，離線也算。
+     離線期間生病到期或壽終，回來直接是天使，36 小時陪伴與
+     最後一碰都保留，不會錯過送別；還在生病時限內，
+     訊息提醒治療（不顯示剩餘時間，不製造倒數壓力）。 */
+  function remainText(ms) {
+    if (ms <= 0) return "就快到了";
+    var h = Math.floor(ms / 3600000), m = Math.round(ms % 3600000 / 60000);
+    if (m === 60) { h++; m = 0; }
+    if (h >= 1) return "約 " + h + " 小時" + (m ? " " + m + " 分" : "");
+    return "約 " + Math.max(1, m) + " 分鐘";
+  }
+  // 生病只提醒治療，不顯示剩餘時間
+  function sickLine(prefix) {
+    var what = S.sickKind === "cold" ? "感冒了，打噴嚏流鼻水，" :
+               S.sickKind === "old" ? "身體有點不舒服，" : "生病了，";
+    return (prefix || "") + S.name + " " + what +
+      (S.medCredits > 0
+        ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！"
+        : "藥用完了，先" + (S.sleeping ? "叫醒牠、" : "") + "陪牠玩、贏一局才能再治療！");
+  }
+  // 非常駐訊息：6 秒後 idle 會再提醒一次，直到治療為止
+  function saySick(prefix) { say(sickLine(prefix), false); }
+  function angelReady() {
+    return !!(S.dead && S.angelSince && Date.now() - S.angelSince >= ANGEL_MS);
+  }
+  // 天使期對話：溫暖、感謝、陪伴，不悲觀、不勾不適回憶
+  function angelLine() {
+    if (angelReady())
+      return S.name + " 在星光裡等你。準備好了，就最後一次摸摸牠，牠會化成星塵飛向星星，留下一顆蛋給你。";
+    var left = S.angelSince + ANGEL_MS - Date.now();
+    var lines = [
+      S.name + " 化成小天使了，在星光裡陪著你。摸摸牠、跟牠說說話吧。",
+      "謝謝你一直陪著我。" + S.name + " 在星光裡對你笑，還能陪你" + remainText(left) + "。",
+      S.name + " 閃閃發光地漂浮著，看起來很開心。按按鍵也能陪牠玩喔。"
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  function becomeAngel(cause, atMs) {
+    S.dead = true; S.deathCause = cause; S.angelSince = atMs;
+    S.sleeping = false; S.sick = false; S.cold = false; S.sickKind = ""; S.sickSince = 0;
+    S.poops = 0; S.poopDue = 0; S.poopQueue = 0; // 便便與蒼蠅一起清掉，天使乾乾淨淨
+    if (stage() === "adult" && !S.form) S.form = adultForm(); // 型態定格做紀念
+    closeSheets(); // 開著的選單/遊戲先收起來，回到舞台陪牠
+    if (typeof game === "object" && game) game.active = false;
+    if (typeof stopPlayClock === "function") stopPlayClock();
+    beep(659, 0.16); setTimeout(function () { beep(880, 0.22); }, 200);
+    fx("star", 12); fx("heart", 6);
+    var away = Date.now() - atMs > 10 * 60000;
+    if (angelReady()) {
+      readyAnnounced = true;
+      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了，現在在星光裡等你。準備好了，就最後一次摸摸牠，牠會化成星塵飛向星星，留下一顆蛋給你。", true);
+    } else if (cause === "age") {
+      say((away ? "你不在的時候，" : "") + S.name + " 陪你走過了好多好日子，化成小天使了。接下來 36 小時牠會在星光裡陪你，摸摸牠、跟牠說說話吧。", true);
+    } else {
+      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了。牠說謝謝你一直陪著牠，接下來 36 小時牠會在星光裡陪你，摸摸牠、跟牠說說話吧。", true);
+    }
+    render(); save();
+  }
+  // 壽命與生病時限判定：兩個都到期時以先到期的為準，同時到期算壽終。
+  // angelSince 記真正的到期時刻，離線錯過的陪伴時間照真實時間走。
+  function checkDeadlines() {
+    if (!S.hatched || S.dead) return false;
     var now = Date.now();
-    if (!S.sickSince || S.sickSince + SICK_LIMIT_MS - now < SICK_RESCUE_MS)
-      S.sickSince = now - (SICK_LIMIT_MS - SICK_RESCUE_MS);
+    var ageAt = S.lifeDeadline || 0;
+    var sickAt = S.sick && S.sickSince ? S.sickSince + SICK_LIMIT_MS : 0;
+    var ageDue = !!(ageAt && now >= ageAt), sickDue = !!(sickAt && now >= sickAt);
+    if (!ageDue && !sickDue) return false;
+    if (ageDue && (!sickDue || ageAt <= sickAt)) becomeAngel("age", ageAt);
+    else becomeAngel("sick", sickAt);
     return true;
   }
-  function saySickRescue(prefix) {
-    say((prefix || "") + S.name + " 生病了，" + (S.medCredits > 0
-      ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！搶救時間至少還有 2 小時。"
-      : "藥用完了，先" + (S.sleeping ? "叫醒牠、" : "") +
-        "陪牠玩、贏一局才能再治療！搶救時間至少還有 2 小時。"), true);
+  // 消化時間照年齡分段縮短：青壯 30–60 分，暮年 15–30 分
+  function digestMs() {
+    var dg = aging().digest;
+    return (dg[0] + Math.random() * (dg[1] - dg[0])) * 60000;
   }
   function settle(ms, offline) {
     if (!S.hatched || S.dead || ms <= 0) return;
     var wasSick = S.sick;
+    var startAt = Date.now() - ms;
     var hours = ms / 3600000;
-    if (offline) hours = Math.min(hours, 12); // 離線最多結算 12 小時
+    if (offline) hours = Math.min(hours, 12); // 離線衰減最多結算 12 小時（壽命/生病時鐘不封頂）
     var floor = offline ? 8 : 0;
+    var ag = aging();
     if (S.sleeping) {
-      S.energy = clamp(S.energy + 20 * hours, 0, 100);
-      S.hunger = clamp(S.hunger - 2.5 * hours, floor, 100);
-      S.clean = clamp(S.clean - 1.2 * hours, floor, 100);
+      S.energy = clamp(S.energy + 20 * ag.sleep * hours, 0, 100);
+      S.hunger = clamp(S.hunger - 2.5 * ag.decay * hours, floor, 100);
+      S.clean = clamp(S.clean - 1.2 * ag.clean * hours, floor, 100);
       if (S.energy >= 100) { S.sleeping = false; if (!offline) say(S.name + " 睡飽了，自己醒來伸懶腰。"); }
     } else {
-      S.hunger = clamp(S.hunger - 6 * hours, floor, 100);
-      S.happy = clamp(S.happy - 4 * hours, floor, 100);
-      S.energy = clamp(S.energy - 2.5 * hours, floor, 100);
-      S.clean = clamp(S.clean - 3 * hours, floor, 100);
+      S.hunger = clamp(S.hunger - 6 * ag.decay * hours, floor, 100);
+      S.happy = clamp(S.happy - 4 * ag.decay * hours, floor, 100);
+      S.energy = clamp(S.energy - 2.5 * ag.decay * hours, floor, 100);
+      S.clean = clamp(S.clean - 3 * ag.clean * hours, floor, 100);
       // 管教會隨時間淡掉：適中區慢慢退，過高（>85，緊張區）退得快一點，
       // 停罵一陣子牠就放鬆回聽話區，不會永遠綁手綁腳
       var discDecay = 1.5 * hours;
@@ -4581,7 +4708,7 @@
     if (S.poopDue && Date.now() >= S.poopDue) {
       if (S.poops < 3) {
         S.poops++; S.clean = clamp(S.clean - 8, floor, 100);
-        if (S.poopQueue > 0) { S.poopQueue--; S.poopDue = Date.now() + (30 + Math.random() * 30) * 60000; }
+        if (S.poopQueue > 0) { S.poopQueue--; S.poopDue = Date.now() + digestMs(); }
         else S.poopDue = 0;
       } else {
         S.poopDue = Date.now() + 30 * 60000;
@@ -4593,54 +4720,69 @@
     if (S.clean < 25) strain += 2.4;
     if (S.energy < 12) strain += 2;
     strain += S.poops * 0.9;
-    if (strain > 0) S.health = clamp(S.health - strain * hours, offline ? 12 : 0, 100);
-    else S.health = clamp(S.health + 2.2 * hours, 0, 100);
+    var healthBefore = S.health;
+    if (strain > 0) S.health = clamp(S.health - strain * hours, 0, 100);
+    else S.health = clamp(S.health + 2.2 * ag.regen * hours, 0, 100);
 
-    if (S.health <= 0 && !S.sick) { S.sick = true; S.sickSince = Date.now(); }
-    // 偶爾感冒：身上髒（清潔<40）或太累（體力<25）時，每小時約 1% 機率中獎。
-    // 只在前景觸發（離線不感冒、不暴斃，回來仍有搶救窗口）；感冒不會自己好，
-    // 要按「治療」才痊癒，拖太久一樣會變天使。健康歸零的生病照舊，健康回升>25 自癒。
-    if (!offline && !S.sick && (S.clean < 40 || S.energy < 25) &&
-        Math.random() < 1 - Math.exp(-0.01 * hours)) {
-      S.sick = true; S.cold = true; S.sickSince = Date.now();
-      S.health = clamp(S.health - 12, 1, 100);
+    // 生病判定：健康歸零（虛弱）、感冒（髒/累，後期風險倍增）、
+    // 老年病（熟齡後逐段上升）。離線也判定，生病起點回推到推估的
+    // 發生時刻，24 小時時鐘含離線照走。治療後 12 小時免疫期內
+    // 不感冒、不犯老年病；健康歸零不受免疫保護。
+    // 感冒/老年病不會自己好，要按「治療」；虛弱健康回升 >25 自癒。
+    if (S.health <= 0 && !S.sick) {
+      S.sick = true; S.cold = false; S.sickKind = "weak";
+      var onsetH = strain > 0 ? clamp(healthBefore / strain, 0, ms / 3600000) : 0;
+      S.sickSince = Math.round(startAt + onsetH * 3600000);
+    } else if (!S.sick && Date.now() >= (S.immuneUntil || 0)) {
+      var coldP = (S.clean < 40 || S.energy < 25)
+        ? 1 - Math.exp(-0.01 * ag.cold * hours) : 0;
+      var oldP = ag.old ? 1 - Math.exp(-ag.old * hours) : 0;
+      var roll = Math.random();
+      if (roll < coldP + oldP) {
+        S.sick = true; S.cold = true;
+        S.sickKind = roll < coldP ? "cold" : "old";
+        S.health = clamp(S.health - 12, 1, 100);
+        // 發生時刻估在結算區間中段（前景結算區間只有幾秒，等同當下）
+        S.sickSince = Math.round(startAt + Math.min(ms, hours * 3600000) / 2);
+      }
     }
-    if (S.sick && !S.cold && S.health > 25) { S.sick = false; S.sickSince = 0; }
-    // 前景持續生病太久沒治療 → 變天使（離線結算不觸發，
-    // 回前景時 ensureSickRescueWindow 會先保證至少 2 小時搶救時間）
-    if (!offline && S.sick && S.sickSince && Date.now() - S.sickSince > SICK_LIMIT_MS) {
-      S.dead = true; S.sleeping = false;
-      // 變天使當下主動告別，不等玩家自己發現（訊息常駐，重新孵蛋才換掉）
-      beep(523, 0.22); setTimeout(function () { beep(392, 0.3); }, 240);
-      fx("star", 12);
-      say(S.name + " 變成小天使了。謝謝你陪牠走完這一生，牠會在星星上看著你。想再養一隻，點「我的寵」重新孵蛋。", true);
-      save();
-    } else if (!offline && !wasSick && S.sick) {
-      // 生病發生的當下就主動提醒（離線生病由回來時的搶救訊息負責）
-      beep(330, 0.16); setTimeout(function () { beep(262, 0.2); }, 180);
-      say(S.name + (S.cold ? " 感冒了，打噴嚏流鼻水，" : " 生病了，") +
-        (S.medCredits > 0
-          ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！拖太久會變成小天使。"
-          : "藥用完了，先陪牠玩、贏一局才能再治療！拖太久會變成小天使。"), true);
-      save();
+    if (S.sick && S.sickKind === "weak" && S.health > 25) {
+      S.sick = false; S.sickSince = 0; S.sickKind = "";
     }
     // 成長與照顧品質（指數移動平均）
     S.growth += hours * 2.2;
     var avg = (S.hunger + S.happy + S.energy + S.clean + S.health) / 5;
     var alpha = 1 - Math.pow(0.5, hours / 6); // 半衰期 6 小時
     S.careAvg += (avg - S.careAvg) * alpha;
+    // 壽終/生病到期判定在最後：化成天使時告別訊息由 becomeAngel 負責，
+    // 不再跳進化慶祝蓋住告別
+    if (checkDeadlines()) return;
     checkEvolution();
+    if (!offline && !wasSick && S.sick) {
+      // 生病發生的當下就主動提醒治療
+      beep(330, 0.16); setTimeout(function () { beep(262, 0.2); }, 180);
+      saySick("");
+      save();
+    }
   }
 
   var lastStage = stage();
   function checkEvolution() {
     var st = stage();
+    // 陪玩解鎖進度只進不退，跨世代繼承（見 playUnlocked）
+    var rank = st === "adult" ? 3 : st === "teen" ? 2 : st === "baby" ? 1 : 0;
+    var prevRank = S.unlockedRank || 1;
+    if (rank > prevRank) S.unlockedRank = rank;
     if (st !== lastStage && S.hatched && !S.dead) {
-      if (st === "teen") celebrate(S.name + " 長大了！", "從小寶寶進化成少年，肌肉開始成形了。陪玩解鎖新遊戲「記憶大考驗」！繼續好好照顧，成年型態由你的照顧品質決定。");
+      if (st === "teen") celebrate(S.name + " 長大了！", "從小寶寶進化成少年，肌肉開始成形了。" +
+        (prevRank < 2 ? "陪玩解鎖新遊戲「記憶大考驗」！" : "「記憶大考驗」照常陪你玩！") +
+        "繼續好好照顧，成年型態由你的照顧品質決定。");
       if (st === "adult") {
         S.form = adultForm();
         var desc = { star: "照顧得無微不至，進化成閃閃發光的星辰型！", muscle: "運動不懈，進化成壯碩的肌肉型！", normal: "平平穩穩長大了，是平穩型。型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。", lazy: "常常被放著不管，長成了慵懶型。慵懶也是牠的個性，型態定型不會再變；之後的照顧，決定的是牠的心情、健康，和你們相處的品質。" }[S.form];
-        celebrate(S.name + " 成年了！", desc + "陪玩解鎖最終遊戲「磁力對決」，牠的實力由你的照顧決定！");
+        celebrate(S.name + " 成年了！", desc +
+          (prevRank < 3 ? "陪玩解鎖最終遊戲「磁力對決」，牠的實力由你的照顧決定！"
+                        : "「磁力對決」照常陪你玩，牠的實力由你的照顧決定！"));
       }
       lastStage = st;
     }
@@ -5028,7 +5170,7 @@
   }
   // 關燈才啟動；亮燈、頁面隱藏立刻停（canvas 留最後一幀給淡出）
   function syncStarfield() {
-    sky.active = S.sleeping && !S.dead && !ar.on;
+    sky.active = S.sleeping && !ar.on; // 天使星空休息也看星星
     if (sky.active && !document.hidden) startSky();
     else stopSky();
   }
@@ -5234,7 +5376,10 @@
   function render() {
     var st = stage();
     $("petName").textContent = S.name;
-    $("petMeta").textContent = S.dead ? "天使" : ageText();
+    $("petMeta").textContent = S.dead
+      ? "天使" + (S.bornAt && S.angelSince
+          ? " · 相伴 " + Math.max(1, Math.floor((S.angelSince - S.bornAt) / 86400000)) + " 天" : "")
+      : ageText();
     var img = $("petImg");
     // 10 狀態：有專屬圖顯示專屬圖，缺圖用主圖＋演出；預設模式（未上傳
     // 任何自訂圖）各狀態顯示對應的 Jolly 預設表情圖，特效照舊疊加。
@@ -5291,8 +5436,9 @@
     $("angelWings").style.display = angelOverlay ? "block" : "none";
     if (angelOverlay) syncAngelOverlay();
     if (mood === "tired") syncTiredBubble();
-    $("zzz").style.display = S.sleeping && !S.dead ? "block" : "none";
-    $("screen").classList.toggle("lights-off", S.sleeping && !S.dead && !ar.on);
+    $("zzz").style.display = S.sleeping && S.hatched ? "block" : "none";
+    $("screen").classList.toggle("lights-off", S.sleeping && !ar.on);
+    $("screen").classList.toggle("angel-rest", S.dead && S.sleeping);
     // 寵物的窩：有上傳圖就鋪滿舞台，否則用預設背景（關燈才有星空）
     if (appliedNest !== S.nest) {
       appliedNest = S.nest;
@@ -5310,22 +5456,26 @@
       refreshSky();
     }
     applyNestView(false);
-    if (ar.on && (!S.hatched || S.dead)) stopAR({ render: false });
+    if (ar.on && !S.hatched) stopAR({ render: false }); // 天使期可拍照留念，散去成蛋才停
     syncStarfield();
     applyArTransform();
-    // 燈泡與睡覺狀態同步：清醒開燈亮著，睡覺關燈熄滅；蛋/天使階段不顯示
+    // 燈泡與睡覺狀態同步：清醒開燈亮著，睡覺關燈熄滅；蛋階段不顯示。
+    // 天使期照常顯示：點按星空休息、長按進百寶箱，教室工具不因死亡中斷
     var lamp = $("lampBtn");
     lamp.classList.toggle("on", !S.sleeping);
     lamp.classList.toggle("off", S.sleeping);
-    lamp.style.display = S.hatched && !S.dead && !ar.on ? "flex" : "none";
-    lamp.setAttribute("aria-label", S.sleeping ? "開燈，叫醒 " + S.name : "關燈，讓 " + S.name + " 睡覺");
+    lamp.style.display = S.hatched && !ar.on ? "flex" : "none";
+    lamp.setAttribute("aria-label", S.dead
+      ? (S.sleeping ? "開燈，陪 " + S.name + " 看星星" : "關燈，陪 " + S.name + " 星空休息")
+      : (S.sleeping ? "開燈，叫醒 " + S.name : "關燈，讓 " + S.name + " 睡覺"));
     lamp.setAttribute("aria-pressed", S.sleeping ? "true" : "false");
     var needy = S.hatched && !S.dead && !S.sleeping &&
       (S.hunger < 25 || S.happy < 25 || S.energy < 18 || S.clean < 25 || S.sick || S.poops >= 2);
     $("callBadge").style.display = needy ? "flex" : "none";
 
+    statsEl.classList.toggle("angel", S.dead);
     STAT_DEFS.forEach(function (d) {
-      var v = clamp(S[d[0]], 0, 100);
+      var v = S.dead ? 0 : clamp(S[d[0]], 0, 100); // 天使期生命數值結束，星光淡出到 0
       statNodes[d[0]].querySelector(".bar i").style.width = v + "%";
       statNodes[d[0]].classList.toggle("low", v < 25 && S.hatched && !S.dead);
     });
@@ -5762,10 +5912,8 @@
   }
   function idleMessage() {
     if (!S.hatched) return say("蛋裡面好像有東西在動……點一點它。", true);
-    if (S.dead) return say(S.name + " 變成小天使了。想再養一隻，點「我的寵」重新孵蛋。", true);
-    if (S.sick) return say(S.name + " 生病了，" + (S.medCredits > 0
-      ? "快" + (S.sleeping ? "叫醒牠" : "幫牠") + "治療！"
-      : "藥用完了，先" + (S.sleeping ? "叫醒牠、" : "") + "陪牠玩、贏一局才能再治療！"), true);
+    if (S.dead) return say(angelLine(), angelReady()); // 滿 36 小時常駐提醒等最後一碰
+    if (S.sick) return say(sickLine(""), false);
     if (S.sleeping) return say("噓…… " + S.name + " 睡著了，關燈讓牠好好休息。", true);
     if (S.hunger < 25) return say(S.name + " 肚子咕嚕叫，餵牠吃點東西吧。");
     if (S.poops >= 2) return say("地上有便便，幫 " + S.name + " 清一清。");
@@ -5781,6 +5929,18 @@
       return say(pending, false, true);
     }
     if (showAnniversary()) return;
+    // 老年日常：步調慢一點，溫暖平常
+    if (ageDays() >= 11 && Math.random() < 0.35) {
+      var oldLines = [
+        S.name + " 慢慢散步，享受悠閒的時光。",
+        S.name + " 睡了個舒服的午覺，精神不錯。",
+        S.name + " 靠著你休息，好像很安心。",
+        "陪 " + S.name + " 慢慢玩、慢慢吃，就是最好的照顧。"
+      ];
+      idleMood = "normal"; idleMoodUntil = Date.now() + 6200;
+      render();
+      return say(oldLines[Math.floor(Math.random() * oldLines.length)], false, true);
+    }
     // 稀有驚喜：約 1/20、冷卻 10 分鐘、不連續重複，隱藏發現不預告
     if (Date.now() - S.mem.lastRareAt > 10 * 60000 && Math.random() < 0.05) {
       var rares = [
@@ -6035,7 +6195,8 @@
     var alive = S.hatched && !S.dead;
     ACTIONS.forEach(function (a) {
       var key = a[0], btn = actBtns[key];
-      btn.disabled = key !== "mypet" && (!alive || (S.sleeping && key !== "sleep"));
+      // 天使期按鍵全開，變成溫暖的陪伴互動（不增減數值）；蛋階段只開我的寵
+      btn.disabled = (key !== "mypet" && !S.hatched) || (alive && S.sleeping && key !== "sleep");
       btn.classList.toggle("hot", key === "doctor" && S.sick && alive);
       if (key === "sleep") { var sl = S.sleeping ? "起床" : "睡覺"; btn.querySelector("span").textContent = sl; btn.setAttribute("aria-label", sl); }
     });
@@ -6096,6 +6257,7 @@
   }
 
   function doAction(key) {
+    if (scattering) return; // 星塵散去演出中，先好好送別
     if (key === "mypet") {
       beep(660);
       if ($("myPetSheet").classList.contains("open")) closeSheets();
@@ -6104,7 +6266,8 @@
     }
     beep(880);
     closeSheets();
-    if (!S.hatched || S.dead) return;
+    if (!S.hatched) return;
+    if (S.dead) { angelAction(key); return; }
     if (S.sleeping && key !== "sleep") return;
 
     if (key === "feed") { openSheet("feedSheet"); return; }
@@ -6151,7 +6314,7 @@
         S.happy = clamp(S.happy - happyLoss, 0, 100);
         S.health = clamp(S.health - hpLoss, 0, 100);
         var scoldedSick = S.health <= 0 && !S.sick;
-        if (scoldedSick) { S.sick = true; S.sickSince = scoldNow; }
+        if (scoldedSick) { S.sick = true; S.sickKind = "weak"; S.sickSince = scoldNow; }
         setMoodUntil("sad", 3600);
         var overStats = [["心情", -happyLoss], ["健康", -hpLoss]];
         if (discGain) overStats.unshift(["管教", discGain]);
@@ -6179,7 +6342,7 @@
         S.happy = clamp(S.happy - 8, 0, 100);
         S.health = clamp(S.health - 2, 0, 100);
         var unwellSick = S.health <= 0 && !S.sick;
-        if (unwellSick) { S.sick = true; S.sickSince = scoldNow; }
+        if (unwellSick) { S.sick = true; S.sickKind = "weak"; S.sickSince = scoldNow; }
         setMoodUntil("sad", 3600);
         say(S.name + " 明明不舒服還被罵，有點委屈……先看看牠需要什麼。" +
             (unwellSick ? "牠被罵到生病了！" : ""),
@@ -6210,8 +6373,9 @@
           S.sick, false);
       } else {
         S.medCredits--;
+        S.immuneUntil = Date.now() + TREAT_IMMUNE_MS; // 治療後半天不易再感冒/犯老年病
         if (S.sick) {
-          S.sick = false; S.sickSince = 0; S.cold = false;
+          S.sick = false; S.sickSince = 0; S.cold = false; S.sickKind = "";
           S.health = clamp(S.health + 55, 0, 100);
           S.happy = clamp(S.happy + 4, 0, 100);
           fx("plus", 9); animatePet("act-bounce"); setTransient("happy", 2400);
@@ -6227,6 +6391,163 @@
       }
     }
     afterAction();
+  }
+
+  /* ---------- 天使期陪伴互動 ----------
+     按鍵位置不變、不增減生命數值、不耗藥、不給成長；
+     每個按鍵是一段溫暖的陪伴，用記憶次數說話。
+     對話只談感謝與陪伴，不悲觀、不勾不適回憶。 */
+  var scattering = false, readyAnnounced = false;
+  var angelLineIdx = {};
+  function angelPick(key, lines) {
+    var i = (angelLineIdx[key] || 0) % lines.length;
+    angelLineIdx[key] = i + 1;
+    return lines[i];
+  }
+  function angelBob(strong) {
+    var wrap = $("petWrap");
+    if (!wrap.animate) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    wrap.animate([
+      { transform: "translateY(0)" },
+      { transform: "translateY(" + (strong ? -16 : -9) + "px) rotate(" + (strong ? -2 : 1.5) + "deg)" },
+      { transform: "translateY(0)" }
+    ], { duration: strong ? 720 : 560, easing: "ease-in-out" });
+  }
+  function angelAction(key) {
+    var readyHint = angelReady() ? "牠在星光裡等你最後一次摸摸。" : "";
+    if (key === "feed") {
+      fx("heart", 8); angelBob(false); beep(1046, 0.1);
+      say(angelPick("feed", [
+        "星光點心來了！" + S.name + " 開心地繞圈圈。",
+        S.name + " 想起你餵過牠 " + S.mem.feed + " 次，眼睛亮晶晶的。",
+        "一起吃點心的時光，" + S.name + " 都記得喔。"
+      ]) + readyHint);
+    } else if (key === "play") {
+      fx("star", 10); angelBob(true); beep(1175, 0.1);
+      say(angelPick("play", [
+        "星星追逐開始！" + S.name + " 在星光裡跑來跑去。",
+        "陪玩 " + S.mem.play + " 次的回憶，" + S.name + " 玩得好開心。",
+        S.name + " 對你眨眨眼：再玩一下下嘛。"
+      ]) + readyHint);
+    } else if (key === "gym") {
+      fxArcStars(10); angelBob(true); beep(988, 0.1);
+      say(angelPick("gym", [
+        "天使秀肌肉！翅膀跟著抖，超可愛的邪惡。",
+        S.name + " 秀了一下二頭肌，閃閃發光。",
+        "運動 " + S.mem.gym + " 次練出來的肌肉，天使版也帥氣。"
+      ]) + readyHint);
+    } else if (key === "clean") {
+      fx("bubble", 12); angelBob(false); beep(1318, 0.1);
+      say(angelPick("clean", [
+        "星塵浴洗好了，" + S.name + " 亮晶晶的。",
+        "光點洗過全身，" + S.name + " 香香的、亮亮的。"
+      ]) + readyHint);
+    } else if (key === "scold") {
+      fx("heart", 7); angelBob(false); beep(880, 0.1);
+      say(angelPick("scold", [
+        "不用管教啦。" + S.name + " 笑著跟你說謝謝。",
+        S.name + " 搖搖頭笑你：謝謝你一直陪著我。",
+        "謝謝你教我好多事。" + S.name + " 開心地漂浮著。"
+      ]) + readyHint);
+    } else if (key === "sleep") {
+      S.sleeping = !S.sleeping;
+      if (S.sleeping && ar.on) stopAR({ render: false });
+      beep(S.sleeping ? 659 : 880, 0.14);
+      if (S.sleeping) say("星空休息時間。" + S.name + " 在星星下面安靜漂浮，陪你看星星。", true);
+      else { angelBob(false); say(S.name + " 睡飽了，在星光裡伸個大懶腰。" + readyHint); }
+    } else if (key === "doctor") {
+      fx("star", 8); fx("heart", 5); angelBob(false); beep(1046, 0.12);
+      say(angelPick("doctor", [
+        "祝福檢查完畢：" + S.name + " 健健康康、閃閃發光。",
+        S.name + " 精神好得很，還對你比了個愛心。",
+        "一切都好。" + S.name + " 開心地繞著你飛。"
+      ]) + readyHint);
+    }
+    render(); saveSoon();
+  }
+
+  /* ---------- 最後一碰：星塵散去 ----------
+     天使滿 36 小時後，摸牠的那一下就是最後一碰：
+     寵圖柔和淡出，依目前主題配色的星塵往上飄散（約 3–4 秒），
+     散去後留下蛋（下一代），名字、圖片、表情包、窩、主題、
+     百寶箱與記憶都傳承保留。reduced-motion 改柔和短淡出。 */
+  function themeStardustColors() {
+    var t = THEMES.filter(function (x) { return x[0] === S.theme; })[0] || THEMES[0];
+    return [t[2][1], t[2][2], t[2][3], "#ffffff", "#ffe9a8"];
+  }
+  function stardustBurst(reduced) {
+    var canvas = $("stardust"), screen = $("screen"), img = $("petImg");
+    var w = screen.clientWidth, h = screen.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    var colors = themeStardustColors();
+    var px = img.offsetLeft, py = img.offsetTop;
+    var pw = img.clientWidth || w * 0.5, ph = img.clientHeight || h * 0.5;
+    var n = reduced ? 36 : 170, parts = [], i;
+    for (i = 0; i < n; i++) {
+      parts.push({
+        x: px + Math.random() * pw,
+        y: py + Math.random() * ph,
+        r: 0.8 + Math.random() * 2.1,
+        vy: -(16 + Math.random() * 42),
+        sway: 6 + Math.random() * 20,
+        phase: Math.random() * Math.PI * 2,
+        delay: Math.random() * 1.1,
+        life: 2.1 + Math.random() * 1.5,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    var t0 = performance.now();
+    (function frame(now) {
+      var t = (now - t0) / 1000;
+      ctx.clearRect(0, 0, w, h);
+      var alive = false;
+      parts.forEach(function (p) {
+        var lt = t - p.delay;
+        if (lt < 0) { alive = true; return; }
+        if (lt > p.life) return;
+        alive = true;
+        var k = lt / p.life;
+        var alpha = Math.sin(Math.min(1, k) * Math.PI) *
+          (0.55 + 0.45 * Math.sin(t * 6 + p.phase));
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.sin(t * 1.6 + p.phase) * p.sway * k,
+                p.y + p.vy * lt - 26 * k * k, p.r * (1 - k * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      if (alive) requestAnimationFrame(frame);
+      else { ctx.clearRect(0, 0, w, h); canvas.width = canvas.height = 0; }
+    })(t0);
+  }
+  function startScatter() {
+    if (scattering) return;
+    scattering = true;
+    closeSheets();
+    if (ar.on) stopAR({ render: false });
+    var reduced = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    say("最後一次摸摸。謝謝你一直陪著我——" + S.name + " 化成星塵，飛向星星了。", true);
+    beep(659, 0.18);
+    setTimeout(function () { beep(880, 0.2); }, 260);
+    setTimeout(function () { beep(1175, 0.28); }, 540);
+    fx("star", 10); fx("heart", 6);
+    $("screen").classList.add("scattering");
+    stardustBurst(reduced);
+    setTimeout(finishScatter, reduced ? 1500 : 3800);
+  }
+  function finishScatter() {
+    $("screen").classList.remove("scattering");
+    scattering = false; readyAnnounced = false;
+    newGeneration(true); // 記憶傳承給下一代
+    say("星塵裡留下一顆蛋（第 " + S.generation + " 代）。" + S.name +
+      " 的名字、窩和回憶都在，點一點蛋，迎接新的相遇。", true);
   }
 
   /* ---------- 摸摸：直接觸碰寵物（設備進化，功能進化） ---------- */
@@ -6324,10 +6645,18 @@
     if (!S.hatched) return; // 蛋階段點蛋是孵蛋，不衝突
     var now = Date.now();
     if (S.dead) {
+      if (scattering) return;
+      if (angelReady()) { startScatter(); return; } // 最後一碰
       fxAt("heart", x, y, strokeMode ? 1 : 3, strokeMode ? 40 : null);
+      if (!strokeMode) angelBob(false);
       if (now - lastPatMsgAt > 2500) {
         lastPatMsgAt = now;
-        say(S.name + " 變成小天使了，在星星上看著你。想再養一隻，點「我的寵」重新孵蛋。");
+        say(angelPick("pat", [
+          "摸摸頭，" + S.name + " 在星光裡眯起眼睛，好舒服。",
+          "謝謝你一直陪著我。" + S.name + " 蹭了蹭你的手。",
+          S.name + " 開心地漂浮著，愛心給你。",
+          "你摸過牠 " + S.mem.pat + " 次，每一次牠都記得。"
+        ]));
       }
       return;
     }
@@ -6540,16 +6869,17 @@
 
   $("feedMeal").addEventListener("click", function () { feed("meal"); });
   $("feedSnack").addEventListener("click", function () { feed("snack"); });
-  // 吃下去的東西消化 30–60 分鐘後變便便：正餐必排一次，點心 50%。
+  // 吃下去的東西消化後變便便（青壯 30–60 分，暮年縮到 15–30 分）：正餐必排一次，點心 50%。
   // 已有一坨在消化中就排隊（最多再排 2 坨），狂餵也不會一次爆滿地；
   // 到期時就算睡著也照排（見 settle）。
   function schedulePoop(probability) {
     if (Math.random() >= probability) return;
-    if (!S.poopDue) S.poopDue = Date.now() + (30 + Math.random() * 30) * 60000;
+    if (!S.poopDue) S.poopDue = Date.now() + digestMs();
     else if (S.poopQueue < 2) S.poopQueue++;
   }
   function feed(kind) {
     closeSheets(); beep(990);
+    if (!S.hatched || S.dead) return; // 天使期餵食走陪伴互動，不進這裡
     if (S.hunger > 92 && kind === "meal") { say(S.name + " 吃太飽了，搖搖頭不想吃。"); animatePet("act-shake"); return; }
     showFood(kind); animatePet("act-bounce"); fx("heart", 8); setTransient("eat", 2400);
     var feedMem = memCount("feed"), feedLine = memLine("feed", feedMem);
@@ -6599,7 +6929,11 @@
       icon: '<svg viewBox="0 0 24 24"><path d="M4.2 9.4C3.4 6.6 5.8 4.6 8.6 5.2c2.8-.9 5.4.8 8.2.2 2.8-.4 4.6 2.2 3.8 4.8.9 2.7-.8 5.6-3.6 5.8-2.8.9-5.4-.8-8.2-.2-2.7.4-4.9-2-4.2-4.6-.8-.5-1-1.1-.4-1.8z" fill="#232936" stroke="rgba(203,213,225,.7)" stroke-linejoin="round"/><path d="M6.4 8.4c2.6-1.8 6-2.1 9.2-1.5" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="12.6" r=".85" fill="rgba(226,232,240,.75)"/><circle cx="15.6" cy="11.2" r=".65" fill="rgba(226,232,240,.55)"/></svg>' }
   ];
   var LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg> ';
-  function playUnlocked(g) { return STAGE_RANK[stage()] >= STAGE_RANK[g.need]; }
+  // 解鎖跨世代繼承：歷代曾長到該階段就永久解鎖，新一代小寶寶也能玩，
+  // 重生/重啟都不重新上鎖
+  function playUnlocked(g) {
+    return Math.max(STAGE_RANK[stage()], S.unlockedRank || 1) >= STAGE_RANK[g.need];
+  }
   /* 太累拒玩：體力低於 15（跟運動門檻、疲累表情同一帶）就不玩，
      開選單、開始、再來一局三個入口都擋，台詞講清楚原因 */
   var PLAY_MIN_ENERGY = 15;
@@ -8589,7 +8923,7 @@
     }
     applyGamePetMood($("classPetImg"), S.dead ? "angel" : currentMood());
     /* 重要記事遊玩寵與時間量條寵由歡樂輪換（eventsPetPlay/clockPetPlay）管理 */
-    var happy = clsPetSrc("happy");
+    var happy = clsPetSrc(S.dead ? "angel" : "happy"); // 天使期百寶箱裡也是天使形象
     document.querySelectorAll(".draw-back-pet, .exam-pet").forEach(function (im) {
       if (im.getAttribute("src") !== happy) im.src = happy;
     });
@@ -8622,7 +8956,8 @@
     buildDrawDeck();
     renderExamRows(); renderSchedule(); renderHwRows(); renderNote(); renderClockLink(); renderClockDayRow();
     switchClsPane("events", true);
-    clsReact(S.sleeping ? "sleep" : "happy",
+    clsReact(S.dead ? "angel" : S.sleeping ? "sleep" : "happy",
+      S.dead ? S.name + " 化成小天使了，百寶箱照常陪你。" :
       S.sleeping ? S.name + " 睡著了，百寶箱照常陪你。" : nearestEventLine(), "gp-bounce");
     tickClassroom();
   }
@@ -8895,7 +9230,7 @@
     if (!clsState.open || clsState.pane !== "events") return;
     var pane = $("pane-events"), list = $("eventsList");
     var wrap = $("eventsPetWrap"), img = $("eventsPet");
-    var mood = Math.random() < 0.06 ? "angel" : pickJoyMood(clsState.eventsPetMood);
+    var mood = S.dead ? "angel" : Math.random() < 0.06 ? "angel" : pickJoyMood(clsState.eventsPetMood);
     clsState.eventsPetMood = mood;
     applyGamePetMood(img, mood);
     /* 遊玩範圍（v49）：記事卡已垂直置中，寵在卡片上方（工具列
@@ -9515,7 +9850,7 @@
      不再只是靜態圖 */
   function clockPetPlay() {
     if (!clsState.open || clsState.pane !== "clock") return;
-    var mood = pickJoyMood(clsState.clockPetMood);
+    var mood = S.dead ? "angel" : pickJoyMood(clsState.clockPetMood);
     clsState.clockPetMood = mood;
     applyGamePetMood($("clockRunner"), mood);
     joyPetFx($("clockRunner"), mood);
@@ -10702,7 +11037,13 @@
     $("nestAdjustBtn").disabled = !S.nest;
     $("nestRemoveBtn").disabled = !S.nest;
     $("soundBtn").textContent = "音效：" + (S.sound ? "開" : "關");
-    $("aboutGen").textContent = "第" + S.generation + "代 · 狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
+    $("aboutGen").textContent = S.dead
+      ? "第" + S.generation + "代 · 天使陪伴期" +
+        (S.form ? " · " + FORM_LABEL[S.form] : "") +
+        (S.bornAt && S.angelSince
+          ? " · 相伴 " + Math.max(1, Math.floor((S.angelSince - S.bornAt) / 86400000)) + " 天" : "") +
+        "。名字、圖片、窩和回憶都會傳承給下一代。"
+      : "第" + S.generation + "代 · 狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
     $("versionInfo").textContent = "目前版本 " + APP_VERSION + " · " + APP_UPDATED + " 更新。加到主畫面後若沒看到新版，點「檢查更新」強制重新載入。";
     $("updateBtn").disabled = false;
     $("updateBtn").textContent = "檢查更新";
@@ -11666,22 +12007,39 @@
       } catch (e) { window.location.reload(); }
     }, 450);
   });
-  var resetArmed = false;
-  $("resetBtn").addEventListener("click", function () {
-    if (!resetArmed) {
-      resetArmed = true;
-      $("resetBtn").textContent = "確定嗎？現在這隻會消失，再按一次";
-      return;
-    }
-    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces, keepNest = S.nest, keepNestView = S.nestView, keepSound = S.sound, keepTheme = S.theme, keepMode = S.mode, keepClassroom = S.classroom, gen = S.generation + 1;
+  // 下一代：名字、圖片、表情包、窩、主題、顯示模式、百寶箱永遠保留；
+  // 生命數值重新開始。星塵散去的傳承連記憶一起留給下一代，
+  // 手動重新孵蛋則是全新開始。
+  function newGeneration(keepMem) {
+    var keepName = S.name, keepImg = S.img, keepCustom = S.custom, keepFaces = S.faces,
+        keepNest = S.nest, keepNestView = S.nestView, keepSound = S.sound,
+        keepTheme = S.theme, keepMode = S.mode, keepClassroom = S.classroom,
+        keepMemObj = S.mem, keepUnlocked = S.unlockedRank || 1, gen = S.generation + 1;
     S = freshState();
-    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces; S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound; S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom; S.generation = gen;
+    S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces;
+    S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound;
+    S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom;
+    S.generation = gen;
+    S.unlockedRank = keepUnlocked; // 陪玩解鎖跨世代繼承，重啟不重新解鎖
+    if (keepMem) { S.mem = keepMemObj; S.mem.anniv = 0; }
     lastStage = "egg";
     if (ar.on) stopAR({ render: false });
     $("egg").className = "egg"; eggTaps = 0;
     $("eggWrap").classList.remove("hatching");
     $("hatchFlash").classList.remove("go");
     closeSheets(); save(); render();
+  }
+  var resetArmed = false;
+  $("resetBtn").addEventListener("click", function () {
+    if (!resetArmed) {
+      resetArmed = true;
+      $("resetBtn").textContent = S.dead
+        ? "還在天使陪伴期，確定要跳過星塵送別、直接重新孵蛋嗎？再按一次"
+        : "確定嗎？現在這隻會消失，再按一次";
+      return;
+    }
+    var gen = S.generation + 1;
+    newGeneration(false);
     say("新的蛋來了（第 " + gen + " 代）。點一點蛋，孵出你的 Muse 寵。", true);
   });
 
@@ -11715,6 +12073,7 @@
       setTimeout(function () {
         if (S.hatched) return;
         S.hatched = true; S.bornAt = Date.now(); S.lastSeen = Date.now();
+        S.lifeDeadline = S.bornAt + LIFE_MS; // 一生最多 15 天，孵化起算
         lastStage = "baby"; setTransient("happy", 2400);
         $("eggWrap").classList.remove("hatching");
         save(); render(); fx("star", 12); fx("heart", 8); animatePet("act-bounce");
@@ -11804,7 +12163,6 @@
   async function startAR(facing) {
     if (ar.starting) return false;
     if (!S.hatched) { say("先把蛋孵出來，再帶牠去實境窩拍照。"); return false; }
-    if (S.dead) { say(S.name + " 變成小天使了，先重新孵一隻再來實境窩。"); return false; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       say("這個瀏覽器不支援開啟鏡頭，實境窩暫時用不了。原本的窩照常可以玩。", true);
       return false;
@@ -12164,14 +12522,29 @@
   /* ---------- 啟動與計時 ---------- */
   recordDay(); // 今天也算一起來的一天（蛋階段也記，孵化後延續）
   var awayMs = Date.now() - (S.lastSeen || Date.now());
-  if (S.hatched && !S.dead && awayMs > 60000) {
-    settle(awayMs, true);
-    var sickOnReturn = ensureSickRescueWindow();
-    render();
-    var hrs = awayMs / 3600000;
-    var awayText = hrs >= 1 ? Math.round(hrs * 10) / 10 + " 小時" : Math.round(awayMs / 60000) + " 分鐘";
-    if (sickOnReturn) saySickRescue("你離開了 " + awayText + "，");
-    else if (justUpdated) say("已更新到最新版 " + APP_VERSION + "（" + APP_UPDATED + "）， " + S.name + " 一直在等你。");
+  var awayHrs = awayMs / 3600000;
+  var awayText = awayHrs >= 1 ? Math.round(awayHrs * 10) / 10 + " 小時"
+                              : Math.round(awayMs / 60000) + " 分鐘";
+  if (S.hatched && !S.dead) {
+    // 離線結算＋壽命/生病時限判定（含離線）：離線期間到期，
+    // 回來直接是天使，陪伴與最後一碰都保留
+    if (awayMs > 60000) settle(awayMs, true);
+    else checkDeadlines();
+  }
+  render();
+  if (S.dead) {
+    // 天使陪伴期：溫暖迎接；滿 36 小時明說等最後一碰，不隨手錯過
+    if (angelReady()) readyAnnounced = true;
+    say(angelLine(), angelReady());
+  } else if (graceNote) {
+    graceNote = false;
+    var graceLine = S.name + " 已經陪你好久了。接下來 3 天好好陪牠，之後牠會化成小天使，在星光裡陪你。";
+    if (S.sick) say(graceLine + sickLine("另外，"), false);
+    else say(graceLine, true);
+  } else if (S.sick) {
+    saySick(awayMs > 60000 ? "你離開了 " + awayText + "，" : "");
+  } else if (S.hatched && awayMs > 60000) {
+    if (justUpdated) say("已更新到最新版 " + APP_VERSION + "（" + APP_UPDATED + "）， " + S.name + " 一直在等你。");
     else if (showAnniversary()) { /* 紀念日優先於回來問候，只慶祝一次 */ }
     else {
       // 回來認人：離開滿 1 小時換想念台詞，不報離開時數、不責備；
@@ -12186,11 +12559,7 @@
       else say("你回來了！離開 " + awayText + "， " + S.name + " 一直在等你。");
     }
   } else {
-    // 短暫重開也一樣：只要回來時還生病，就保證至少 2 小時搶救時間
-    var sickOnOpen = ensureSickRescueWindow();
-    render();
-    if (sickOnOpen) saySickRescue("");
-    else if (justUpdated) say("已是最新版 " + APP_VERSION + "（" + APP_UPDATED + " 更新）。");
+    if (justUpdated) say("已是最新版 " + APP_VERSION + "（" + APP_UPDATED + " 更新）。");
     else if (showAnniversary()) { /* 同上 */ }
     else {
       var timeLine = timeGreeting();
@@ -12210,19 +12579,29 @@
 
   var lastTick = Date.now();
   setInterval(function () {
-    if (document.hidden) return; // 背景不結算、不判死；回前景時以離線結算＋搶救窗口處理
+    if (document.hidden) return; // 背景不結算；回前景時以離線結算＋時限判定處理
     var now = Date.now();
     var gap = now - lastTick;
     lastTick = now;
+    if (S.dead && angelReady() && !readyAnnounced) {
+      // 天使滿 36 小時當下主動提醒：接下來摸牠就是最後一碰
+      readyAnnounced = true;
+      fx("star", 8);
+      say(angelLine(), true);
+    }
     if (gap > 120000) {
       // 計時器正常每 5 秒跳一次；跳超過 2 分鐘代表裝置睡眠或分頁被凍結，
-      // 視同離線：結算封頂、離線不死，醒來保證至少 2 小時搶救時間
+      // 視同離線：衰減結算封頂，壽命/生病時鐘照真實時間判定
       settle(gap, true);
-      var sickAfterSleep = ensureSickRescueWindow();
+      checkDeadlines();
       recordDay();
       render();
-      if (sickAfterSleep) saySickRescue("");
-      else if (S.hatched && !S.dead && gap >= 3600000 && !showAnniversary()) {
+      if (S.dead) {
+        if (angelReady()) readyAnnounced = true;
+        say(angelLine(), angelReady());
+      }
+      else if (S.sick) saySick("");
+      else if (S.hatched && gap >= 3600000 && !showAnniversary()) {
         var sleepGreet = returnGreeting(gap);
         if (sleepGreet) say(sleepGreet);
       }
@@ -12241,12 +12620,17 @@
       var hiddenGap = hiddenAt ? now - hiddenAt : 0;
       hiddenAt = 0;
       settle(now - lastTick, true);
+      checkDeadlines();
       lastTick = now;
-      var sickOnVisible = ensureSickRescueWindow();
       recordDay();
       render();
-      if (sickOnVisible) { saySickRescue(""); save(); }
-      else if (S.hatched && !S.dead && hiddenGap >= 3600000) {
+      if (S.dead) {
+        if (angelReady()) readyAnnounced = true;
+        say(angelLine(), angelReady());
+        save();
+      }
+      else if (S.sick) { saySick(""); save(); }
+      else if (S.hatched && hiddenGap >= 3600000) {
         // 切去別的 App 滿 1 小時再回來，也認得你
         if (!showAnniversary()) {
           var backGreet = returnGreeting(hiddenGap);
