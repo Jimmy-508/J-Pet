@@ -3119,6 +3119,13 @@
      利用原本「號」占的空間，個位數再放大 1.5 倍填滿。 */
   .draw-front-num { line-height: 1; text-align: center; }
   .draw-front-num.one { font-size: calc(var(--draw-num-fs, 30px) * 1.5); }
+
+  /* ---------- 百寶箱 v51：考程表節次超過 3 字自動縮小 ----------
+     節次欄寬固定（62px／窄螢幕 54px），3 字以內原字級；
+     超過 3 字由 JS 依字數等比縮小字級（fitPeriodFont），
+     一行塞進欄框、不換行不溢出。時間頁連結考程的節次
+     （nc-period）套同一規則。 */
+  .cls-cell.period { white-space: nowrap; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -3751,7 +3758,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v50", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v51", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9020,6 +9027,7 @@
       card.classList.toggle("idle", idle);
       $("ncState").textContent = state;
       $("ncPeriod").textContent = period;
+      fitPeriodFont($("ncPeriod"), period, 22);
       $("ncPeriod").style.display = period ? "" : "none";
       $("ncSubject").textContent = subject;
       $("ncTime").textContent = time;
@@ -9222,6 +9230,16 @@
   /* ----- 考程表 / 功課表 / 回家作業：大字呈現，鉛筆切編輯 ----- */
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5L19.5 6.5"/></svg>';
+  /* 節次字級：3 字以內原字級，超過依字數等比縮小塞進欄框。
+     全形字算 1、半形字元算 0.55、空白 0.35，混排也估得準。 */
+  function fitPeriodFont(el, text, base) {
+    var units = 0;
+    String(text || "").split("").forEach(function (ch) {
+      units += ch === " " || ch === "　" ? 0.35
+        : /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 1 : 0.55;
+    });
+    el.style.fontSize = units > 3 ? (base * 3 / units).toFixed(1) + "px" : "";
+  }
   function clsRowEl(rowClass, fields, onChange, onDelete) {
     var row = document.createElement("div");
     row.className = "cls-row " + rowClass;
@@ -9229,15 +9247,18 @@
       var cell = document.createElement("span");
       cell.className = "cls-cell" + (f.cls ? " " + f.cls : "") + (f.value ? "" : " empty");
       cell.textContent = f.value || f.emptyText || "—";
+      if (f.fit3) fitPeriodFont(cell, f.value, 16.5);
       row.appendChild(cell);
       var input = document.createElement("input");
       input.type = "text"; input.value = f.value; input.maxLength = f.max || 40;
       input.placeholder = f.placeholder || "";
       input.setAttribute("aria-label", f.label);
+      if (f.fit3) fitPeriodFont(input, f.value, 16);
       input.addEventListener("input", function () {
         f.set(input.value);
         cell.textContent = input.value || f.emptyText || "—";
         cell.classList.toggle("empty", !input.value);
+        if (f.fit3) { fitPeriodFont(cell, input.value, 16.5); fitPeriodFont(input, input.value, 16); }
         saveSoon();
         if (onChange) onChange();
       });
@@ -9321,7 +9342,7 @@
     renderExamDayRow();
     C.examDays[C.examDay].rows.forEach(function (r, i) {
       var el = clsRowEl("exam-row", [
-        { value: r.period, label: "節次", placeholder: "第一節", max: 12, set: function (v) { r.period = v; } },
+        { value: r.period, label: "節次", placeholder: "第一節", cls: "period", fit3: true, max: 12, set: function (v) { r.period = v; } },
         { value: r.time, label: "時間", placeholder: "08:10–09:00", cls: "time", emptyText: "--:--", max: 24, set: function (v) { r.time = v; } },
         { value: r.subject, label: "科目", placeholder: "科目", cls: "subject", max: 24, set: function (v) { r.subject = v; } }
       ], null, function () {
