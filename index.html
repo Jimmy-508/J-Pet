@@ -1982,12 +1982,19 @@
   /* 時間 / 倒數：大數字＋寵跑量條 */
   .cls-bigtime {
     flex: none; text-align: center; font-family: "Orbitron", "Noto Sans TC", sans-serif; font-weight: 800;
-    font-size: clamp(46px, 14.5vw, 84px); line-height: 1.12; letter-spacing: .02em; white-space: nowrap;
+    font-size: clamp(46px, 14.5vw, 84px); line-height: 1.12; letter-spacing: 0; white-space: nowrap;
     font-variant-numeric: tabular-nums; color: var(--ink);
     text-shadow: 0 3px 18px color-mix(in srgb, var(--accent) 55%, transparent);
     padding-top: 6px;
   }
   .cls-bigtime.done { color: #fbbf24; animation: cls-done .5s ease 4; }
+  /* 等寬時間數字：Orbitron 沒有 tabular-nums，「1」寬度只有其他數字一半，
+     跳秒時整串寬度變、置中跟著跳。每字元固定寬度槽位（依 Orbitron 實測
+     字寬：數字最寬 .834em、冒號 .214em）置中，整串寬度永遠不變。 */
+  .fxnum .dgt, .fxnum .sep, .fxnum .dash { display: inline-block; text-align: center; }
+  .fxnum .dgt { width: .85em; }
+  .fxnum .sep { width: .32em; }
+  .fxnum .dash { width: .54em; }
   @keyframes cls-done { 0%,100% { transform: scale(1); } 40% { transform: scale(1.06); } }
   .cls-dateline {
     flex: none; text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .14em;
@@ -2071,6 +2078,7 @@
   .hw-head, .hw-row { grid-template-columns: 48px 82px minmax(0, 1fr) 36px; }
   @media (max-width: 380px) {
     .exam-head, .exam-row { grid-template-columns: 30px 54px 104px minmax(0, 1fr) 32px; }
+    .cls-cell.time { font-size: 13px; }
     .hw-head, .hw-row { grid-template-columns: 46px 72px minmax(0, 1fr) 32px; }
   }
   .cls-row {
@@ -2088,7 +2096,7 @@
     border-color: #fbbf24; box-shadow: 0 0 0 1.5px rgba(251,191,36,.6), 0 8px 20px rgba(245,158,11,.35);
   }
   .cls-cell { min-width: 0; font-size: 16.5px; font-weight: 900; color: var(--ink); overflow-wrap: anywhere; line-height: 1.3; }
-  .cls-cell.time { font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .cls-cell.time { font-family: "Orbitron", "Noto Sans TC", sans-serif; font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap; }
   .cls-cell.subject { font-size: 19px; letter-spacing: .04em; }
   .cls-cell.empty { color: var(--ink-muted); font-weight: 700; }
   .cls-row input {
@@ -2398,13 +2406,23 @@
   .now-card.idle .nc-subject { font-size: 22px; color: var(--ink-soft); }
   /* 倒數：設計感數字＋寵從右向左吃掉量條 */
   #timerTime {
-    font-size: clamp(64px, 18.5vw, 102px); letter-spacing: .03em; text-shadow: none;
+    font-size: clamp(64px, 18.5vw, 102px); letter-spacing: 0; text-shadow: none;
     background: linear-gradient(180deg, var(--ink), var(--accent) 60%,
       color-mix(in srgb, var(--accent) 52%, #000));
     -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 4px 16px color-mix(in srgb, var(--accent) 55%, transparent));
   }
   #timerTime.done {
+    background: linear-gradient(180deg, #fde68a, #f59e0b 58%, #b45309);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #timerTime.long { font-size: clamp(48px, 13.5vw, 84px); }
+  #timerTime .dgt, #timerTime .sep {
+    background: linear-gradient(180deg, var(--ink), var(--accent) 60%,
+      color-mix(in srgb, var(--accent) 52%, #000));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #timerTime.done .dgt, #timerTime.done .sep {
     background: linear-gradient(180deg, #fde68a, #f59e0b 58%, #b45309);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
@@ -3641,12 +3659,12 @@
         </div>
         <div class="clock-dayrow" id="clockDayRow" aria-label="連結的考程天數"></div>
         <div class="clock-main">
-          <div class="cls-bigtime" id="clockTime">--:--:--</div>
+          <div class="cls-bigtime fxnum" id="clockTime">--:--:--</div>
           <div class="cls-dateline" id="clockDate"></div>
           <div class="now-card idle" id="nowCard">
             <div class="nc-state" id="ncState">現在</div>
             <div class="nc-main"><span class="nc-period" id="ncPeriod"></span><span class="nc-subject" id="ncSubject"></span></div>
-            <div class="nc-time" id="ncTime"></div>
+            <div class="nc-time fxnum" id="ncTime"></div>
             <div class="nc-sub" id="ncSub"></div>
           </div>
           <div class="runbar-zone">
@@ -3668,7 +3686,7 @@
           </button>
         </div>
         <div class="timer-main-zone">
-          <div class="cls-bigtime" id="timerTime">5:00</div>
+          <div class="cls-bigtime fxnum" id="timerTime">05:00</div>
           <div class="runbar-zone">
             <div class="runbar-lab"><span>終點</span><span id="timerBarLab">開吃</span></div>
             <div class="runbar eatbar" id="timerRunbar">
@@ -3787,7 +3805,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v53", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v54", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -8898,6 +8916,31 @@
 
   /* ----- 現在時間：大時鐘＋連結考程表/功課表，量條以該節起訖為依據 ----- */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  /* 等寬時間數字：每字元一個固定寬度槽位（.fxnum .dgt/.sep/.dash），
+     跳秒只換槽位裡的字，整串寬度不變、置中不跳。 */
+  function setFxNum(el, str) {
+    if (!el || el._fx === str) return;
+    el._fx = str;
+    el.setAttribute("aria-label", str);
+    var kids = el.children;
+    if (kids.length !== str.length) {
+      el.innerHTML = "";
+      for (var i = 0; i < str.length; i++) {
+        var sp = document.createElement("span");
+        sp.setAttribute("aria-hidden", "true");
+        el.appendChild(sp);
+      }
+      kids = el.children;
+    }
+    for (var j = 0; j < str.length; j++) {
+      var ch = str[j], k = kids[j];
+      var cls = ch === ":" ? "sep"
+        : (ch === "–" || ch === "-" || ch === "—") ? "dash"
+        : (ch >= "0" && ch <= "9") ? "dgt" : "oth";
+      if (k.className !== cls) k.className = cls;
+      if (k.textContent !== ch) k.textContent = ch;
+    }
+  }
   function parseRange(timeText) {
     var m = /(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/.exec(timeText || "");
     if (!m) return null;
@@ -8998,7 +9041,7 @@
     });
   });
   function tickClock(now) {
-    $("clockTime").textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+    setFxNum($("clockTime"), pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds()));
     var week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
     $("clockDate").textContent = (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · 星期" + week;
     var card = $("nowCard");
@@ -9059,7 +9102,7 @@
       fitPeriodFont($("ncPeriod"), period, 22);
       $("ncPeriod").style.display = period ? "" : "none";
       $("ncSubject").textContent = subject;
-      $("ncTime").textContent = time;
+      setFxNum($("ncTime"), time);
       $("ncTime").style.display = time ? "" : "none";
       $("ncSub").textContent = sub;
       $("ncSub").style.display = sub ? "" : "none";
@@ -9084,11 +9127,13 @@
   function fmtTimer(ms) {
     var total = Math.max(0, Math.ceil(ms / 1000));
     var h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
-    return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : m + ":" + pad2(s);
+    return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : pad2(m) + ":" + pad2(s);
   }
   function renderTimerUI() {
     var T = clsState.timer;
-    $("timerTime").textContent = fmtTimer(T.remainMs);
+    var tStr = fmtTimer(T.remainMs);
+    setFxNum($("timerTime"), tStr);
+    $("timerTime").classList.toggle("long", tStr.length > 5);
     $("timerTime").classList.toggle("done", T.phase === "done");
     /* 量條剩下多少＝還沒被吃掉的部分，寵站在剩餘量條的右端往左吃 */
     var remainP = T.durationMs > 0 ? clamp(T.remainMs / T.durationMs, 0, 1) : 0;
@@ -9275,7 +9320,8 @@
     fields.forEach(function (f) {
       var cell = document.createElement("span");
       cell.className = "cls-cell" + (f.cls ? " " + f.cls : "") + (f.value ? "" : " empty");
-      cell.textContent = f.value || f.emptyText || "—";
+      if (f.cls === "time") { cell.classList.add("fxnum"); setFxNum(cell, f.value || f.emptyText || "—"); }
+      else cell.textContent = f.value || f.emptyText || "—";
       if (f.fit3) fitPeriodFont(cell, f.value, 16.5);
       row.appendChild(cell);
       var input = document.createElement("input");
@@ -9285,7 +9331,8 @@
       if (f.fit3) fitPeriodFont(input, f.value, 16);
       input.addEventListener("input", function () {
         f.set(input.value);
-        cell.textContent = input.value || f.emptyText || "—";
+        if (f.cls === "time") setFxNum(cell, input.value || f.emptyText || "—");
+        else cell.textContent = input.value || f.emptyText || "—";
         cell.classList.toggle("empty", !input.value);
         if (f.fit3) { fitPeriodFont(cell, input.value, 16.5); fitPeriodFont(input, input.value, 16); }
         saveSoon();
@@ -9440,15 +9487,18 @@
   /* 週課表節次時間上下排列：開始一行、結束一行，不出框 */
   function fillSchedTime(el, text) {
     el.innerHTML = "";
+    el._fx = null;
     var range = parseRange(text);
     if (range) {
       [fmtMin(range.start), fmtMin(range.end)].forEach(function (t) {
         var i = document.createElement("i");
-        i.textContent = t;
+        i.className = "fxnum";
+        setFxNum(i, t);
         el.appendChild(i);
       });
     } else {
-      el.textContent = text || "--:--";
+      el.classList.add("fxnum");
+      setFxNum(el, text || "--:--");
     }
   }
   function renderSchedule() {
