@@ -2870,6 +2870,185 @@
     .draw-reveal.show .dr-ring, .dr-spark { animation: none; }
     .note-mqline.scrolling .mq-track { animation-duration: 40s; }
   }
+
+  /* ---------- 百寶箱 v47：陰影柔化 / 記事寵全頁遊玩 / 翻牌數字 /
+     倒數置中 / 考程新增天數收編輯 / 課表直式分隔 / 帶狀列拖曳 /
+     桌機抽籤牌面放大 ---------- */
+  /* 陰影柔化（全主題×深淺）：大模糊、低透明、無硬邊；
+     邊框也降一階，不再有邊邊角角的突兀邊界感 */
+  .classroom {
+    --cls-shadow: 0 12px 30px color-mix(in srgb, var(--accent) 20%, transparent);
+    --cls-shadow-soft: 0 8px 24px color-mix(in srgb, var(--accent) 14%, transparent);
+    --cls-inset: inset 0 1px 2px rgba(255,255,255,.28);
+  }
+  :root[data-mode="light"] .classroom {
+    --cls-shadow: 0 14px 34px color-mix(in srgb, var(--accent) 16%, transparent);
+    --cls-shadow-soft: 0 10px 28px color-mix(in srgb, var(--accent) 11%, transparent);
+    --cls-inset: inset 0 1px 2px rgba(255,255,255,.55);
+  }
+  .classroom .cls-back, .classroom .cls-chipbtn, .classroom .cls-tab.selected,
+  .classroom .clock-link button.selected, .classroom .day-chip.selected,
+  .classroom .timer-main, .classroom .timer-side.on, .classroom .plaque-days,
+  .classroom .hw-check.done, .classroom .sched-head.today,
+  .classroom .ev-count-chip.on, .classroom .cls-iconbtn.on {
+    box-shadow: var(--cls-shadow), var(--cls-inset);
+    border-color: rgba(255,255,255,.32);
+  }
+  .classroom .cls-line {
+    box-shadow: var(--cls-shadow-soft), var(--cls-inset);
+    border-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
+  }
+  .classroom .cls-line::before {
+    border-left-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
+  }
+  .classroom .cls-tab, .classroom .cls-iconbtn, .classroom .cls-chipbtn.ghost,
+  .classroom .day-chip, .classroom .clock-link button, .classroom .timer-preset,
+  .classroom .timer-side, .classroom .absent-chip {
+    box-shadow: var(--cls-shadow-soft), var(--cls-inset);
+    border-color: color-mix(in srgb, var(--accent-soft) 26%, transparent);
+  }
+  :root[data-mode="light"] .classroom .cls-tab,
+  :root[data-mode="light"] .classroom .cls-iconbtn,
+  :root[data-mode="light"] .classroom .day-chip,
+  :root[data-mode="light"] .classroom .clock-link button,
+  :root[data-mode="light"] .classroom .timer-preset,
+  :root[data-mode="light"] .classroom .timer-side {
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .classroom .event-card, .classroom .now-card, .classroom .cls-row,
+  .classroom .note-toggle, .classroom .cls-edit, .classroom .ev-edit-row {
+    box-shadow: 0 16px 38px color-mix(in srgb, var(--accent) 15%, transparent), var(--cls-inset);
+    border-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
+  }
+  :root[data-mode="light"] .classroom .event-card,
+  :root[data-mode="light"] .classroom .now-card,
+  :root[data-mode="light"] .classroom .cls-row,
+  :root[data-mode="light"] .classroom .note-toggle,
+  :root[data-mode="light"] .classroom .cls-edit {
+    box-shadow: 0 18px 42px color-mix(in srgb, var(--accent) 13%, transparent), var(--cls-inset);
+    border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .classroom .now-card.idle { box-shadow: var(--cls-shadow-soft), var(--cls-inset); }
+  .classroom .cls-row.now, .classroom .sched-cell.now,
+  .classroom .draw-card.flipped .mem-front {
+    box-shadow: 0 0 0 1.5px rgba(251,191,36,.42),
+      0 14px 34px rgba(245,158,11,.20), var(--cls-inset);
+  }
+  .classroom .sched-period.now { box-shadow: 0 0 0 1.5px rgba(251,191,36,.42); }
+  .classroom .draw-card .mem-back {
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 18%, transparent),
+      inset 0 1px 2px rgba(255,255,255,.24), inset 0 0 22px rgba(0,0,0,.26);
+    border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  }
+  .classroom .draw-card .mem-front {
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 16%, transparent),
+      inset 0 1px 2px rgba(255,255,255,.6),
+      inset 0 0 0 4px rgba(255,255,255,.22),
+      inset 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  }
+  .classroom .drawn-row .d-chip {
+    box-shadow: 0 8px 20px rgba(245,158,11,.26), var(--cls-inset);
+    border-color: rgba(255,255,255,.4);
+  }
+  .classroom .cls-switch::after { box-shadow: 0 3px 10px rgba(0,0,0,.22); }
+  .classroom .runbar .track { box-shadow: inset 0 1px 4px rgba(0,0,0,.28); }
+  :root[data-mode="light"] .classroom .runbar .track {
+    box-shadow: inset 0 1px 4px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .classroom .cls-petbar img { filter: drop-shadow(0 10px 18px rgba(10,2,34,.26)); }
+  .classroom #eventsPet { filter: drop-shadow(0 14px 22px rgba(10,2,34,.26)); }
+  .classroom .draw-back-pet, .classroom .exam-pet {
+    filter: drop-shadow(0 6px 12px rgba(10,2,34,.3));
+  }
+  :root[data-mode="light"] .classroom .cls-petbar img,
+  :root[data-mode="light"] .classroom #eventsPet {
+    filter: drop-shadow(0 12px 20px color-mix(in srgb, var(--ink) 20%, transparent));
+  }
+  /* 帶狀列：上下留白讓柔影不被裁切；滑鼠拖曳捲動 */
+  .cls-tabs {
+    padding: 12px 18px 14px; cursor: grab;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  }
+  .cls-tabs.dragging, .exam-dayrow.dragging, .clock-dayrow.dragging {
+    cursor: grabbing; scroll-snap-type: none;
+  }
+  .exam-dayrow, .clock-dayrow { cursor: grab; }
+  /* 重要記事寵：絕對定位在整個分頁，訊息欄下方空白區也能遊玩；
+     跨區淡出淡入，不滑過記事卡遮字 */
+  #pane-events > .events-petwrap {
+    left: 50%; top: 150px; z-index: 3;
+    transition: left 1.15s cubic-bezier(.34,1.25,.5,1), top 1.15s cubic-bezier(.34,1.25,.5,1),
+      width 1.15s cubic-bezier(.34,1.25,.5,1), height 1.15s cubic-bezier(.34,1.25,.5,1),
+      opacity .26s ease;
+  }
+  #pane-events > .events-petwrap.fading { opacity: 0; }
+  #pane-events > .events-petwrap.teleport { transition: opacity .26s ease; }
+  /* 翻牌數字設計感：主題金屬漸層＋深色描邊＋柔光暈，
+     淺色底也不被吃掉；卡面數字同款 */
+  .draw-front-num {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 52%, #000),
+      var(--accent) 52%,
+      color-mix(in srgb, var(--accent) 68%, #000));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: .6px color-mix(in srgb, var(--accent) 55%, #000);
+    filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--accent) 38%, transparent));
+  }
+  .draw-front-unit { color: color-mix(in srgb, var(--accent) 62%, #334155); }
+  .draw-reveal { inset: auto; }
+  .draw-reveal .dr-back {
+    background: radial-gradient(58% 52% at 50% 50%,
+      color-mix(in srgb, var(--bg-a) 66%, transparent), transparent 82%);
+  }
+  .dr-num {
+    background: linear-gradient(180deg, #fffbe8 0%, #fde68a 30%, #f59e0b 58%, #b45309 82%, #92400e 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 2px rgba(120,53,15,.62);
+    filter: drop-shadow(0 4px 10px rgba(120,53,15,.45))
+      drop-shadow(0 10px 34px rgba(245,158,11,.65))
+      drop-shadow(0 0 64px rgba(251,191,36,.5));
+  }
+  .dr-unit {
+    color: #b45309;
+    text-shadow: 0 1px 0 rgba(255,251,232,.9), 0 3px 16px rgba(245,158,11,.75);
+  }
+  :root:not([data-mode="light"]) .dr-unit { color: #fde68a; text-shadow: 0 2px 14px rgba(245,158,11,.85); }
+  .dr-inner.fly { transition: transform .55s cubic-bezier(.5,.05,.3,1), opacity .55s ease-in; }
+  /* 倒數：時間＋量條垂直置中於顯示區，按鍵列固定頁面最底 */
+  .timer-main-zone {
+    flex: 1 0 auto; min-height: 0;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  #pane-timer .timer-presets { padding-top: 6px; }
+  #pane-timer .timer-controls { padding-bottom: 2px; }
+  /* 考程「＋新增天數」只在編輯模式顯示，位置在編輯筆左邊 */
+  .exam-add-day { display: none; min-height: 46px; }
+  #pane-exam.editing .exam-add-day { display: block; }
+  #pane-exam.editing .exam-add-day.maxed { display: none; }
+  /* 考程導師沒留言：不顯示提示語、不佔版面 */
+  #pane-exam .note-mqline.off { display: none; }
+  /* 功課表節次時間分隔：短直式 |（取代橫線） */
+  .sp-time i + i::before {
+    width: 1.5px; height: 7px; margin: 1px auto; border-radius: 2px; opacity: .5;
+  }
+  /* 桌機寬版：抽籤牌面彈性運用寬度放大（手機維持原尺寸） */
+  @media (min-width: 700px) {
+    .draw-grid {
+      max-width: 100%;
+      grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+      gap: 11px; padding: 6px 2px 10px;
+    }
+    .draw-front-num { font-size: clamp(34px, 4.6vw, 44px); }
+    .draw-front-unit { font-size: 13px; }
+    .dr-num { font-size: clamp(160px, 24vw, 260px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #pane-events > .events-petwrap { transition: opacity .01s; }
+    .dr-inner.fly { transition-duration: .01s; }
+  }
 </style>
 </head>
 <body>
@@ -3323,8 +3502,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
         </div>
-        <div class="events-hero" id="eventsHero"><span class="events-petwrap" id="eventsPetWrap"><img class="events-pet" id="eventsPet" alt="" draggable="false"><span class="gp-moodfx" aria-hidden="true"></span><span class="gp-fx" aria-hidden="true"></span></span></div>
+        <div class="events-hero" id="eventsHero"></div>
         <div id="eventsList"></div>
+        <span class="events-petwrap" id="eventsPetWrap"><img class="events-pet" id="eventsPet" alt="" draggable="false"><span class="gp-moodfx" aria-hidden="true"></span><span class="gp-fx" aria-hidden="true"></span></span>
       </section>
       <!-- 抽籤 -->
       <section class="cls-pane" id="pane-draw" aria-label="抽籤">
@@ -3383,12 +3563,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
           </button>
         </div>
-        <div class="cls-bigtime" id="timerTime">5:00</div>
-        <div class="runbar-zone">
-          <div class="runbar-lab"><span>終點</span><span id="timerBarLab">開吃點</span></div>
-          <div class="runbar eatbar" id="timerRunbar">
-            <img class="runner" id="timerRunner" alt="" draggable="false">
-            <span class="track"><i class="fill" id="timerFill"></i></span>
+        <div class="timer-main-zone">
+          <div class="cls-bigtime" id="timerTime">5:00</div>
+          <div class="runbar-zone">
+            <div class="runbar-lab"><span>終點</span><span id="timerBarLab">開吃</span></div>
+            <div class="runbar eatbar" id="timerRunbar">
+              <img class="runner" id="timerRunner" alt="" draggable="false">
+              <span class="track"><i class="fill" id="timerFill"></i></span>
+            </div>
           </div>
         </div>
         <div class="timer-presets" id="timerPresets" aria-label="快速倒數，點了就開始"></div>
@@ -3404,6 +3586,7 @@
       <section class="cls-pane" id="pane-exam" aria-label="考程表">
         <div class="cls-toolbar">
           <span class="spacer"></span>
+          <button class="day-chip add exam-add-day" id="examAddDay" aria-label="新增一天考程">＋ 新增天數</button>
           <button class="cls-iconbtn" id="examEditBtn" aria-label="編輯考程表" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5a2.7 2.7 0 1 1 3.5 3.5L8 19.5 3 21l1.5-5z"/></svg>
           </button>
@@ -3498,7 +3681,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v46", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v47", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -7841,7 +8024,7 @@
   var clsState = {
     open: false, pane: "events", deck: [], editKind: "", editApply: null,
     appliedNest: undefined, lastMinute: -1, lastDay: -1, drawBusy: false, lastCrumb: 0,
-    eventsPetTimer: 0, clockPetTimer: 0, eventsPetMood: "", clockPetMood: "", delDayArmed: 0,
+    eventsPetTimer: 0, clockPetTimer: 0, eventsPetMood: "", clockPetMood: "", delDayArmed: 0, eventsPetZone: "",
     timer: { durationMs: 0, remainMs: 0, endAt: 0, phase: "idle" }
   };
   var CLS_PANES = ["events", "draw", "clock", "timer", "exam", "schedule", "homework", "note"];
@@ -7881,7 +8064,7 @@
       var d = eventDays(e.date);
       if (d >= 0 && (!best || d < best.days)) best = { text: e.text.trim(), days: d };
     });
-    if (!best) return "百寶箱！今天也要加油。";
+    if (!best) return "歡迎來到百寶箱！開箱愉快~~~";
     return best.days === 0
       ? "就是今天！" + best.text + "！"
       : best.text + "，還剩 " + best.days + " 天！";
@@ -7939,6 +8122,46 @@
     b.addEventListener("click", function () { beep(990, 0.06); switchClsPane(b.getAttribute("data-pane")); });
   });
   $("clsBack").addEventListener("click", closeClassroom);
+  /* 帶狀列桌機滑鼠拖曳捲動（v47）：按住左右拖就滑，拖過門檻
+     才算拖曳並吞掉放開時的 click，單純點擊照常切換分頁 */
+  function wireDragScroll(el) {
+    if (!el) return;
+    var down = false, dragging = false, startX = 0, startLeft = 0, suppressUntil = 0;
+    el.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      down = true; dragging = false;
+      startX = e.clientX; startLeft = el.scrollLeft;
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (!down) return;
+      var dx = e.clientX - startX;
+      if (!dragging && Math.abs(dx) > 5) {
+        dragging = true;
+        el.classList.add("dragging");
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      if (dragging) el.scrollLeft = startLeft - dx;
+    });
+    function endDrag() {
+      if (!down) return;
+      down = false;
+      if (dragging) {
+        dragging = false;
+        el.classList.remove("dragging");
+        suppressUntil = Date.now() + 250;
+      }
+    }
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+    el.addEventListener("click", function (e) {
+      if (Date.now() < suppressUntil) {
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+  }
+  wireDragScroll($("clsTabs"));
+  wireDragScroll($("examDayRow"));
+  wireDragScroll($("clockDayRow"));
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || !clsState.open) return;
     if ($("clsEdit").classList.contains("open")) closeClsEdit();
@@ -8054,19 +8277,53 @@
   }
   function eventsPetPlay() {
     if (!clsState.open || clsState.pane !== "events") return;
-    var hero = $("eventsHero"), wrap = $("eventsPetWrap"), img = $("eventsPet");
+    var pane = $("pane-events"), hero = $("eventsHero"), list = $("eventsList");
+    var wrap = $("eventsPetWrap"), img = $("eventsPet");
     var mood = Math.random() < 0.06 ? "angel" : pickJoyMood(clsState.eventsPetMood);
     clsState.eventsPetMood = mood;
     applyGamePetMood(img, mood);
-    /* 隨機大小＋隨機位置，完整留在遊玩區內，不遮記事卡文字 */
-    var W = hero.clientWidth || 320, H = hero.clientHeight || 174;
-    var size = Math.round(80 + Math.random() * 54);
-    var x = size / 2 + 4 + Math.random() * Math.max(8, W - size - 8);
-    var y = size / 2 + 2 + Math.random() * Math.max(6, H - size - 4);
-    wrap.style.width = size + "px"; wrap.style.height = size + "px";
-    wrap.style.left = x.toFixed(0) + "px"; wrap.style.top = y.toFixed(0) + "px";
-    wrap.classList.remove("pop"); void wrap.offsetWidth; wrap.classList.add("pop");
-    joyPetFx(img, mood);
+    /* 遊玩範圍（v47）：記事卡上方區＋訊息欄下方整頁空白區。
+       只落在空白處，不擋訊息欄/記事卡文字；跨區移動用淡出淡入，
+       不從卡片上滑過去遮字 */
+    var pr = pane.getBoundingClientRect(), hr = hero.getBoundingClientRect(),
+        lr = list.getBoundingClientRect();
+    var W = pane.clientWidth || 320;
+    var zones = [{ id: "hero", y0: hr.top - pr.top + pane.scrollTop,
+                   y1: hr.bottom - pr.top + pane.scrollTop }];
+    var belowY0 = lr.bottom - pr.top + pane.scrollTop + 10;
+    var belowY1 = pane.scrollTop + pane.clientHeight - 10;
+    if (belowY1 - belowY0 >= 76) zones.push({ id: "below", y0: belowY0, y1: belowY1 });
+    var totalArea = 0;
+    zones.forEach(function (z) { z.area = Math.max(1, (z.y1 - z.y0) * W); totalArea += z.area; });
+    var pick = Math.random() * totalArea, zone = zones[0];
+    for (var i = 0; i < zones.length; i++) {
+      pick -= zones[i].area;
+      if (pick <= 0) { zone = zones[i]; break; }
+    }
+    var zoneH = zone.y1 - zone.y0;
+    var size = Math.round(Math.min(80 + Math.random() * 54, Math.max(64, zoneH - 8), W - 16));
+    var x = size / 2 + 6 + Math.random() * Math.max(8, W - size - 12);
+    var y = zone.y0 + size / 2 + 2 + Math.random() * Math.max(4, zoneH - size - 4);
+    function place() {
+      wrap.style.width = size + "px"; wrap.style.height = size + "px";
+      wrap.style.left = x.toFixed(0) + "px"; wrap.style.top = y.toFixed(0) + "px";
+      wrap.classList.remove("pop"); void wrap.offsetWidth; wrap.classList.add("pop");
+      joyPetFx(img, mood);
+    }
+    if (clsState.eventsPetZone && clsState.eventsPetZone !== zone.id) {
+      wrap.classList.add("fading");
+      setTimeout(function () {
+        if (!clsState.open || clsState.pane !== "events") return;
+        wrap.classList.add("teleport"); /* 換區直接到位，不滑過記事卡 */
+        place();
+        void wrap.offsetWidth;
+        wrap.classList.remove("fading");
+        setTimeout(function () { wrap.classList.remove("teleport"); }, 320);
+      }, 280);
+    } else {
+      place();
+    }
+    clsState.eventsPetZone = zone.id;
     clearTimeout(clsState.eventsPetTimer);
     clsState.eventsPetTimer = setTimeout(eventsPetPlay, 2600 + Math.random() * 2200);
   }
@@ -8200,23 +8457,44 @@
       });
     }
   }
-  function dealDrawCards() {
+  /* 洗牌儀式（v46 集中散開，v47 進頁/重置/洗牌共用同一套）：
+     所有牌華麗集中到中央疊成一疊、交叉翻攪，再華麗散開回牌桌 */
+  function playShuffleCeremony() {
+    if (clsState.drawBusy) return false;
+    clsState.drawBusy = true;
     var grid = $("drawGrid"), stage = $("drawStage");
+    var gr = grid.getBoundingClientRect();
+    var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
+    grid.querySelectorAll(".draw-card").forEach(function (card, i) {
+      var r = card.getBoundingClientRect();
+      card.style.setProperty("--gx",
+        (cx - (r.left + r.width / 2) + (Math.random() * 26 - 13)).toFixed(0) + "px");
+      card.style.setProperty("--gy",
+        (cy - (r.top + r.height / 2) + (Math.random() * 18 - 9)).toFixed(0) + "px");
+      card.style.setProperty("--gr", (Math.random() * 34 - 17).toFixed(1) + "deg");
+      card.style.setProperty("--sx", (Math.random() * 44 - 22).toFixed(0) + "px");
+      card.style.setProperty("--sd", Math.min(i * 11, 260) + "ms");
+      card.style.zIndex = i + 1;
+    });
     grid.classList.remove("dealing", "shuffling");
-    stage.classList.remove("sweep");
+    stage.classList.remove("shuffle-glow", "sweep", "ring");
     void grid.offsetWidth;
-    grid.classList.add("dealing");
-    stage.classList.add("sweep");
+    grid.classList.add("shuffling");
+    stage.classList.add("shuffle-glow", "sweep");
+    [587, 740, 880, 740, 1047, 1319].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.07); }, i * 170);
+    });
     setTimeout(function () {
-      grid.classList.remove("dealing");
-      stage.classList.remove("sweep");
-    }, 1500 + clsState.deck.length * 34);
+      grid.classList.remove("shuffling");
+      stage.classList.remove("shuffle-glow", "sweep");
+      grid.querySelectorAll(".draw-card").forEach(function (card) { card.style.zIndex = ""; });
+      clsState.drawBusy = false;
+    }, 1620 + Math.min(clsState.deck.length * 11, 260));
+    return true;
   }
   function enterDrawCeremony() {
-    dealDrawCards();
-    [784, 988, 1175].forEach(function (f, i) {
-      setTimeout(function () { beep(f, 0.09); }, i * 120);
-    });
+    /* 進抽籤分頁跟洗牌同一套集中散開動畫（牌序與已抽狀態不動） */
+    playShuffleCeremony();
   }
   function flipDrawCard(n, card) {
     var d = S.classroom.draw;
@@ -8263,6 +8541,17 @@
      停留一下再縮回翻開的那張卡，中籤儀式感滿滿 */
   function revealDrawNumber(n, card, land) {
     var ov = $("drawReveal"), inner = $("drawRevealInner");
+    /* 大數字在卡牌顯示區（可見牌桌範圍）正中央放大，
+       不是整頁中央；縮回翻開卡的同時逐漸淡化，一段到位不下移 */
+    var room = $("classroom").getBoundingClientRect();
+    var pane = $("pane-draw").getBoundingClientRect();
+    var stage = $("drawStage").getBoundingClientRect();
+    var top = Math.max(stage.top, pane.top), bottom = Math.min(stage.bottom, pane.bottom);
+    if (bottom - top < 160) { top = pane.top; bottom = pane.bottom; }
+    ov.style.left = (pane.left - room.left) + "px";
+    ov.style.top = (top - room.top) + "px";
+    ov.style.width = pane.width + "px";
+    ov.style.height = (bottom - top) + "px";
     $("drawRevealNum").textContent = n;
     ov.querySelectorAll(".dr-spark").forEach(function (el) { el.remove(); });
     for (var i = 0; i < 14; i++) {
@@ -8283,11 +8572,12 @@
       var ir = inner.getBoundingClientRect();
       var dx = (cr.left + cr.width / 2) - (or.left + or.width / 2);
       var dy = (cr.top + cr.height / 2) - (or.top + or.height / 2);
-      var sc = Math.max(0.1, Math.min(cr.width / ir.width, cr.height / ir.height) * 1.2);
+      var sc = Math.max(0.08, Math.min(cr.width / ir.width, cr.height / ir.height) * 1.15);
       inner.classList.add("fly");
       inner.style.transform = "translate(0px, 0px) scale(1)";
       inner.style.opacity = "1";
       void inner.offsetWidth;
+      /* 直線縮向翻開卡＋同步淡化，沒有先下移再回卡的段落 */
       inner.style.transform = "translate(" + dx.toFixed(0) + "px, " + dy.toFixed(0) + "px) scale(" + sc.toFixed(3) + ")";
       inner.style.opacity = "0";
       setTimeout(function () {
@@ -8300,67 +8590,18 @@
   }
   $("drawShuffle").addEventListener("click", function () {
     if (clsState.drawBusy) return;
-    clsState.drawBusy = true;
     buildDrawDeck();
-    /* 洗牌儀式（v46）：所有牌華麗集中到中央疊成一疊、交叉翻攪，
-       再華麗散開回牌桌，中央金光綻放 */
-    var grid = $("drawGrid"), stage = $("drawStage");
-    var gr = grid.getBoundingClientRect();
-    var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
-    grid.querySelectorAll(".draw-card").forEach(function (card, i) {
-      var r = card.getBoundingClientRect();
-      card.style.setProperty("--gx",
-        (cx - (r.left + r.width / 2) + (Math.random() * 26 - 13)).toFixed(0) + "px");
-      card.style.setProperty("--gy",
-        (cy - (r.top + r.height / 2) + (Math.random() * 18 - 9)).toFixed(0) + "px");
-      card.style.setProperty("--gr", (Math.random() * 34 - 17).toFixed(1) + "deg");
-      card.style.setProperty("--sx", (Math.random() * 44 - 22).toFixed(0) + "px");
-      card.style.setProperty("--sd", Math.min(i * 11, 260) + "ms");
-      card.style.zIndex = i + 1;
-    });
-    grid.classList.remove("dealing");
-    stage.classList.remove("shuffle-glow", "sweep");
-    void grid.offsetWidth;
-    grid.classList.add("shuffling");
-    stage.classList.add("shuffle-glow", "sweep");
-    [587, 740, 880, 740, 1047, 1319].forEach(function (f, i) {
-      setTimeout(function () { beep(f, 0.07); }, i * 170);
-    });
-    clsReact("happy", S.name + " 把牌全收進來，洗好了！", "gp-spin");
-    setTimeout(function () {
-      grid.classList.remove("shuffling");
-      stage.classList.remove("shuffle-glow", "sweep");
-      grid.querySelectorAll(".draw-card").forEach(function (card) { card.style.zIndex = ""; });
-      clsState.drawBusy = false;
-    }, 1620 + Math.min(clsState.deck.length * 11, 260));
+    if (playShuffleCeremony())
+      clsReact("happy", S.name + " 把牌全收進來，洗好了！", "gp-spin");
   });
   $("drawReset").addEventListener("click", function () {
     if (clsState.drawBusy) return;
-    clsState.drawBusy = true;
-    var stage = $("drawStage"), grid = $("drawGrid");
-    /* 重置：金環從牌桌中央擴散，已翻的牌依序翻回，再重新發牌 */
-    stage.classList.remove("ring");
-    void stage.offsetWidth;
-    stage.classList.add("ring");
-    [1175, 988, 784].forEach(function (f, i) {
-      setTimeout(function () { beep(f, 0.09); }, i * 110);
-    });
-    var flipped = grid.querySelectorAll(".draw-card.flipped");
-    flipped.forEach(function (card, i) {
-      var inner = card.querySelector(".mem-inner");
-      inner.style.transitionDelay = (i * 55) + "ms";
-      card.classList.remove("flipped");
-      card.setAttribute("aria-label", "翻牌抽籤");
-    });
-    clsReact("happy", "重新開始，點一張牌！", "gp-bounce");
-    setTimeout(function () {
-      S.classroom.draw.drawn = [];
-      save();
-      stage.classList.remove("ring");
-      buildDrawDeck();
-      dealDrawCards();
-      clsState.drawBusy = false;
-    }, flipped.length ? 700 + flipped.length * 55 : 420);
+    /* 重置跟洗牌同一套集中散開動畫：先翻回全部、重新洗牌序，再儀式散開 */
+    S.classroom.draw.drawn = [];
+    save();
+    buildDrawDeck();
+    if (playShuffleCeremony())
+      clsReact("happy", "重新開始，點一張牌！", "gp-bounce");
   });
 
   /* ----- 編輯浮層（重要記事 / 抽籤設定 / 自訂倒數 / 導師的話） ----- */
@@ -8450,7 +8691,7 @@
       });
       save();
       buildDrawDeck();
-      dealDrawCards();
+      playShuffleCeremony();
       clsReact("happy", from + "–" + to + " 號，記好了！", "gp-bounce");
     });
   });
@@ -8631,7 +8872,7 @@
   }
 
   /* ----- 倒數計時：點分鐘就開始，寵從右邊向左把量條吃掉。
-     重置位置（左端終點休息）跟開始位置（右端開吃點）不同 ----- */
+     重置位置（左端終點休息）跟開始位置（右端開吃）不同 ----- */
   var TIMER_PRESETS = [1, 3, 5, 10];
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
@@ -8665,7 +8906,7 @@
     $("timerBarLab").textContent =
       T.phase === "running" ? "吃吃吃…" :
       T.phase === "paused" ? "休息一下" :
-      T.phase === "done" ? "吃完了！" : "開吃點";
+      T.phase === "done" ? "吃完了！" : "開吃";
     $("timerMainBtn").innerHTML = T.phase === "running" ? ICON_PAUSE : ICON_PLAY;
     $("timerMainBtn").setAttribute("aria-label", T.phase === "running" ? "暫停倒數" : "開始倒數");
     document.querySelectorAll(".timer-preset").forEach(function (b) {
@@ -8868,25 +9109,7 @@
       });
       row.appendChild(b);
     });
-    if (C.examDays.length < 7) {
-      var add = document.createElement("button");
-      add.className = "day-chip add";
-      add.textContent = "＋ 新增天數";
-      add.setAttribute("aria-label", "新增一天考程");
-      add.addEventListener("click", function () {
-        /* 新的一天先抄目前這天的節次與時間，科目清空，填科目就好 */
-        var src = C.examDays[C.examDay].rows;
-        C.examDays.push({ rows: src.map(function (r) {
-          return { period: r.period, time: r.time, subject: "" };
-        }) });
-        C.examDay = C.examDays.length - 1;
-        clsState.delDayArmed = 0;
-        save(); beep(1047, 0.08);
-        renderExamRows(); renderClockDayRow();
-        clsReact("happy", "新增" + examDayName(C.examDay) + "，節次時間先抄好了！", "gp-bounce");
-      });
-      row.appendChild(add);
-    }
+    $("examAddDay").classList.toggle("maxed", C.examDays.length >= 7);
     if ($("pane-exam").classList.contains("editing") && C.examDays.length > 1) {
       var armed = Date.now() < clsState.delDayArmed;
       var del = document.createElement("button");
@@ -8910,6 +9133,20 @@
       row.appendChild(del);
     }
   }
+  $("examAddDay").addEventListener("click", function () {
+    var C = S.classroom;
+    if (C.examDays.length >= 7) return;
+    /* 新的一天先抄目前這天的節次與時間，科目清空，填科目就好 */
+    var src = C.examDays[C.examDay].rows;
+    C.examDays.push({ rows: src.map(function (r) {
+      return { period: r.period, time: r.time, subject: "" };
+    }) });
+    C.examDay = C.examDays.length - 1;
+    clsState.delDayArmed = 0;
+    save(); beep(1047, 0.08);
+    renderExamRows(); renderClockDayRow();
+    clsReact("happy", "新增" + examDayName(C.examDay) + "，節次時間先抄好了！", "gp-bounce");
+  });
   function renderExamRows() {
     var box = $("examRows");
     box.innerHTML = "";
@@ -8951,9 +9188,11 @@
   }
   function renderExamNote() {
     var el = $("examNoteLine");
-    el.classList.toggle("off", !S.classroom.noteOnExam);
-    fillNoteMarquee(el, S.classroom.note.trim(), "在「導師的話」寫一句，顯示在這裡");
-    requestAnimationFrame(setupMarquees);
+    var show = S.classroom.noteOnExam && !!S.classroom.note.trim();
+    el.classList.toggle("off", !show);
+    /* 導師沒留言就不顯示提示語、不佔版面 */
+    fillNoteMarquee(el, show ? S.classroom.note.trim() : "", "");
+    if (show) requestAnimationFrame(setupMarquees);
   }
   /* 時間頁考程模式下方也跑導師的話（開關開啟時），最底預留一行不跳版 */
   function renderClockNote() {
