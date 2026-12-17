@@ -4438,7 +4438,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v74", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v75", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -12875,7 +12875,7 @@
             c.setAttribute("aria-label",
               c.classList.contains("pos-l") ? "左邊的牌" : "右邊的牌");
           });
-          $("tdSub").textContent = "點一張牌，抽出少年模樣！";
+          $("tdSub").textContent = "抽一張牌決定少年的模樣！";
           beep(1175, 0.1);
           return;
         }
