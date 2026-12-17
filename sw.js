@@ -1,7 +1,7 @@
 /* 電子Muse寵（GitHub Pages 版）離線快取
    發布新版時：同步改 index.html 的 APP_VERSION 與這裡的 VERSION，
    快取名稱跟著換，舊快取在啟用時清掉，玩家下次開啟就是新版。 */
-var VERSION = "v73";
+var VERSION = "v74";
 var APP_CACHE = "j-pet-app-" + VERSION;
 var RUNTIME_CACHE = "j-pet-runtime"; /* 跨源檔案（IS-Net 去背模型、字型）長期快取，不隨版本清掉 */
 var PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
