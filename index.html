@@ -4243,7 +4243,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v66", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v67", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -6389,8 +6389,10 @@
     var alive = S.hatched && !S.dead;
     ACTIONS.forEach(function (a) {
       var key = a[0], btn = actBtns[key];
-      // 天使期按鍵全開，變成溫暖的陪伴互動（不增減數值）；蛋階段只開我的寵
-      btn.disabled = (key !== "mypet" && !S.hatched) || (alive && S.sleeping && key !== "sleep");
+      // 天使期按鍵全開，變成溫暖的陪伴互動（不增減數值）；蛋階段只開我的寵；
+      // 睡眠只鎖照顧動作（起床除外），「我的寵」是設定面板，睡著也能開（v67 修：
+      // 原條件漏了 mypet 例外，睡著後整顆被 disabled）
+      btn.disabled = (key !== "mypet" && !S.hatched) || (alive && S.sleeping && key !== "sleep" && key !== "mypet");
       btn.classList.toggle("hot", key === "doctor" && S.sick && alive);
       if (key === "sleep") { var sl = S.sleeping ? "起床" : "睡覺"; btn.querySelector("span").textContent = sl; btn.setAttribute("aria-label", sl); }
     });
