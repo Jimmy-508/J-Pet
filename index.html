@@ -4428,7 +4428,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v72", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v73", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4451,6 +4451,9 @@
      越後期衰退越快、生病與排便越頻繁（AGING 分段表）。
      未成長就化成天使也接受，不做年齡保底成長。 */
   var LIFE_MS = 15 * 86400000;
+  // 進化時間門檻（v73）：從孵化起算，轉少年至少滿 2 天、轉成年至少滿 4 天；
+  // 成長值先滿也要等時間到，狂點互動不能速成（判定在 stage()）。
+  var TEEN_AGE_DAYS = 2, ADULT_AGE_DAYS = 4;
   var ANGEL_MS = 36 * 3600000;
   var SICK_LIMIT_MS = 24 * 3600000;
   var OLD_PET_GRACE_MS = 3 * 86400000; // 新規上線時已超過 15 天的舊寵寬限
@@ -4503,6 +4506,7 @@
       // deathCause 死因（age 壽終／sick 生病）、immuneUntil 治療後免疫到期
       lifeDeadline: 0, angelSince: 0, deathCause: "", immuneUntil: 0,
       unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
+      stageFloor: 0, // 已達到的成長階段保底（v73，0＝未定，舊存檔遷移時照成長值補）；進化過不倒退
       // 二代寵（v68，隱藏機制）：species 目前的表情包身分
       // （"" 第一代舊制／xingkong 星空小寶寶／jolly・lanxiang・lanni 預設包／player 玩家上傳）；
       // teenDrawn 少年抽牌是否已抽過（只抽一次）；teenPending 抽牌進行中狀態（重載可續）；
@@ -4736,10 +4740,17 @@
   if (S.dead && !S.angelSince) { S.angelSince = Date.now(); if (!S.deathCause) S.deathCause = "sick"; }
   if (S.sick && !S.sickSince) S.sickSince = Date.now();
   if (S.dead) { S.sick = false; S.cold = false; S.sickKind = ""; S.poops = 0; S.poopDue = 0; S.poopQueue = 0; }
+  // 進化時間門檻遷移（v73）：舊存檔沒有 stageFloor，照成長值補保底——
+  // 更新前已進化成少年/成年的不倒退；v73 之後成長值先滿、時間未到的
+  // stageFloor 已存 1，照樣等滿天數才進化（見 stage()）。
+  if ([1, 2, 3].indexOf(S.stageFloor) < 0)
+    S.stageFloor = S.hatched ? (S.growth >= 180 ? 3 : S.growth >= 60 ? 2 : 1) : 1;
   S.unlockedRank = typeof S.unlockedRank === "number" && isFinite(S.unlockedRank)
     ? clamp(Math.floor(S.unlockedRank), 1, 3) : 1;
-  if (S.hatched) // 舊存檔沒記解鎖進度：照目前成長階段補上，不讓已解鎖的遊戲被鎖回去
-    S.unlockedRank = Math.max(S.unlockedRank, S.growth >= 180 ? 3 : S.growth >= 60 ? 2 : 1);
+  if (S.hatched) { // 舊存檔沒記解鎖進度：照目前成長階段補上，不讓已解鎖的遊戲被鎖回去
+    var bootStage = stage();
+    S.unlockedRank = Math.max(S.unlockedRank, bootStage === "adult" ? 3 : bootStage === "teen" ? 2 : 1);
+  }
   // 二代寵欄位消毒與舊存檔遷移（v68）：欄位壞掉一律退回安全值；
   // 第二代以後還在蛋/小寶寶的舊存檔直接接上星空小寶寶＋隨機蛋紋，
   // 已是少年/成年/天使的維持原本模樣、不補抽（抽牌只在轉少年那一次）。
@@ -4990,12 +5001,17 @@
   });
 
   /* ---------- 階段與型態 ---------- */
-  // 成長值：照顧動作 + 時間累積。蛋→小（孵化）→少年 60→成年 180
+  // 成長值：照顧動作 + 時間累積。蛋→小（孵化）→少年 60→成年 180；
+  // v73 起再加時間門檻（孵化起算）：少年至少滿 2 天、成年至少滿 4 天，
+  // 成長值先滿也要等時間到。stageFloor 是已進化階段的保底，
+  // 更新前已進化的寵不倒退，進化當下由 checkEvolution 往上記。
   function stage() {
     if (!S.hatched) return "egg";
-    if (S.growth >= 180) return "adult";
-    if (S.growth >= 60) return "teen";
-    return "baby";
+    var age = ageDays(), rank = 1;
+    if (S.growth >= 60 && age >= TEEN_AGE_DAYS) rank = 2;
+    if (S.growth >= 180 && age >= ADULT_AGE_DAYS) rank = 3;
+    rank = Math.max(rank, S.stageFloor || 1);
+    return rank >= 3 ? "adult" : rank >= 2 ? "teen" : "baby";
   }
   var STAGE_LABEL = { egg: "蛋", baby: "小寶寶", teen: "少年", adult: "成年" };
   // 成年型態門檻：星辰型只給照顧品質（careAvg）>= 72 且體能 >= 40，
@@ -5181,8 +5197,10 @@
   /* 少年抽牌只抽一次：第二代以後星空小寶寶轉少年時觸發，成年不抽。
      離線一次跳到成年也先補這一次抽牌，抽完再慶祝成年。 */
   function needsTeenDraw() {
+    // 成長值滿還不夠：stage() 已含時間門檻，滿 2 天真的轉少年才抽
     return S.generation >= 2 && S.hatched && !S.dead && !S.teenDrawn &&
-      !S.teenPending && S.species === "xingkong" && S.growth >= 60;
+      !S.teenPending && S.species === "xingkong" && S.growth >= 60 &&
+      stage() !== "baby";
   }
   function checkEvolution() {
     var st = stage();
@@ -5190,6 +5208,7 @@
     var rank = st === "adult" ? 3 : st === "teen" ? 2 : st === "baby" ? 1 : 0;
     var prevRank = S.unlockedRank || 1;
     if (rank > prevRank) S.unlockedRank = rank;
+    if (rank > (S.stageFloor || 0)) S.stageFloor = rank; // 進化定格，之後不倒退
     if (needsTeenDraw()) { lastStage = st; startTeenDraw(prevRank < 2); return; }
     if (S.teenPending) { lastStage = st; return; } // 抽牌未定案前不跳其他進化慶祝
     if (st !== lastStage && S.hatched && !S.dead) {
@@ -9997,7 +10016,10 @@
     return true;
   }
   function enterDrawCeremony() {
-    /* 進抽籤分頁跟洗牌同一套集中散開動畫（牌序與已抽狀態不動） */
+    /* 進抽籤分頁跟洗牌同一套集中散開動畫（牌序與已抽狀態不動）；
+       已翻開至少一張牌就不再播——牌桌進行中，進來直接接著抽。
+       手動按洗牌/重置仍照播，那是玩家自己要求的儀式。 */
+    if (S.classroom.draw.drawn.length >= 1) return;
     playShuffleCeremony();
   }
   function flipDrawCard(n, card) {
@@ -12595,9 +12617,10 @@
   });
 
   /* ---------- 少年抽牌（v68）----------
-     星空小寶寶轉少年只抽這一次，成年不抽。可見的牌永遠恰好一張「？」，
-     有上傳玩家寵時再加一張玩家寵卡：先亮牌、蓋牌洗牌、點一張揭曉，
-     看清抽中什麼才轉少年；沒上傳不抽，問號卡直接光芒揭曉。
+     星空小寶寶轉少年只抽這一次，成年不抽。有上傳玩家寵時才抽牌：
+     一張「？」加一張玩家寵卡，先亮牌、蓋牌洗牌、點一張揭曉，
+     看清抽中什麼才轉少年；沒上傳不抽、不顯示問號卡，
+     直接亮出結果卡揭曉少年模樣。
      「？」背後是預設寵資料庫，照顧品質（careAvg）加權：養不好
      Jolly 機率很高，養得好藍翔／蘭妮機率較高。未來新增預設寵只要
      往 MYSTERY_POOL 加一筆權重，可見牌面永遠還是恰好一張問號。
@@ -12663,6 +12686,7 @@
     front.innerHTML = tdFrontHtml(kind, true);
     front.querySelector(".td-img").src = pack.faces.normal;
     front.querySelector(".td-name").textContent = pack.name;
+    card.setAttribute("aria-label", pack.name + "卡");
   }
   function tdRevealText(chosen) {
     var unlock = S.teenPending.unlockNew
@@ -12692,7 +12716,7 @@
   }
   function pickTdCard(kind) {
     if (tdBusy || !S.teenPending || S.teenPending.phase !== "choose") return;
-    if (!S.teenPending.hasPlayer) return; // 沒上傳不抽，問號卡自動揭曉
+    if (!S.teenPending.hasPlayer) return; // 沒上傳不抽，結果直接揭曉、無牌可點
     tdBusy = true;
     S.teenPending.chosen = kind;
     S.teenPending.phase = "reveal";
@@ -12713,6 +12737,8 @@
     tdCards = {};
     var hasPlayer = S.teenPending.hasPlayer;
     tdCards.mystery = buildTdCard("mystery", hasPlayer ? "pos-l" : "pos-c");
+    // 沒上傳玩家寵：不顯示問號卡，牌面先換成結果再上桌，直接揭曉
+    if (!hasPlayer) revealTdFront(tdCards.mystery, "mystery");
     box.appendChild(tdCards.mystery);
     if (hasPlayer) {
       tdCards.player = buildTdCard("player", "pos-r");
@@ -12739,18 +12765,11 @@
     }
     tdBusy = true;
     if (!hasPlayer) {
-      $("tdSub").textContent = "問號牌裡藏著少年模樣…";
-      tdAfter(reduced ? 350 : 1400, function () {
-        tdCards.mystery.classList.add("down");
-        beep(880, 0.1);
-        tdAfter(reduced ? 60 : 680, function () {
-          S.teenPending.chosen = "mystery";
-          S.teenPending.phase = "reveal";
-          save();
-          revealTdFront(tdCards.mystery, "mystery");
-          tdRevealDone("mystery");
-        });
-      });
+      // 沒上傳不給選擇、也不秀問號卡：結果卡直接光芒揭曉，按太好了轉少年
+      S.teenPending.chosen = "mystery";
+      S.teenPending.phase = "reveal";
+      save();
+      tdRevealDone("mystery");
       return;
     }
     $("tdSub").textContent = "兩張牌：一張是熟悉的模樣，一張是問號。";
