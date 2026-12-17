@@ -17,7 +17,17 @@
       document.documentElement.classList.remove("booting");
     }, 1800);
     try {
-      var s = JSON.parse(localStorage.getItem("muse-pet-public-v1") || "{}");
+      /* 存檔有主槽＋備份槽，內容是帶序號的信封（舊版是裸狀態）；
+         首繪先讀主槽，主槽壞了讀備份槽，兩邊都拆信封拿狀態。 */
+      var unwrapBoot = function (raw) {
+        if (!raw) return null;
+        try {
+          var p = JSON.parse(raw);
+          return p && p.v === 1 && p.data ? p.data : p;
+        } catch (e) { return null; }
+      };
+      var s = unwrapBoot(localStorage.getItem("muse-pet-public-v1")) ||
+              unwrapBoot(localStorage.getItem("muse-pet-public-v1-bak")) || {};
       var mig = { nebula: "starry", deepsea: "aurora", matcha: "classic", sun: "sand" };
       var theme = mig[s.theme] || s.theme;
       document.documentElement.dataset.theme =
@@ -3902,7 +3912,7 @@
           <button class="btn ghost" id="restoreBtn">換回預設Jolly</button>
         </div>
         <input type="file" id="fileInput" accept="image/*" hidden>
-        <p class="note">這隻寵住在你這台裝置的瀏覽器裡，別人打開連結養的是他們自己的那隻，互不干擾。上傳有背景的圖也沒關係，會在這台裝置自動去背，圖片不會上傳到任何伺服器。</p>
+        <p class="note">這隻寵住在你這台裝置的瀏覽器裡，別人打開連結養的是他們自己的那隻，互不干擾。存檔會在這台裝置留雙重備份，休眠或重啟都不會無故變回蛋。上傳有背景的圖也沒關係，會在這台裝置自動去背，圖片不會上傳到任何伺服器。</p>
       </div></div></div>
     </section>
     <section class="set-section" data-acc="faces">
@@ -4233,7 +4243,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v65", APP_UPDATED = "2026-12-16"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v66", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4352,11 +4362,135 @@
       }
     };
   }
+  /* ---------- 存檔雙重備份（v66）----------
+     主槽＋備份槽（localStorage）＋ IndexedDB 鏡像，三處都帶序號與校驗碼。
+     寫入先寫備份槽再寫主槽：休眠或被系統殺掉時最多壞一槽，另一槽還在。
+     讀取挑序號最新且校驗通過的那份；localStorage 整包被清掉時，
+     開機再去 IndexedDB 把最新一份撈回來，不會無故變回蛋。
+     序號也擋舊實例覆蓋：另一個分頁/主畫面實例已存了更新的進度，
+     這邊休眠喚醒的舊畫面不准把舊狀態寫回去蓋掉。
+     舊版存檔（無信封的裸狀態）照樣讀得懂，第一次存檔自動升級。
+     存檔太大（表情包＋窩圖塞滿）時備份槽只存核心狀態（不含圖片），
+     就算主槽壞掉，寵本身、名字、數值與百寶箱都還在。 */
+  var KEY_BAK = KEY + "-bak";
+  var saveSeq = 0;        // 本實例已知/寫過的最新存檔序號
+  var saveStale = false;  // 別的實例已存更新進度：本實例停止寫入，避免覆蓋
+  function saveChecksum(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  }
+  function packSave(state, seq, core) {
+    return JSON.stringify({
+      v: 1, seq: seq, at: Date.now(), core: core === true,
+      sum: saveChecksum(JSON.stringify(state)), data: state
+    });
+  }
+  function unpackSave(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return null; }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    if (parsed.v === 1 && parsed.data && typeof parsed.data === "object" &&
+        !Array.isArray(parsed.data)) {
+      if (typeof parsed.seq !== "number" || !isFinite(parsed.seq) || parsed.seq < 0) return null;
+      if (parsed.sum !== saveChecksum(JSON.stringify(parsed.data))) return null;
+      return { seq: parsed.seq, data: parsed.data, full: parsed.core !== true };
+    }
+    // 舊版存檔：整個物件就是狀態本身（認 hatched/name 欄位防誤認）
+    if ("hatched" in parsed && "name" in parsed) return { seq: 0, data: parsed, full: true };
+    return null;
+  }
+  function coreState(state) {
+    var copy = {};
+    for (var k in state) copy[k] = state[k];
+    copy.img = null; copy.faces = {}; copy.nest = null; copy.custom = false;
+    return copy;
+  }
+  function quickSeq(raw) {
+    if (!raw) return 0;
+    var m = /^\{"v":1,"seq":(\d+)/.exec(raw.slice(0, 32));
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  // IndexedDB 鏡像：跟 localStorage 是兩個獨立儲存區，
+  // 一邊被系統清掉，另一邊還能把寵撈回來。
+  var idbReady = null;
+  function openIDB() {
+    if (idbReady) return idbReady;
+    idbReady = new Promise(function (resolve) {
+      try {
+        if (!window.indexedDB) return resolve(null);
+        var req = indexedDB.open("muse-pet-save", 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore("saves"); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { resolve(null); };
+        req.onblocked = function () { resolve(null); };
+      } catch (e) { resolve(null); }
+    });
+    return idbReady;
+  }
+  function mirrorSaveIDB(str, seq) {
+    openIDB().then(function (db) {
+      if (!db) return;
+      try {
+        var store = db.transaction("saves", "readwrite").objectStore("saves");
+        var get = store.get("main");
+        get.onsuccess = function () {
+          var cur = unpackSave(get.result);
+          if (!cur || cur.seq < seq) store.put(str, "main");
+        };
+      } catch (e) { /* 鏡像失敗不影響遊戲，localStorage 兩槽還在 */ }
+    });
+  }
+  function checkIDBRestore() {
+    openIDB().then(function (db) {
+      if (!db) return;
+      try {
+        var get = db.transaction("saves", "readonly").objectStore("saves").get("main");
+        get.onsuccess = function () {
+          var saved = unpackSave(get.result);
+          if (!saved || saved.seq <= saveSeq) return;
+          // localStorage 那份不見了或比較舊：把鏡像最新一份寫回兩槽並重載，
+          // 同一序號只救一次，避免重載迴圈。
+          try {
+            if (sessionStorage.getItem("muse-pet-idb-restore") === String(saved.seq)) return;
+            sessionStorage.setItem("muse-pet-idb-restore", String(saved.seq));
+          } catch (e) { /* sessionStorage 不能用也照救 */ }
+          var str = packSave(saved.data, saved.seq, false);
+          var ok = false;
+          try { localStorage.setItem(KEY, str); ok = true; } catch (e) { /* 主槽塞不下就不重載 */ }
+          try {
+            localStorage.setItem(KEY_BAK,
+              str.length <= 1000000 ? str : packSave(coreState(saved.data), saved.seq, true));
+          } catch (e) { /* 備份槽塞不下，主槽那份先救回來 */ }
+          if (ok) window.location.reload();
+        };
+      } catch (e) { /* 撈不回來就照目前狀態玩 */ }
+    });
+  }
+
   var S = freshState();
-  try {
-    var raw = localStorage.getItem(KEY);
-    if (raw) { var parsed = JSON.parse(raw); for (var k in S) if (k in parsed) S[k] = parsed[k]; }
-  } catch (e) { /* 讀不到就從蛋開始 */ }
+  (function loadSave() {
+    var mainSave = null, bakSave = null;
+    try { mainSave = unpackSave(localStorage.getItem(KEY)); } catch (e) { /* 主槽讀不到 */ }
+    try { bakSave = unpackSave(localStorage.getItem(KEY_BAK)); } catch (e) { /* 備份槽讀不到 */ }
+    var loaded = null, older = null;
+    if (mainSave && bakSave) {
+      if (bakSave.seq > mainSave.seq) { loaded = bakSave; older = mainSave; }
+      else { loaded = mainSave; older = bakSave; }
+    } else loaded = mainSave || bakSave;
+    if (!loaded) return; // 真的沒有存檔：從蛋開始（開機後還會查 IndexedDB 鏡像）
+    saveSeq = loaded.seq;
+    for (var k in S) if (k in loaded.data) S[k] = loaded.data[k];
+    // 最新一份是核心備份（不含圖片）、舊一份是完整的：
+    // 數值用最新的，圖片從舊的完整存檔補回來，一張都不丟。
+    if (!loaded.full && older && older.full) {
+      S.img = older.data.img || null;
+      S.faces = older.data.faces || {};
+      S.nest = older.data.nest || null;
+      S.custom = older.data.custom === true;
+    }
+  })();
   var THEMES = [
     ["classic", "經典綠", ["#0e7a5f", "#0a5c46", "#d7f0e4", "#f4faf7"]],
     ["starry", "星夜藍", ["#1d4e89", "#173f6e", "#dcebf7", "#f4f8fc"]],
@@ -4572,12 +4706,72 @@
   applyMode(false);
 
   var saveTimer = 0;
-  function save() {
+  // 發現別的實例存了更新進度：本實例立刻停寫（saveStale），
+  // 在前景就重載接上最新進度；在背景就等回前景再重載。
+  // 一分鐘內最多自動重載一次，避免兩個視窗互相觸發重載迴圈。
+  function onStaleSave() {
+    if (document.hidden) return;
+    try {
+      var last = parseInt(sessionStorage.getItem("muse-pet-stale-reload") || "0", 10);
+      if (Date.now() - last < 60000) return;
+      sessionStorage.setItem("muse-pet-stale-reload", String(Date.now()));
+    } catch (e) { /* sessionStorage 不能用就照常重載 */ }
+    say("這隻寵在另一個畫面有更新的進度，重新載入接上牠…", true);
+    setTimeout(function () { window.location.reload(); }, 700);
+  }
+  // 回傳 true＝完整存檔至少有一槽寫成功（主槽或完整備份槽）。
+  // quiet 時不跳儲存空間訊息，給上傳圖片/窩的流程自己講。
+  function save(quiet) {
+    if (saveStale) return false;
+    // 舊實例防覆蓋：先用序號快速檢查，真的有更新的完整存檔才停寫；
+    // 只是槽位損壞（校驗不過）就照常覆寫修好它。
+    try {
+      var qs = Math.max(quickSeq(localStorage.getItem(KEY)),
+                        quickSeq(localStorage.getItem(KEY_BAK)));
+      if (qs > saveSeq) {
+        var a = unpackSave(localStorage.getItem(KEY));
+        var b = unpackSave(localStorage.getItem(KEY_BAK));
+        if ((a && a.seq > saveSeq) || (b && b.seq > saveSeq)) {
+          saveStale = true;
+          onStaleSave();
+          return false;
+        }
+      }
+    } catch (e) { /* 讀不到序號就照常存 */ }
     S.lastSeen = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) { say("儲存空間滿了，換一張小一點的圖試試。"); }
+    var seq = saveSeq + 1;
+    var full = packSave(S, seq, false);
+    // 備份槽：塞得下就存完整版；存檔太大只存核心（不含圖片），
+    // 避免雙份完整存檔把 localStorage 容量擠爆、反而存不進去。
+    var bakStr = full.length <= 1000000 ? full : packSave(coreState(S), seq, true);
+    var bakOk = false, mainOk = false;
+    try { localStorage.setItem(KEY_BAK, bakStr); bakOk = true; }
+    catch (e) {
+      if (bakStr === full) {
+        try {
+          localStorage.setItem(KEY_BAK, packSave(coreState(S), seq, true));
+          bakOk = true; bakStr = null; // 退成核心備份
+        } catch (e2) { /* 連核心都塞不下，空間全留給主槽 */ }
+      }
+      if (!bakOk) { try { localStorage.removeItem(KEY_BAK); } catch (e3) {} }
+    }
+    try { localStorage.setItem(KEY, full); mainOk = true; }
+    catch (e) { /* 主槽塞不下：備份槽與 IndexedDB 鏡像那份還在 */ }
+    if (mainOk || bakOk) {
+      saveSeq = seq;
+      mirrorSaveIDB(full, seq);
+    }
+    if (mainOk || (bakOk && bakStr === full)) return true;
+    if (!quiet) say("儲存空間滿了，換一張小一點的圖試試。");
+    return false;
   }
   function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
+  // 別的實例存檔時這邊會收到通知：序號比我新就標記過期，
+  // 之後不准再寫回去；在前景直接重載接上，在背景等回前景。
+  window.addEventListener("storage", function (e) {
+    if (e.key !== KEY && e.key !== KEY_BAK) return;
+    if (quickSeq(e.newValue) > saveSeq) { saveStale = true; onStaleSave(); }
+  });
 
   /* ---------- 階段與型態 ---------- */
   // 成長值：照顧動作 + 時間累積。蛋→小（孵化）→少年 60→成年 180
@@ -11094,17 +11288,15 @@
     var prevFace = target && target !== "normal" ? S.faces[target] : undefined;
     if (target && target !== "normal") S.faces[target] = data;
     else { S.img = data; S.custom = true; }
-    try {
-      S.lastSeen = Date.now();
-      localStorage.setItem(KEY, JSON.stringify(S));
-    } catch (e) {
+    if (!save(true)) {
       S.img = prevImg; S.custom = prevCustom;
       if (target && target !== "normal") {
         if (prevFace) S.faces[target] = prevFace; else delete S.faces[target];
       }
       if (target) { openAcc = "faces"; openMyPet(); } else closeSheets();
       render();
-      say("儲存空間不夠，這張圖存不進去。刪掉幾張表情或窩的圖，或換一張小一點的圖試試。");
+      if (!saveStale)
+        say("儲存空間不夠，這張圖存不進去。刪掉幾張表情或窩的圖，或換一張小一點的圖試試。");
       return;
     }
     fx("star", 11); animatePet("act-bounce"); beep(1318, 0.14);
@@ -11970,14 +12162,12 @@
       by: Math.round(v.by * 10000) / 10000,
       ar: Math.round(nestEdit.ar * 10000) / 10000
     };
-    try {
-      S.lastSeen = Date.now();
-      localStorage.setItem(KEY, JSON.stringify(S));
-    } catch (e) {
+    if (!save(true)) {
       S.nest = prevNest; S.nestView = prevView;
       nestEdit.open = false; nestEdit.data = null; nestEdit.pointers = {};
       openAcc = "nest"; openMyPet(); render();
-      say("儲存空間不夠，這間窩存不進去。換一張小一點的圖試試。");
+      if (!saveStale)
+        say("儲存空間不夠，這間窩存不進去。換一張小一點的圖試試。");
       return;
     }
     nestAspect = nestEdit.ar;
@@ -12568,6 +12758,13 @@
     }
   }
   save();
+  // 存檔雙重備份（v66）：localStorage 那份若被系統清掉或比鏡像舊，
+  // 從 IndexedDB 把最新一份撈回來重載；並請瀏覽器把這站的儲存
+  // 列為持久保存，減少休眠/空間壓力時被清掉的機會。
+  checkIDBRestore();
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  } catch (e) { /* 不支援持久保存也不影響遊玩 */ }
   bootGate(); // 首幀 render 完成才開始等解碼＋版面安定，然後一次露臉
 
   // 預設模式先把 Jolly 11 張表情圖預載好，狀態切換時不閃圖
@@ -12615,6 +12812,11 @@
   }, 5000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { hiddenAt = Date.now(); if (ar.on || ar.starting) stopAR({ render: false }); save(); syncStarfield(); }
+    else if (saveStale) {
+      // 休眠期間別的實例存了更新進度：不要用舊畫面結算/存檔，
+      // 直接重載接上最新進度，避免把寵蓋回舊狀態。
+      onStaleSave();
+    }
     else {
       var now = Date.now();
       var hiddenGap = hiddenAt ? now - hiddenAt : 0;
