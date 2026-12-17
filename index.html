@@ -4428,7 +4428,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v70", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v71", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -9391,7 +9391,15 @@
       $("clsNest").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
     }
     applyGamePetMood($("classPetImg"), S.dead ? "angel" : currentMood());
-    /* 重要記事遊玩寵與時間量條寵由歡樂輪換（eventsPetPlay/clockPetPlay）管理 */
+    /* 星空小寶寶 0.6 倍逐處同步（v71）：百寶箱寵列、重要記事遊玩寵、
+       時間量條寵在每次 render 當下就套用/移除 xk-baby，不等歡樂輪換
+       （eventsPetPlay/clockPetPlay）計時器；轉少年/換物種立刻恢復原尺寸。
+       寵列已由 applyGamePetMood 的 petStageClass 給 class，這裡再 toggle
+       一次讓三處判定完全一致、階段切換必移除。 */
+    var xkBaby = isXkBaby();
+    $("classPetImg").classList.toggle("xk-baby", xkBaby);
+    $("eventsPet").classList.toggle("xk-baby", xkBaby);
+    $("clockRunner").classList.toggle("xk-baby", xkBaby);
     var happy = clsPetSrc(S.dead ? "angel" : "happy"); // 天使期百寶箱裡也是天使形象
     document.querySelectorAll(".draw-back-pet, .exam-pet").forEach(function (im) {
       if (im.getAttribute("src") !== happy) im.src = happy;
