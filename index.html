@@ -292,7 +292,6 @@
       linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--screen-a) 60%, transparent) 20%, color-mix(in srgb, var(--screen-b) 58%, transparent) 56%, color-mix(in srgb, var(--screen-c) 42%, transparent) 84%, transparent 100%);
   }
   :root[data-mode="light"] .pet-shadow { background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 28%, transparent), transparent); }
-  :root[data-mode="light"] .egg-hint { text-shadow: 0 1px 6px rgba(255,255,255,.85); }
   :root[data-mode="light"] .zzz { color: var(--accent-soft); }
   :root[data-mode="light"] .bar { background: color-mix(in srgb, var(--accent) 16%, rgba(255,255,255,.6)); box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ink) 18%, transparent); }
   :root[data-mode="light"] .stat.low .lab { color: #d61c4e; }
@@ -949,7 +948,6 @@
   .egg.hatching .cracks { opacity:0; transition: opacity .25s; }
   .egg.hatching .hatch-glow { opacity:1; transform: scale(3.4);
     transition: opacity .5s ease, transform 1.15s ease-in; }
-  .egg-wrap.hatching .egg-hint { opacity:0; transition: opacity .3s ease; }
   /* 放射光束＋核心光＋光粒子：以蛋殼裂縫為中心向外噴發 */
   .hatch-burst {
     position:absolute; z-index:4; left:50%; top:calc(50% - 39px);
@@ -1023,7 +1021,6 @@
   }
   @keyframes eggwiggle { 0%,100%{transform:rotate(-3deg)} 50%{transform:rotate(3deg) translateY(-4px)} }
   @keyframes eggshake { 0%,100%{transform:rotate(-2.4deg)} 25%{transform:rotate(2.6deg) translateY(-2px)} 55%{transform:rotate(-3deg)} 80%{transform:rotate(2deg) translateY(-3px)} }
-  .egg-hint { font-weight: 900; font-size: 15px; color: var(--ink); text-shadow: 0 2px 8px rgba(20,4,55,.7); text-align: center; text-wrap: balance; padding: 0 20px; }
   /* 蛋殼紋路（v68）：重生後的蛋隨機換一種外觀，純視覺、無任何提示。
      五種紋路層都畫在 eggArt 裡，靠 CSS 變數開關（use 複本繼承變數），
      蛋殼漸層色也跟著紋路走；classic（第一代）維持原本主題色斑點。 */
@@ -3978,7 +3975,6 @@
           </g>
         </svg>
       </div>
-      <div class="egg-hint" id="eggHint">點一點蛋，孵出你的 Muse 寵</div>
     </div>
   </section>
 
@@ -4145,7 +4141,7 @@
           <button class="btn ghost" id="updateBtn">檢查更新</button>
           <button class="btn danger" id="resetBtn">重新孵一顆蛋</button>
         </div>
-        <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。牠的一生最多 15 天，越後期越需要照顧；生病要在 24 小時內治療（離線也算）。化成小天使後會在星光裡陪你 36 小時，最後化成星塵，留下一顆蛋迎接下一代。</p>
+        <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。牠的一生最多 15 天，越後期越需要照顧；生病要在 24 小時內治療（離線也算）。化成小天使後會在星光裡陪你 36 小時，最後化成星塵，留下一顆蛋，迎接新的相遇。</p>
         <p class="note" id="aboutGen"></p>
         <p class="note" id="versionInfo"></p>
       </div></div></div>
@@ -4422,7 +4418,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v68", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v69", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -6330,8 +6326,7 @@
     S.mem.anniv = due;
     var days = Math.floor((Date.now() - S.bornAt) / 86400000);
     fx("star", 12); setTransient("happy", 2600);
-    say("我們一起 " + days + " 天了" + (S.generation > 1 ? "（第 " + S.generation + " 代）" : "") +
-      "。謝謝你一直回來陪 " + S.name + "。", false, true);
+    say("我們一起 " + days + " 天了。謝謝你一直回來陪 " + S.name + "。", false, true);
     saveSoon();
     return true;
   }
@@ -7005,7 +7000,7 @@
     $("screen").classList.remove("scattering");
     scattering = false; readyAnnounced = false;
     newGeneration(true); // 記憶傳承給下一代
-    say("星塵裡留下一顆蛋（第 " + S.generation + " 代）。" + S.name +
+    say("星塵裡留下一顆蛋。" + S.name +
       " 的名字、窩和回憶都在，點一點蛋，迎接新的相遇。", true);
   }
 
@@ -11497,12 +11492,12 @@
     $("restoreBtn").textContent = S.generation >= 2 && !S.teenDrawn
       ? "清除上傳圖" : "換回預設Jolly";
     $("aboutGen").textContent = S.dead
-      ? "第" + S.generation + "代 · 天使陪伴期" +
+      ? "天使陪伴期" +
         (S.form ? " · " + FORM_LABEL[S.form] : "") +
         (S.bornAt && S.angelSince
           ? " · 相伴 " + Math.max(1, Math.floor((S.angelSince - S.bornAt) / 86400000)) + " 天" : "") +
-        "。名字、圖片、窩和回憶都會傳承給下一代。"
-      : "第" + S.generation + "代 · 狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
+        "。名字、圖片、窩和回憶都會留下來。"
+      : "狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
     $("versionInfo").textContent = "目前版本 " + APP_VERSION + " · " + APP_UPDATED + " 更新。加到主畫面後若沒看到新版，點「檢查更新」強制重新載入。";
     $("updateBtn").disabled = false;
     $("updateBtn").textContent = "檢查更新";
@@ -12507,7 +12502,6 @@
     lastStage = "egg";
     if (ar.on) stopAR({ render: false });
     $("egg").className = "egg"; eggTaps = 0;
-    setBalanced($("eggHint"), "點一點蛋，孵出你的 Muse 寵");
     $("eggWrap").classList.remove("hatching");
     $("hatchFlash").classList.remove("go");
     closeSheets(); save(); render();
@@ -12521,9 +12515,8 @@
         : "確定嗎？現在這隻會消失，再按一次";
       return;
     }
-    var gen = S.generation + 1;
     newGeneration(false);
-    say("新的蛋來了（第 " + gen + " 代）。點一點蛋，孵出你的 Muse 寵。", true);
+    say("新的蛋來了。點一點蛋，孵出你的 Muse 寵。", true);
   });
 
   /* ---------- 孵蛋 ---------- */
@@ -12532,8 +12525,8 @@
     if (S.hatched || eggTaps >= 3) return;
     eggTaps++; beep(500 + eggTaps * 220, 0.1);
     var egg = $("egg");
-    if (eggTaps === 1) { egg.classList.add("crack1"); setBalanced($("eggHint"), "蛋殼裂開了，再點一下！"); }
-    if (eggTaps === 2) { egg.classList.add("crack2"); setBalanced($("eggHint"), "快出來了，再一下！"); }
+    if (eggTaps === 1) { egg.classList.add("crack1"); say("蛋殼裂開了，再點一下！", true); }
+    if (eggTaps === 2) { egg.classList.add("crack2"); say("快出來了，再一下！", true); }
     if (eggTaps >= 3) {
       /* 開寶箱孵化：上殼掀開、光束粒子噴發（約 0.85 秒）
          → 全螢幕全亮白閃（約 0.85–1.9 秒），全亮時切換，
@@ -12542,7 +12535,6 @@
       var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       egg.classList.add("hatching");
       $("eggWrap").classList.add("hatching");
-      setBalanced($("eggHint"), "孵出來了！");
       if (!reduced) {
         setTimeout(function () { beep(880, 0.09); }, 320);
         setTimeout(function () { beep(1174, 0.09); }, 600);
