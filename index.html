@@ -612,9 +612,10 @@
      預設定型表情包（星空/Jolly/藍翔/蘭妮）不變形，只靠大小成長 */
   #petImg.stage-baby.deform { --stage-sx: 1.08; --stage-sy: .92; }
   #petImg.stage-teen.deform { --stage-sx: 1.03; --stage-sy: .98; }
-  /* 星空小寶寶本體大，整體再縮為目前的 0.6 倍（等比例、不變形）：
-     主畫面與窩預覽縮 max 尺寸（62%→37.2%、80%→48%），陪玩/百寶箱
-     固定尺寸圖用 scale 縮，四處一致（.xk-baby 由 petStageClass 給） */
+  /* 星空小寶寶本體大，主畫面與窩預覽整體縮為目前的 0.6 倍（等比例、
+     不變形）：縮 max 尺寸（62%→37.2%、80%→48%）；陪玩反應列固定
+     尺寸圖用 scale 縮（.game-petbar img.xk-baby）。百寶箱內不縮，
+     維持原大小（v72 定版，.xk-baby 由 petStageClass 給） */
   #petImg.stage-baby.xk-baby { max-height: 37.2%; max-width: 48%; }
   #petImg.stage-adult { max-height: 96%; }
   #petImg.form-star, .game-petbar img.form-star { filter: drop-shadow(0 0 22px rgba(255,217,102,.85)) drop-shadow(0 10px 18px rgba(20,4,55,.45)); }
@@ -1236,11 +1237,10 @@
     -webkit-user-drag: none;
   }
   .game-petbar img.stage-baby.deform, #eventsPet.stage-baby.deform, #clockRunner.stage-baby.deform { --stage-sx: 1.08; --stage-sy: .92; }
-  /* 星空小寶寶 0.6 倍：scale 獨立於 transform 動畫，等比例不變形，
-     陪玩反應列、百寶箱寵列/遊玩寵/量條寵/牌背/考程寵/倒數吃條寵一致 */
-  .game-petbar img.xk-baby, .cls-petbar img.xk-baby, #eventsPet.xk-baby, #clockRunner.xk-baby,
-  .draw-back-pet.xk-baby, .exam-pet.xk-baby, #timerRunner.xk-baby { scale: .6; }
-  #timerRunner.xk-baby { transform-origin: 50% 100%; }
+  /* 星空小寶寶 0.6 倍只給陪玩反應列：scale 獨立於 transform 動畫，
+     等比例不變形。百寶箱（寵列/重要記事/時間/抽籤牌背/考程/倒數）
+     一律原大小，不套 xk-baby（applyGamePetMood 在百寶箱內剝掉） */
+  .game-petbar img.xk-baby { scale: .6; }
   .game-petbar img.stage-teen.deform, #eventsPet.stage-teen.deform, #clockRunner.stage-teen.deform { --stage-sx: 1.03; --stage-sy: .98; }
   /* 閒置狀態符號層（縮小版 MOOD_FX）＋噴發特效層，疊在寵圖周邊 */
   .gp-moodfx, .gp-fx { position: absolute; inset: -6px; pointer-events: none; }
@@ -4428,7 +4428,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v71", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v72", APP_UPDATED = "2026-12-17"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -5724,9 +5724,10 @@
   }
   /* 變形比例只給玩家上傳圖；預設定型包不變形、只大小成長 */
   function petDeforms() { return !currentPack(); }
-  /* 星空小寶寶判定與階段 class：主畫面、陪玩、百寶箱、窩預覽共用，
-     .xk-baby 讓星空縮為目前的 0.6 倍（等比例不變形），其他寵不受影響 */
-  function isXkBaby() { return S.species === "xingkong" && stage() === "baby"; }
+  /* 星空小寶寶階段 class：主畫面、陪玩、窩預覽共用，.xk-baby 讓星空
+     縮為目前的 0.6 倍（等比例不變形），其他寵不受影響。百寶箱內不縮：
+     applyGamePetMood 套用時剝掉 xk-baby，抽籤牌背/考程/倒數也不給
+     這個 class，全部維持原大小（v72 定版） */
   function petStageClass(st) {
     return "stage-" + (st === "egg" ? "baby" : st) + (petDeforms() ? " deform" : "") +
       (S.species === "xingkong" && st === "baby" ? " xk-baby" : "");
@@ -7633,6 +7634,8 @@
       (st === "adult" && S.form === "star" && !S.sick && !S.dead ? " form-star" : "") +
       (st === "adult" && S.form === "lazy" && !S.sick && !S.dead ? " form-lazy" : "") +
       (keep.length ? " " + keep.join(" ") : "");
+    // 百寶箱內的寵（寵列/重要記事/時間）維持原大小，不套星空 0.6 倍
+    if (img.closest && img.closest("#classroom")) img.classList.remove("xk-baby");
     var fxBox = img.parentNode.querySelector(".gp-moodfx");
     if (fxBox) {
       var key = mood + (faceSrc && mood !== "normal" ? "-face" : "");
@@ -9391,19 +9394,10 @@
       $("clsNest").style.backgroundImage = S.nest ? 'url("' + S.nest + '")' : "";
     }
     applyGamePetMood($("classPetImg"), S.dead ? "angel" : currentMood());
-    /* 星空小寶寶 0.6 倍逐處同步（v71）：百寶箱寵列、重要記事遊玩寵、
-       時間量條寵在每次 render 當下就套用/移除 xk-baby，不等歡樂輪換
-       （eventsPetPlay/clockPetPlay）計時器；轉少年/換物種立刻恢復原尺寸。
-       寵列已由 applyGamePetMood 的 petStageClass 給 class，這裡再 toggle
-       一次讓三處判定完全一致、階段切換必移除。 */
-    var xkBaby = isXkBaby();
-    $("classPetImg").classList.toggle("xk-baby", xkBaby);
-    $("eventsPet").classList.toggle("xk-baby", xkBaby);
-    $("clockRunner").classList.toggle("xk-baby", xkBaby);
     var happy = clsPetSrc(S.dead ? "angel" : "happy"); // 天使期百寶箱裡也是天使形象
     document.querySelectorAll(".draw-back-pet, .exam-pet").forEach(function (im) {
       if (im.getAttribute("src") !== happy) im.src = happy;
-      im.classList.toggle("xk-baby", isXkBaby());
+      im.classList.remove("xk-baby"); // 百寶箱原大小，清掉任何殘留的 0.6 倍 class
     });
     renderTimerUI();
   }
@@ -9933,7 +9927,7 @@
       card.innerHTML =
         '<span class="mem-inner">' +
         '<span class="mem-face mem-back"><span class="mb-art">' + MEM_BACK_ART + "</span>" +
-        '<img class="draw-back-pet' + (isXkBaby() ? " xk-baby" : "") + '" alt="" draggable="false"></span>' +
+        '<img class="draw-back-pet" alt="" draggable="false"></span>' +
         '<span class="mem-face mem-front"><span class="draw-front-num' +
         (n < 10 ? " one" : "") + '">' + n + "</span></span></span>";
       card.querySelector(".draw-back-pet").src = backSrc;
@@ -10499,7 +10493,7 @@
       : T.phase === "done" ? "happy" : "normal";
     var src = clsPetSrc(face);
     if (runner.getAttribute("src") !== src) runner.src = src;
-    runner.classList.toggle("xk-baby", isXkBaby());
+    runner.classList.remove("xk-baby"); // 百寶箱原大小，不套星空 0.6 倍
     $("timerBarLab").textContent =
       T.phase === "running" ? "吃吃吃…" :
       T.phase === "paused" ? "休息一下" :
@@ -11038,7 +11032,7 @@
       });
       /* 列首寵圖：只有進行中那一列亮起來提醒，欄寬固定不跳版 */
       var pet = document.createElement("img");
-      pet.className = "exam-pet" + (isXkBaby() ? " xk-baby" : ""); pet.alt = ""; pet.draggable = false; pet.src = petSrc;
+      pet.className = "exam-pet"; pet.alt = ""; pet.draggable = false; pet.src = petSrc;
       el.insertBefore(pet, el.firstChild);
       if (examIsNow(r.time, now)) el.classList.add("now");
       box.appendChild(el);
