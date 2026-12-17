@@ -4094,7 +4094,7 @@
         </div>
         <div class="stack">
           <button class="btn" id="uploadBtn">上傳我的Muse圖</button>
-          <button class="btn ghost" id="restoreBtn">換回預設Jolly</button>
+          <button class="btn ghost" id="restoreBtn">換回預設電子寵</button>
         </div>
         <p class="note lock-note" id="petLockNote" hidden></p>
         <input type="file" id="fileInput" accept="image/*" hidden>
@@ -4440,7 +4440,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v77", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v78", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4464,7 +4464,7 @@
      成年後可整包換回）。沒長到成年就化成天使的，鎖定到這一世結束。
      抽中玩家寵則照常可自訂。
      teenSpecies 記抽牌定案、定案後永不覆寫，鎖定只看它＋階段——
-     抽中玩家寵的人自願換回 Jolly 只是暫時顯示，不會被誤鎖。 */
+     抽中玩家寵的人自願換回預設電子寵只是暫時顯示，不會被誤鎖。 */
   var PRESET_SPECIES = ["jolly", "lanxiang", "lanni", "lannuo"];
   function presetDrawnSpecies() {
     if (!S || S.generation < 2 || !S.teenDrawn) return "";
@@ -4481,6 +4481,15 @@
   function presetAdultUnlocked() {
     return !!presetDrawnSpecies() && stage() === "adult" &&
       PRESET_SPECIES.indexOf(S.species) >= 0;
+  }
+  /* 「換回預設電子寵」回到抽中那隻（v78）：藍氏維持藍氏、Jolly 維持
+     Jolly，不全變 Jolly；抽中玩家寵或第一代的，預設電子寵就是 Jolly。 */
+  function defaultPresetSpecies() { return presetDrawnSpecies() || "jolly"; }
+  /* 目前用預設包、之前上傳的圖還留著：可整包換回自己的寵（不刪圖）。
+     少年鎖定期間由 presetLockedSpecies 先擋下，不會走到這裡。 */
+  function canRestoreCustomPet() {
+    return S.generation >= 2 && S.teenDrawn &&
+      PRESET_SPECIES.indexOf(S.species) >= 0 && hasCustomPet();
   }
   function presetLockMessage() {
     var key = presetLockedSpecies();
@@ -11613,7 +11622,7 @@
     $("nestRemoveBtn").disabled = !S.nest;
     $("soundBtn").textContent = "音效：" + (S.sound ? "開" : "關");
     $("restoreBtn").textContent = S.generation >= 2 && !S.teenDrawn
-      ? "清除上傳圖" : "換回預設Jolly";
+      ? "清除上傳圖" : "換回預設電子寵";
     // 預設寵鎖定（v74，v77 鎖到成年）：少年期間上傳與換回都禁用，
     // 兩分區各放一句說明；成年解鎖後同一位置改放解鎖說明，之前
     // 上傳的圖還在的話，換回按鈕直接整包換回自己的寵（不刪圖）。
@@ -11623,7 +11632,7 @@
     syncUploadBtn();
     $("restoreBtn").disabled = !!lockKey;
     if (lockKey) $("restoreBtn").textContent = "少年期間先陪牠長大";
-    else if (adultUnlocked && hasCustomPet())
+    else if (canRestoreCustomPet())
       $("restoreBtn").textContent = "換回我上傳的寵";
     var lockNote = lockKey ? presetLockMessage()
       : adultUnlocked
@@ -12118,9 +12127,9 @@
   });
   $("restoreBtn").addEventListener("click", function () {
     if (isPresetLocked()) { say(presetLockMessage()); return; }
-    // 成年解鎖（v77）：抽中預設寵、之前上傳的圖還留著時，
-    // 直接整包換回自己的寵，不刪圖、不必重傳
-    if (presetAdultUnlocked() && hasCustomPet()) {
+    // 目前用預設包、之前上傳的圖還留著：整包換回自己的寵，不刪圖、
+    // 不必重傳（v77 成年解鎖；v78 抽中玩家寵自願換回預設後也一樣）
+    if (canRestoreCustomPet()) {
       S.species = "player";
       closeSheets(); beep(1175); fx("heart", 10);
       say("換回你自己的 Muse 寵了！之前上傳的表情包都還在。");
@@ -12128,17 +12137,26 @@
       return;
     }
     var babyPreset = S.generation >= 2 && !S.teenDrawn;
-    S.img = null; S.custom = false; S.faces = {};
-    if (!babyPreset && S.generation >= 2) {
-      // 抽中玩家寵自願換回 Jolly 只是暫時顯示：teenSpecies 保留抽牌
-      // 定案，之後隨時可再上傳自己的寵，不會被鎖定誤傷（v74）
-      S.species = "jolly";
+    if (!babyPreset && S.generation >= 2 && S.teenDrawn) {
+      // 換回預設電子寵（v78）：回到少年抽中那隻——藍氏維持藍氏、
+      // Jolly 維持 Jolly，抽中玩家寵的預設是 Jolly。上傳圖保留不刪，
+      // 之後按「換回我上傳的寵」隨時整包換回來；teenSpecies 保留
+      // 抽牌定案，不會被鎖定誤傷（v74）
+      var key = defaultPresetSpecies();
+      S.species = key;
       if (!S.teenSpecies) S.teenSpecies = "player";
+      closeSheets(); beep(990); fx("heart", 8);
+      say("換回預設電子寵了，" + PET_PACKS[key].name + " 回來了！" +
+        (hasCustomPet() ? "你上傳的圖都還留著，隨時可以換回來。" : "11 張表情包都在。"));
+      afterAction();
+      return;
     }
+    // 第一代舊制／二代小寶寶：清除上傳圖，回到預設 Jolly／星空顯示
+    S.img = null; S.custom = false; S.faces = {};
     closeSheets(); beep(990); fx("heart", 8);
     say(babyPreset
       ? "上傳圖都清除了。"
-      : "預設 Jolly 回來了，奶油絨毛抱抱！表情包也一併清除了。");
+      : "預設電子寵 Jolly 回來了，奶油絨毛抱抱！表情包也一併清除了。");
     afterAction();
   });
 
@@ -12183,10 +12201,11 @@
       if (isPresetLocked()) { say(presetLockMessage()); return; }
       if (key === "normal") { S.img = null; S.custom = false; }
       else delete S.faces[key];
-      // 玩家包刪到一張不剩：回到預設 Jolly 顯示（小寶寶星空期間不受
-      // 影響）；teenSpecies 保留抽牌定案，之後可再上傳，不誤鎖（v74）
+      // 玩家包刪到一張不剩：回到預設電子寵顯示（v78 回到抽中那隻，
+      // 藍氏維持藍氏；小寶寶星空期間不受影響）；teenSpecies 保留抽牌
+      // 定案，之後可再上傳，不誤鎖（v74）
       if (!hasCustomPet() && S.species === "player") {
-        S.species = "jolly";
+        S.species = defaultPresetSpecies();
         if (!S.teenSpecies) S.teenSpecies = "player";
       }
       beep(660); saveSoon(); syncFaces(); render();
