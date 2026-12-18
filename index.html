@@ -4439,7 +4439,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v85", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v86", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4522,6 +4522,8 @@
     { decay: 1.6,  clean: 2,    digest: [15, 30], cold: 5,   old: 0.015, regen: 0.35, sleep: 0.6 }
   ];
   function ageDays() { return S.bornAt ? Math.max(0, (Date.now() - S.bornAt) / 86400000) : 0; }
+  // 隱藏指令 speedup（v86）的目前倍率；舊存檔沒有這欄位就是正常流速
+  function speedRate() { return clamp(Math.round(S.speedRate) || 1, 1, 100); }
   function aging() { var d = ageDays(); return AGING[d >= 14 ? 3 : d >= 11 ? 2 : d >= 8 ? 1 : 0]; }
 
   /* ---------- 狀態 ---------- */
@@ -4561,6 +4563,7 @@
       // finalAngel 會改成「還剩 N 天＝剩 N 分鐘」）、
       // deathCause 死因（age 壽終／sick 生病／final 隱藏指令）、immuneUntil 治療後免疫到期
       lifeDeadline: 0, angelSince: 0, angelUntil: 0, deathCause: "", immuneUntil: 0,
+      speedRate: 1, // 隱藏指令 speedup 的流速倍率（v86，1＝正常、上限 100；星塵/重孵時清空失效）
       unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
       stageFloor: 0, // 已達到的成長階段保底（v73，0＝未定，舊存檔遷移時照成長值補）；進化過不倒退
       // 二代寵（v68，隱藏機制）：species 目前的表情包身分
@@ -4787,6 +4790,8 @@
   ["lifeDeadline", "angelSince", "angelUntil", "immuneUntil"].forEach(function (k) {
     if (typeof S[k] !== "number" || !isFinite(S[k]) || S[k] < 0) S[k] = 0;
   });
+  S.speedRate = typeof S.speedRate === "number" && isFinite(S.speedRate)
+    ? clamp(Math.round(S.speedRate), 1, 100) : 1;
   if (["age", "sick", "final"].indexOf(S.deathCause) < 0) S.deathCause = "";
   if (["cold", "old", "weak"].indexOf(S.sickKind) < 0) S.sickKind = S.cold ? "cold" : "";
   if (S.hatched && !S.dead && !S.lifeDeadline) {
@@ -5189,7 +5194,30 @@
     return (dg[0] + Math.random() * (dg[1] - dg[0])) * 60000;
   }
   function settle(ms, offline) {
-    if (!S.hatched || S.dead || ms <= 0) return;
+    if (ms <= 0) return;
+    /* 隱藏指令 speedup（v86）：流速 N 倍＝這段真實時間在寵身上算 N 倍。
+       做法是把寵的時間戳（出生、壽終、生病起點、免疫、排便、天使）
+       往過去平移多出來的 (N-1) 倍，再用放大後的 ms 結算衰減/成長，
+       年齡門檻、15 天壽命、24 小時生病、天使 36 小時全部同步加速，
+       不用改其他判定。離線衰減照舊封頂 12 小時（寵時間），但年齡與
+       壽命照倍率走，離線太久回來可能已經是天使。天使期也加速，
+       到星塵散去才清空失效（見 newGeneration）。 */
+    var rate = speedRate();
+    if (rate > 1 && S.hatched) {
+      var extra = ms * (rate - 1);
+      if (S.dead) {
+        if (S.angelSince) S.angelSince -= extra;
+        if (S.angelUntil) S.angelUntil -= extra;
+      } else {
+        if (S.bornAt) S.bornAt -= extra;
+        if (S.lifeDeadline) S.lifeDeadline -= extra;
+        if (S.sickSince) S.sickSince -= extra;
+        if (S.immuneUntil) S.immuneUntil -= extra;
+        if (S.poopDue) S.poopDue -= extra;
+      }
+      ms = ms * rate;
+    }
+    if (!S.hatched || S.dead) return;
     var wasSick = S.sick;
     var startAt = Date.now() - ms;
     var hours = ms / 3600000;
@@ -9554,9 +9582,17 @@
     var t = (text || "").trim().toLowerCase();
     return t === "finalangel" || t === "angelcountdown";
   }
+  /* 隱藏指令 speedup（v86）：重要記事文字剛好是 speedup＋日期，
+     「還剩 N 天」＝N 倍速（上限 100），按完成當下快照倍率，終身
+     有效到星塵散去才清空（執行點在記事編輯的完成）。跟 finalAngel
+     一樣不上記事卡、不進一般對話；只有編輯列看得到，改日期換
+     倍率、刪掉恢復正常。 */
+  function isSpeedupText(text) {
+    return (text || "").trim().toLowerCase() === "speedup";
+  }
   function visibleEvents() {
     return S.classroom.events.filter(function (e) {
-      return (e.text.trim() || e.date) && !isFinalAngelText(e.text);
+      return (e.text.trim() || e.date) && !isFinalAngelText(e.text) && !isSpeedupText(e.text);
     });
   }
   function eventSpeechLine(e) {
@@ -10033,6 +10069,37 @@
          並直接回寵物畫面看牠化成天使。已經是天使也能再執行，
          等於重新指定剩餘分鐘。蛋階段或沒日期不執行，只在百寶箱
          對話框淡淡提醒缺什麼，不講出指令本身。 */
+      /* 隱藏指令 speedup（v86）：還剩 N 天＝N 倍速（上限 100、今天/過去
+         的日期＝1 倍正常）。倍率在按完成當下快照進 S.speedRate，之後
+         還剩天數逐日變少也不衰減——日期沒改就維持原倍率，改了日期
+         才換倍率，刪掉這筆（或拿掉日期）恢復正常。指令列留在編輯列
+         裡，日期正規化成「今天＋倍率天」，一眼看出目前倍率。蛋階段
+         也能先設定，孵化後生效；跟 finalAngel 同批儲存時先套倍率。 */
+      var prevRate = speedRate(), prevSpeed = null;
+      S.classroom.events.forEach(function (e) {
+        if (!prevSpeed && isSpeedupText(e.text)) prevSpeed = e;
+      });
+      var speedRow = null;
+      kept = kept.filter(function (r) {
+        if (!isSpeedupText(r.text)) return true;
+        if (speedRow) return false; // 重複的 speedup 只留第一筆
+        speedRow = r; return true;
+      });
+      var speedMsg = "";
+      if (speedRow && speedRow.date && eventDays(speedRow.date) !== null) {
+        if (!prevSpeed || prevSpeed.date !== speedRow.date)
+          S.speedRate = clamp(eventDays(speedRow.date), 1, 100);
+        var sd = new Date(); sd.setDate(sd.getDate() + S.speedRate);
+        speedRow.date = sd.getFullYear() + "-" + pad2(sd.getMonth() + 1) + "-" + pad2(sd.getDate());
+        if (S.speedRate !== prevRate)
+          speedMsg = S.speedRate > 1
+            ? "時間流速變成 " + S.speedRate + " 倍了。"
+            : "時間流速恢復正常了。";
+      } else {
+        S.speedRate = 1;
+        if (speedRow) speedMsg = "還差一個日期喔。";
+        else if (prevRate > 1) speedMsg = "時間流速恢復正常了。";
+      }
       var cmd = null;
       kept.forEach(function (r) {
         if (!cmd && isFinalAngelText(r.text) && r.date && eventDays(r.date) !== null) cmd = r;
@@ -10053,6 +10120,7 @@
       if (cmd) clsReact("normal", "蛋還沒孵化，先孵出來再說。", "gp-bounce");
       else if (kept.some(function (r) { return isFinalAngelText(r.text); }))
         clsReact("normal", "還差一個日期喔。", "gp-bounce");
+      else if (speedMsg) clsReact("normal", speedMsg, "gp-bounce");
       else clsReact("happy", nearestEventLine(), "gp-bounce");
     });
   });
@@ -12795,6 +12863,14 @@
     S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces;
     S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound;
     S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom;
+    // speedup 指令到星塵/重孵就清空失效（v86）：指令列從重要記事
+    // 移除、不傳承給下一代，新一代從正常流速開始（speedRate 已由
+    // freshState 歸 1）
+    S.classroom.events = (S.classroom.events || []).filter(function (e) {
+      return !isSpeedupText(e.text);
+    });
+    if (!S.classroom.events.length)
+      S.classroom.events = [{ text: "", date: "", countdown: true }];
     S.generation = gen;
     S.unlockedRank = keepUnlocked; // 陪玩解鎖跨世代繼承，重啟不重新解鎖
     // 第二代以後：蛋殼紋路隨機（不跟上一顆重複）、小寶寶統一星空包；
@@ -13544,9 +13620,10 @@
   var awayHrs = awayMs / 3600000;
   var awayText = awayHrs >= 1 ? Math.round(awayHrs * 10) / 10 + " 小時"
                               : Math.round(awayMs / 60000) + " 分鐘";
-  if (S.hatched && !S.dead) {
+  if (S.hatched) {
     // 離線結算＋壽命/生病時限判定（含離線）：離線期間到期，
-    // 回來直接是天使，陪伴與最後一碰都保留
+    // 回來直接是天使，陪伴與最後一碰都保留。天使期也結算，
+    // speedup 的倍率在離線期間照樣推進天使陪伴時間
     if (awayMs > 60000) settle(awayMs, true);
     else checkDeadlines();
   }
