@@ -1150,6 +1150,7 @@
   .btn.ghost { background: rgba(255,255,255,.10); }
   .btn.danger { background: linear-gradient(180deg, #fb7185, #e11d48); }
   .sheet .note { font-size: 11.5px; color: var(--ink-muted); line-height: 1.55; margin: 10px 2px 0; text-wrap: pretty; }
+  #faceUsage, #versionInfo { text-align: justify; text-justify: inter-character; }
   .sheet .stack { display: flex; flex-direction: column; gap: 9px; }
   .sheet .stack .btn { width: 100%; min-height: 46px; }
 
@@ -4159,7 +4160,6 @@
           <button class="btn ghost" id="updateBtn">檢查更新</button>
           <button class="btn danger" id="resetBtn">重新孵一顆蛋</button>
         </div>
-        <p class="note" id="aboutGen"></p>
         <p class="note" id="versionInfo"></p>
         <p class="note" style="text-align:center">© Designed by Jimmy Lin</p>
       </div></div></div>
@@ -4438,7 +4438,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v81", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v82", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -5094,12 +5094,20 @@
      離線期間生病到期或壽終，回來直接是天使，36 小時陪伴與
      最後一碰都保留，不會錯過送別；還在生病時限內，
      訊息提醒治療（不顯示剩餘時間，不製造倒數壓力）。 */
-  function remainText(ms) {
-    if (ms <= 0) return "就快到了";
-    var h = Math.floor(ms / 3600000), m = Math.round(ms % 3600000 / 60000);
-    if (m === 60) { h++; m = 0; }
-    if (h >= 1) return "約 " + h + " 小時" + (m ? " " + m + " 分" : "");
-    return "約 " + Math.max(1, m) + " 分鐘";
+  // 天使剩餘時間只說模糊概念，不報精確時數：>24h 一段時間、12–24h 一點點時間、<12h 時間就快到了
+  function angelRemainLine(left) {
+    if (left > 24 * 3600000)
+      return "謝謝你一直陪著我。" + S.name + " 在星光裡對你微笑，還能陪你一段時間。";
+    if (left >= 12 * 3600000)
+      return "謝謝你一直陪著我。" + S.name + " 在星光裡對你微笑，還能陪你一點點時間。";
+    return "謝謝你一直陪著我。" + S.name + "的時間就快到了…";
+  }
+  function angelStayText(left) {
+    if (left > 24 * 3600000)
+      return "接下來還能陪你一段時間，牠會在星光裡陪你，摸摸牠、跟牠說說話吧。";
+    if (left >= 12 * 3600000)
+      return "接下來還能陪你一點點時間，牠會在星光裡陪你，摸摸牠、跟牠說說話吧。";
+    return S.name + "的時間就快到了…摸摸牠、跟牠說說話吧。";
   }
   // 生病只提醒治療，不顯示剩餘時間
   function sickLine(prefix) {
@@ -5122,7 +5130,7 @@
     var left = S.angelSince + ANGEL_MS - Date.now();
     var lines = [
       S.name + " 化成小天使了，在星光裡陪著你。摸摸牠、跟牠說說話吧。",
-      "謝謝你一直陪著我。" + S.name + " 在星光裡對你笑，還能陪你" + remainText(left) + "。",
+      angelRemainLine(left),
       S.name + " 閃閃發光地漂浮著，看起來很開心。按按鍵也能陪牠玩喔。"
     ];
     return lines[Math.floor(Math.random() * lines.length)];
@@ -5143,9 +5151,9 @@
       readyAnnounced = true;
       say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了，現在在星光裡等你。準備好了，就最後一次摸摸牠，牠會化成星塵飛向星星，留下一顆蛋給你。", true);
     } else if (cause === "age") {
-      say((away ? "你不在的時候，" : "") + S.name + " 陪你走過了好多好日子，化成小天使了。接下來 36 小時牠會在星光裡陪你，摸摸牠、跟牠說說話吧。", true);
+      say((away ? "你不在的時候，" : "") + S.name + " 陪你走過了好多好日子，化成小天使了。" + angelStayText(atMs + ANGEL_MS - Date.now()), true);
     } else {
-      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了。牠說謝謝你一直陪著牠，接下來 36 小時牠會在星光裡陪你，摸摸牠、跟牠說說話吧。", true);
+      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了。牠說謝謝你一直陪著牠，" + angelStayText(atMs + ANGEL_MS - Date.now()), true);
     }
     render(); save();
   }
@@ -11645,14 +11653,6 @@
       $("petLockNote").textContent = lockNote;
       $("faceLockNote").textContent = lockNote;
     }
-    $("aboutGen").textContent = S.dead
-      ? "天使陪伴期" +
-        (S.form ? " · " + FORM_LABEL[S.form] : "") +
-        (S.bornAt && S.angelSince
-          ? " · 相伴 " + Math.max(1, Math.floor((S.angelSince - S.bornAt) / 86400000)) + " 天" : "") +
-        "。名字、圖片、窩和回憶都會留下來。"
-      : "";
-    $("aboutGen").hidden = !$("aboutGen").textContent;
     $("versionInfo").textContent = "目前版本 " + APP_VERSION + " · " + APP_UPDATED + " 更新。加到主畫面後若沒看到新版，點「檢查更新」強制重新載入。";
     $("updateBtn").disabled = false;
     $("updateBtn").textContent = "檢查更新";
