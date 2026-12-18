@@ -4086,28 +4086,27 @@
     <button class="close" data-close aria-label="關閉">✕</button>
     <h3>我的寵</h3>
     <section class="set-section open" id="petSection" data-acc="pet">
-      <h4><button class="acc-head" id="acc-head-pet" aria-expanded="true" aria-controls="acc-pet"><span>我的Muse寵</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></h4>
+      <h4><button class="acc-head" id="acc-head-pet" aria-expanded="true" aria-controls="acc-pet"><span>我的電子寵</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></h4>
       <div class="acc-body" id="acc-pet" role="region" aria-labelledby="acc-head-pet"><div class="acc-inner"><div class="acc-content">
         <div class="field">
           <input type="text" id="nameInput" maxlength="12" placeholder="幫寵物取名字" aria-label="寵物名字">
           <button class="btn" id="saveName">改名</button>
         </div>
         <div class="stack">
-          <button class="btn" id="uploadBtn">上傳我的Muse圖</button>
+          <button class="btn" id="uploadBtn">上傳我的電子寵</button>
           <button class="btn ghost" id="restoreBtn">換回預設電子寵</button>
         </div>
         <p class="note lock-note" id="petLockNote" hidden></p>
         <input type="file" id="fileInput" accept="image/*" hidden>
-        <p class="note">這隻寵住在你這台裝置的瀏覽器裡，別人打開連結養的是他們自己的那隻，互不干擾。存檔會在這台裝置留雙重備份，休眠或重啟都不會無故變回蛋。上傳有背景的圖也沒關係，會在這台裝置自動去背，圖片不會上傳到任何伺服器。</p>
       </div></div></div>
     </section>
     <section class="set-section" data-acc="faces">
       <h4><button class="acc-head" id="acc-head-faces" aria-expanded="false" aria-controls="acc-faces"><span>表情包</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></h4>
       <div class="acc-body" id="acc-faces" role="region" aria-labelledby="acc-head-faces"><div class="acc-inner"><div class="acc-content">
-        <p class="note">寵物有 10 個狀態：平常、開心、生氣、生病、運動、骯髒、睡覺、吃東西、疲累、委屈。還沒上傳自己的圖時，預設寵物有完整的 11 張表情包（含天使），每個狀態都會換上對應的表情；上傳自己的圖後就以你的寵為主，缺的狀態用演出補，不會混進預設寵物的臉。只上傳一張圖也能玩，系統會用愛心、怒氣符號、淚滴、汗珠等演出補表情；想更像牠本尊，就逐張上傳專屬圖（有背景也會自動去背），有專屬圖的狀態會直接顯示那張，不強迫湊滿。不管有沒有專屬圖，愛心、怒氣、淚滴、汗珠、蒼蠅、鼻涕泡泡等狀態特效都會疊加演出，有專屬圖時特效會縮小一點不遮臉。第 11 格「天使」是選填：沒上傳時，變天使會用牠自己的平常圖，系統即時疊上光環和翅膀；上傳自己 Muse 的天使圖，變天使時就顯示那張專屬圖（不再疊系統光環翅膀），刪除則回到系統疊加版。</p>
+        <p class="note">電子寵有11個狀態，平常、開心、生氣、生病、運動、骯髒、睡覺、吃東西、疲累、委屈、天使。上傳專屬的表情包添增電子寵的專屬特色(注意圖片引用的合理、合法規範)，即使只有上傳一張也可以哦！</p>
         <p class="note lock-note" id="faceLockNote" hidden></p>
         <div class="stack">
-          <button class="btn" id="copyPromptBtn">複製提示詞，請我的Muse生成表情包</button>
+          <button class="btn" id="copyPromptBtn">複製提示詞，請我的AI生成表情包</button>
         </div>
         <div class="face-grid" id="faceGrid"></div>
         <input type="file" id="facesFileInput" accept="image/*" hidden>
@@ -4115,7 +4114,7 @@
       </div></div></div>
     </section>
     <section class="set-section" data-acc="nest">
-      <h4><button class="acc-head" id="acc-head-nest" aria-expanded="false" aria-controls="acc-nest"><span>寵物的窩</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></h4>
+      <h4><button class="acc-head" id="acc-head-nest" aria-expanded="false" aria-controls="acc-nest"><span>電子寵的窩</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></h4>
       <div class="acc-body" id="acc-nest" role="region" aria-labelledby="acc-head-nest"><div class="acc-inner"><div class="acc-content">
         <div class="nest-preview" id="nestPreview"><span class="nest-tag" id="nestTag">目前：預設背景</span></div>
         <div class="stack">
@@ -4124,7 +4123,6 @@
           <button class="btn ghost" id="nestRemoveBtn">移除窩，回到預設背景</button>
         </div>
         <input type="file" id="nestFileInput" accept="image/*" hidden>
-        <p class="note">窩會鋪滿互動區，存在這台裝置。可以請你的Muse畫一間專屬的窩再上傳，直式圖效果最好。上傳時就能拖曳、縮放調整大小與位置，之後也能隨時再調。關燈睡覺時，星空會出現在窩的上方。</p>
       </div></div></div>
     </section>
     <section class="set-section" data-acc="mode">
@@ -4161,9 +4159,9 @@
           <button class="btn ghost" id="updateBtn">檢查更新</button>
           <button class="btn danger" id="resetBtn">重新孵一顆蛋</button>
         </div>
-        <p class="note">電子Muse寵：餵食、陪玩、運動、清潔、管教、睡覺、治療，直接點寵物或在牠身上滑動就能摸摸，照顧得好會長大進化。牠的一生最多 15 天，越後期越需要照顧；生病要在 24 小時內治療（離線也算）。化成小天使後會在星光裡陪你 36 小時，最後化成星塵，留下一顆蛋，迎接新的相遇。</p>
         <p class="note" id="aboutGen"></p>
         <p class="note" id="versionInfo"></p>
+        <p class="note" style="text-align:center">© Designed by Jimmy Lin</p>
       </div></div></div>
     </section>
   </div>
@@ -4440,7 +4438,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v78", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v79", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -11653,7 +11651,8 @@
         (S.bornAt && S.angelSince
           ? " · 相伴 " + Math.max(1, Math.floor((S.angelSince - S.bornAt) / 86400000)) + " 天" : "") +
         "。名字、圖片、窩和回憶都會留下來。"
-      : "狀態存在這台裝置的瀏覽器，換裝置不會跟著走。";
+      : "";
+    $("aboutGen").hidden = !$("aboutGen").textContent;
     $("versionInfo").textContent = "目前版本 " + APP_VERSION + " · " + APP_UPDATED + " 更新。加到主畫面後若沒看到新版，點「檢查更新」強制重新載入。";
     $("updateBtn").disabled = false;
     $("updateBtn").textContent = "檢查更新";
@@ -11689,7 +11688,7 @@
     btn.disabled = !!lockKey || cutout.busy;
     btn.textContent = cutout.busy ? "去背處理中…"
       : lockKey ? "少年是" + PET_PACKS[lockKey].name + "，成年後解鎖自訂"
-      : "上傳我的Muse圖";
+      : "上傳我的電子寵";
   }
   function cancelCutout() {
     cutout.gen++;
@@ -12293,7 +12292,7 @@
       if (ok) say("提示詞複製好了。貼給你的 Muse，再附上牠的原圖，請牠生成 10 張表情包，想的話再加一張選填天使。");
       clearTimeout(copyBtnTimer);
       copyBtnTimer = setTimeout(function () {
-        btn.textContent = "複製提示詞，請我的Muse生成表情包";
+        btn.textContent = "複製提示詞，請我的AI生成表情包";
       }, 2600);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
