@@ -4447,7 +4447,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v90", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v91", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4572,6 +4572,7 @@
       // deathCause 死因（age 壽終／sick 生病／final 隱藏指令）、immuneUntil 治療後免疫到期
       lifeDeadline: 0, angelSince: 0, angelUntil: 0, deathCause: "", immuneUntil: 0,
       speedRate: 1, // 隱藏指令 speedup 的流速倍率（v86，1＝正常、上限 100；星塵/重孵時清空失效）
+      levelUpAt: 0, levelUpTo: 0, // 隱藏指令 levelup（v91）：到期時刻與目標階段（1 小寶寶／2 少年／3 成年）；指令記事下後即清，只留這兩個隱藏欄位
       unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
       stageFloor: 0, // 已達到的成長階段保底（v73，0＝未定，舊存檔遷移時照成長值補）；進化過不倒退
       // 二代寵（v68，隱藏機制）：species 目前的表情包身分
@@ -4800,6 +4801,11 @@
   });
   S.speedRate = typeof S.speedRate === "number" && isFinite(S.speedRate)
     ? clamp(Math.round(S.speedRate), 1, 100) : 1;
+  // levelup 待進化（v91）：欄位壞掉或已是天使就取消，不留半套狀態
+  S.levelUpAt = typeof S.levelUpAt === "number" && isFinite(S.levelUpAt) && S.levelUpAt > 0
+    ? S.levelUpAt : 0;
+  if ([1, 2, 3].indexOf(S.levelUpTo) < 0) S.levelUpTo = 0;
+  if (!S.levelUpAt || !S.levelUpTo || S.dead) { S.levelUpAt = 0; S.levelUpTo = 0; }
   if (["age", "sick", "final"].indexOf(S.deathCause) < 0) S.deathCause = "";
   if (["cold", "old", "weak"].indexOf(S.sickKind) < 0) S.sickKind = S.cold ? "cold" : "";
   if (S.hatched && !S.dead && !S.lifeDeadline) {
@@ -4948,6 +4954,11 @@
       var date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : "";
       return { text: str(r.text, 120), date: date, countdown: r.countdown !== false };
     });
+    // 指令型記事（v91）：下指令當下就清除、不留痕跡；舊存檔殘留的
+    // speedup／finalAngel 列載入時一併清掉（倍率已存在 S.speedRate，
+    // 不受影響），寵在一般狀態永遠讀不到指令（isCommandText 在下方
+    // 定義，function 宣告會 hoist，這裡可直接用）。
+    C.events = C.events.filter(function (r) { return !isCommandText(r.text); });
     if (!C.events.length) C.events = [{ text: "", date: "", countdown: true }];
     if (!C.schedule || typeof C.schedule !== "object" || Array.isArray(C.schedule))
       C.schedule = freshState().classroom.schedule;
@@ -5158,6 +5169,7 @@
   }
   function becomeAngel(cause, atMs, untilMs) {
     S.dead = true; S.deathCause = cause; S.angelSince = atMs;
+    S.levelUpAt = 0; S.levelUpTo = 0; // 化成天使就取消待進化（v91）
     S.angelUntil = untilMs || 0; // 一般天使 0＝36 小時；finalAngel 指定剩 N 分鐘
     if (S.teenPending) { S.teenPending = null; S.teenDrawn = true; hideTeenDraw(); }
     S.sleeping = false; S.sick = false; S.cold = false; S.sickKind = ""; S.sickSince = 0;
@@ -5346,6 +5358,36 @@
       lastStage = st;
     }
     if (st === "adult" && !S.form && !S.teenPending) S.form = adultForm();
+  }
+  /* 隱藏指令 levelup（v91）：還剩 N 天＝N 分鐘後進下一階段。到期只
+     補到目標階段的成長門檻＋stageFloor 保底，不動年齡與壽命；期間
+     已自然進化到目標、或已化成天使，就直接取消、不超進。蛋→小寶寶
+     直接孵化（不走點蛋動畫）；少年抽牌／成年慶祝照常由
+     checkEvolution 處理。到期時刻是真實時間，speedup 不影響它。 */
+  function checkLevelUp() {
+    if (!S.levelUpAt || !S.levelUpTo) return false;
+    if (Date.now() < S.levelUpAt) return false;
+    var target = S.levelUpTo;
+    S.levelUpAt = 0; S.levelUpTo = 0;
+    if (S.dead) { save(); return false; }
+    var st = stage();
+    var rank = st === "adult" ? 3 : st === "teen" ? 2 : st === "baby" ? 1 : 0;
+    if (rank >= target) { save(); return false; }
+    if (target === 1) { // 蛋→小寶寶
+      S.hatched = true; S.bornAt = Date.now(); S.lastSeen = Date.now();
+      S.lifeDeadline = S.bornAt + LIFE_MS; // 一生最多 15 天，孵化起算
+      lastStage = "baby"; setTransient("happy", 2400);
+      $("eggWrap").classList.remove("hatching");
+      fx("star", 12); fx("heart", 8); animatePet("act-bounce");
+      beep(1046, 0.12); setTimeout(function () { beep(1568, 0.16); }, 130);
+      say(S.name + " 孵出來了！餵牠、陪牠玩、帶牠運動，點牠或滑動撫摸就能摸摸，照顧得好會進化喔。");
+    } else {
+      S.growth = Math.max(S.growth, target === 2 ? 60 : 180);
+      S.stageFloor = Math.max(S.stageFloor || 1, target);
+      checkEvolution();
+    }
+    render(); save();
+    return true;
   }
 
   /* ---------- 關燈星空（canvas）：真實銀河模型 ----------
@@ -9740,26 +9782,35 @@
     if (line) $("classPetLine").textContent = line;
     if (anim) gamePetAnim($("classPetImg"), anim);
   }
-  /* 隱藏指令（v85）：重要記事文字剛好是 finalAngel（或 AngelCountdown）
-     ＋一個日期，按完成就立刻化成天使，「還剩 N 天」變成天使還能陪
-     N 分鐘，執行後指令記事清掉、不留痕跡（執行點在記事編輯的完成）。
-     指令本身永遠不進對話框、不上記事卡；只有編輯列裡看得到，
-     方便還沒執行時改日期或刪除。 */
+  /* 隱藏指令（v85 finalAngel、v86 speedup、v91 levelup）：重要記事
+     文字剛好是指令字＋一個日期，按完成就執行，指令記事當下清除、
+     不留痕跡（執行點在記事編輯的完成）。所有指令型記事在一般狀態
+     一律不讀：不上記事卡、不進對話框、不進閒置提醒；編輯列裡也
+     不會再看到——要改設定就重新下一筆指令。舊存檔殘留的指令列
+     載入時清掉（見 sanitizeClassroom）。
+     finalAngel（或 AngelCountdown）：立刻化成天使，「還剩 N 天」
+     ＝天使還能陪 N 分鐘。
+     speedup：「還剩 N 天」＝N 倍速（上限 100），倍率快照進
+     S.speedRate，終身有效到星塵散去才清空；重新下 speedup 換
+     倍率，下今天（或過去）的日期恢復正常流速。
+     levelup：「還剩 N 天」＝N 分鐘後進下一階段（蛋→小寶寶→少年
+     →成年），到期只補成長門檻、不動年齡與壽命（見 checkLevelUp）。 */
   function isFinalAngelText(text) {
     var t = (text || "").trim().toLowerCase();
     return t === "finalangel" || t === "angelcountdown";
   }
-  /* 隱藏指令 speedup（v86）：重要記事文字剛好是 speedup＋日期，
-     「還剩 N 天」＝N 倍速（上限 100），按完成當下快照倍率，終身
-     有效到星塵散去才清空（執行點在記事編輯的完成）。跟 finalAngel
-     一樣不上記事卡、不進一般對話；只有編輯列看得到，改日期換
-     倍率、刪掉恢復正常。 */
   function isSpeedupText(text) {
     return (text || "").trim().toLowerCase() === "speedup";
   }
+  function isLevelupText(text) {
+    return (text || "").trim().toLowerCase() === "levelup";
+  }
+  function isCommandText(text) {
+    return isFinalAngelText(text) || isSpeedupText(text) || isLevelupText(text);
+  }
   function visibleEvents() {
     return S.classroom.events.filter(function (e) {
-      return (e.text.trim() || e.date) && !isFinalAngelText(e.text) && !isSpeedupText(e.text);
+      return (e.text.trim() || e.date) && !isCommandText(e.text);
     });
   }
   function eventSpeechLine(e) {
@@ -10226,68 +10277,71 @@
       body.appendChild(listBox);
       renderEditRows();
     }, function () {
-      var kept = rows.filter(function (r) { return r.text.trim() || r.date; })
+      var rowsAll = rows.filter(function (r) { return r.text.trim() || r.date; })
         .map(function (r) {
           return { text: r.text.slice(0, 120), date: r.date || "", countdown: r.countdown };
         });
-      /* 隱藏指令 finalAngel（v85）：有日期就立刻執行——還剩 N 天
-         ＝天使還能陪 N 分鐘（今天/過去的日期＝0 分鐘，立刻等最後
-         一碰；上限 36 小時）。執行後指令記事全清掉、其他記事保留，
-         並直接回寵物畫面看牠化成天使。已經是天使也能再執行，
-         等於重新指定剩餘分鐘。蛋階段或沒日期不執行，只在百寶箱
-         對話框淡淡提醒缺什麼，不講出指令本身。 */
-      /* 隱藏指令 speedup（v86）：還剩 N 天＝N 倍速（上限 100、今天/過去
-         的日期＝1 倍正常）。倍率在按完成當下快照進 S.speedRate，之後
-         還剩天數逐日變少也不衰減——日期沒改就維持原倍率，改了日期
-         才換倍率，刪掉這筆（或拿掉日期）恢復正常。指令列留在編輯列
-         裡，日期正規化成「今天＋倍率天」，一眼看出目前倍率。蛋階段
-         也能先設定，孵化後生效；跟 finalAngel 同批儲存時先套倍率。 */
-      var prevRate = speedRate(), prevSpeed = null;
-      S.classroom.events.forEach(function (e) {
-        if (!prevSpeed && isSpeedupText(e.text)) prevSpeed = e;
+      /* 隱藏指令（v91）：所有指令型記事按完成當下就執行並清除，
+         不留在記事裡、不留痕跡；同型指令只取第一筆，其餘一併清掉。
+         缺日期的指令也清掉，只淡淡提醒缺什麼、不講出指令本身。
+         speedup：還剩 N 天＝N 倍速（上限 100、今天/過去＝1 倍正常），
+         倍率快照進 S.speedRate；levelup：還剩 N 天＝N 分鐘後進下一
+         階段（成年/天使沒有下一階段）；finalAngel：還剩 N 天＝天使
+         還能陪 N 分鐘（上限 36 小時，蛋階段不執行）。同批下指令時
+         先套倍率與待進化，finalAngel 最後執行並直接回寵物畫面。 */
+      var speedRow = null, levelRow = null, cmd = null;
+      var kept = rowsAll.filter(function (r) {
+        if (isSpeedupText(r.text)) { if (!speedRow) speedRow = r; return false; }
+        if (isLevelupText(r.text)) { if (!levelRow) levelRow = r; return false; }
+        if (isFinalAngelText(r.text)) { if (!cmd) cmd = r; return false; }
+        return true;
       });
-      var speedRow = null;
-      kept = kept.filter(function (r) {
-        if (!isSpeedupText(r.text)) return true;
-        if (speedRow) return false; // 重複的 speedup 只留第一筆
-        speedRow = r; return true;
-      });
-      var speedMsg = "";
-      if (speedRow && speedRow.date && eventDays(speedRow.date) !== null) {
-        if (!prevSpeed || prevSpeed.date !== speedRow.date)
+      S.classroom.events = kept.length ? kept : [{ text: "", date: "", countdown: true }];
+      var msgs = [];
+      function pushMsg(m) { if (msgs.indexOf(m) < 0) msgs.push(m); }
+      if (speedRow) {
+        if (speedRow.date && eventDays(speedRow.date) !== null) {
+          var prevRate = speedRate();
           S.speedRate = clamp(eventDays(speedRow.date), 1, 100);
-        var sd = new Date(); sd.setDate(sd.getDate() + S.speedRate);
-        speedRow.date = sd.getFullYear() + "-" + pad2(sd.getMonth() + 1) + "-" + pad2(sd.getDate());
-        if (S.speedRate !== prevRate)
-          speedMsg = S.speedRate > 1
-            ? "時間流速變成 " + S.speedRate + " 倍了。"
-            : "時間流速恢復正常了。";
-      } else {
-        S.speedRate = 1;
-        if (speedRow) speedMsg = "還差一個日期喔。";
-        else if (prevRate > 1) speedMsg = "時間流速恢復正常了。";
+          if (S.speedRate !== prevRate)
+            pushMsg(S.speedRate > 1
+              ? "時間流速變成 " + S.speedRate + " 倍了。"
+              : "時間流速恢復正常了。");
+        } else pushMsg("還差一個日期喔。");
       }
-      var cmd = null;
-      kept.forEach(function (r) {
-        if (!cmd && isFinalAngelText(r.text) && r.date && eventDays(r.date) !== null) cmd = r;
-      });
-      if (cmd && S.hatched) {
-        var rest = kept.filter(function (r) { return !isFinalAngelText(r.text); });
-        S.classroom.events = rest.length ? rest : [{ text: "", date: "", countdown: true }];
-        var mins = clamp(eventDays(cmd.date), 0, ANGEL_MS / 60000);
+      var levelImmediate = false;
+      if (levelRow) {
+        if (!levelRow.date || eventDays(levelRow.date) === null)
+          pushMsg("還差一個日期喔。");
+        else if (S.dead || stage() === "adult")
+          pushMsg("已經沒有下一個階段了。");
+        else {
+          var mins = Math.max(0, eventDays(levelRow.date));
+          var rank = !S.hatched ? 0 : stage() === "teen" ? 2 : 1;
+          S.levelUpTo = rank + 1;
+          S.levelUpAt = Date.now() + mins * 60000;
+          if (mins === 0) levelImmediate = true;
+          else pushMsg(mins + " 分鐘後，" + S.name + " 會進到下一個階段。");
+        }
+      }
+      if (cmd && cmd.date && eventDays(cmd.date) !== null && S.hatched) {
+        var angelMins = clamp(eventDays(cmd.date), 0, ANGEL_MS / 60000);
         eventLineIdx = 0;
         save();
         closeClassroom(); /* 回舞台，化成天使的那一刻要看得到 */
-        becomeAngel("final", Date.now(), Date.now() + mins * 60000);
+        becomeAngel("final", Date.now(), Date.now() + angelMins * 60000);
         return;
       }
-      S.classroom.events = kept.length ? kept : [{ text: "", date: "", countdown: true }];
+      if (cmd)
+        pushMsg(cmd.date && !S.hatched ? "蛋還沒孵化，先孵出來再說。" : "還差一個日期喔。");
       save(); renderEvents(); eventsPetPlay(); /* 卡片置中位置變了，寵立刻換到空白區 */
       eventLineIdx = 0; /* 記事改過了，主畫面從最近的倒數開始講 */
-      if (cmd) clsReact("normal", "蛋還沒孵化，先孵出來再說。", "gp-bounce");
-      else if (kept.some(function (r) { return isFinalAngelText(r.text); }))
-        clsReact("normal", "還差一個日期喔。", "gp-bounce");
-      else if (speedMsg) clsReact("normal", speedMsg, "gp-bounce");
+      if (levelImmediate) {
+        closeClassroom(); /* 回舞台，進化的那一刻要看得到 */
+        checkLevelUp();
+        return;
+      }
+      if (msgs.length) clsReact("normal", msgs.join(""), "gp-bounce");
       else clsReact("happy", nearestEventLine(), "gp-bounce");
     });
   });
@@ -13030,11 +13084,11 @@
     S.name = keepName; S.img = keepImg; S.custom = keepCustom; S.faces = keepFaces;
     S.nest = keepNest; S.nestView = keepNestView; S.sound = keepSound;
     S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom;
-    // speedup 指令到星塵/重孵就清空失效（v86）：指令列從重要記事
-    // 移除、不傳承給下一代，新一代從正常流速開始（speedRate 已由
-    // freshState 歸 1）
+    // 指令到星塵/重孵就清空失效（v86 speedup、v91 全部指令）：
+    // 指令列本來下後即清，這裡再掃一次保險、不傳承給下一代，
+    // 新一代從正常流速開始（speedRate／levelUp 已由 freshState 歸零）
     S.classroom.events = (S.classroom.events || []).filter(function (e) {
-      return !isSpeedupText(e.text);
+      return !isCommandText(e.text);
     });
     if (!S.classroom.events.length)
       S.classroom.events = [{ text: "", date: "", countdown: true }];
@@ -13794,6 +13848,7 @@
     if (awayMs > 60000) settle(awayMs, true);
     else checkDeadlines();
   }
+  checkLevelUp(); // levelup 到期（含離線期間到期、蛋直接孵化）在迎接台詞前先進化
   render();
   if (S.dead) {
     // 天使陪伴期：溫暖迎接；到期後只留「在星空中望著你⋯」（v89）
@@ -13869,6 +13924,7 @@
       // 視同離線：衰減結算封頂，壽命/生病時鐘照真實時間判定
       settle(gap, true);
       checkDeadlines();
+      checkLevelUp();
       recordDay();
       render();
       if (S.dead) {
@@ -13884,6 +13940,7 @@
       return;
     }
     settle(gap, false);
+    checkLevelUp(); // levelup 到期就進下一階段（自然進化先到就取消）
     recordDay(); // 開著跨午夜，今天也記上
     render();
     if (now - (S.lastSeen || 0) > 15000) save();
@@ -13901,6 +13958,7 @@
       hiddenAt = 0;
       settle(now - lastTick, true);
       checkDeadlines();
+      checkLevelUp();
       lastTick = now;
       recordDay();
       render();
