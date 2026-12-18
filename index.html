@@ -4439,7 +4439,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v84", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v85", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4557,8 +4557,10 @@
       sleeping: false, sick: false, sickSince: 0, cold: false, sickKind: "", sleepPatLog: [],
       dead: false, form: "", snackCount: 0, sound: true, generation: 1, theme: "classic", mode: "system",
       // 自然壽命：lifeDeadline 壽終時刻、angelSince 化成天使時刻、
-      // deathCause 死因（age 壽終／sick 生病）、immuneUntil 治療後免疫到期
-      lifeDeadline: 0, angelSince: 0, deathCause: "", immuneUntil: 0,
+      // angelUntil 天使陪伴到期時刻（0＝angelSince＋36 小時；隱藏指令
+      // finalAngel 會改成「還剩 N 天＝剩 N 分鐘」）、
+      // deathCause 死因（age 壽終／sick 生病／final 隱藏指令）、immuneUntil 治療後免疫到期
+      lifeDeadline: 0, angelSince: 0, angelUntil: 0, deathCause: "", immuneUntil: 0,
       unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
       stageFloor: 0, // 已達到的成長階段保底（v73，0＝未定，舊存檔遷移時照成長值補）；進化過不倒退
       // 二代寵（v68，隱藏機制）：species 目前的表情包身分
@@ -4782,10 +4784,10 @@
   // 壽終，給 3 天寬限好好陪牠（graceNote 只在第一次開啟時提醒一次）。
   // 已經是天使的舊寵，從更新起算 36 小時陪伴，不會一打開就散去。
   var graceNote = false;
-  ["lifeDeadline", "angelSince", "immuneUntil"].forEach(function (k) {
+  ["lifeDeadline", "angelSince", "angelUntil", "immuneUntil"].forEach(function (k) {
     if (typeof S[k] !== "number" || !isFinite(S[k]) || S[k] < 0) S[k] = 0;
   });
-  if (S.deathCause !== "age" && S.deathCause !== "sick") S.deathCause = "";
+  if (["age", "sick", "final"].indexOf(S.deathCause) < 0) S.deathCause = "";
   if (["cold", "old", "weak"].indexOf(S.sickKind) < 0) S.sickKind = S.cold ? "cold" : "";
   if (S.hatched && !S.dead && !S.lifeDeadline) {
     var lifeEndAt = (S.bornAt || Date.now()) + LIFE_MS;
@@ -5121,14 +5123,19 @@
   }
   // 非常駐訊息：6 秒後 idle 會再提醒一次，直到治療為止
   function saySick(prefix) { say(sickLine(prefix), false); }
+  // 天使陪伴到期時刻：一般是化成天使後 36 小時；隱藏指令 finalAngel
+  // 指定 angelUntil＝現在＋N 分鐘（還剩 N 天＝剩 N 分鐘），其餘判定共用。
+  function angelDeadline() {
+    return S.angelUntil || (S.angelSince ? S.angelSince + ANGEL_MS : 0);
+  }
   function angelReady() {
-    return !!(S.dead && S.angelSince && Date.now() - S.angelSince >= ANGEL_MS);
+    return !!(S.dead && angelDeadline() && Date.now() >= angelDeadline());
   }
   // 天使期對話：溫暖、感謝、陪伴，不悲觀、不勾不適回憶
   function angelLine() {
     if (angelReady())
       return S.name + " 在星光裡等你。準備好了，就最後一次摸摸牠，牠會化成星塵飛向星星，留下一顆蛋給你。";
-    var left = S.angelSince + ANGEL_MS - Date.now();
+    var left = angelDeadline() - Date.now();
     var lines = [
       S.name + " 化成小天使了，在星光裡陪著你。摸摸牠、跟牠說說話吧。",
       angelRemainLine(left),
@@ -5136,8 +5143,9 @@
     ];
     return lines[Math.floor(Math.random() * lines.length)];
   }
-  function becomeAngel(cause, atMs) {
+  function becomeAngel(cause, atMs, untilMs) {
     S.dead = true; S.deathCause = cause; S.angelSince = atMs;
+    S.angelUntil = untilMs || 0; // 一般天使 0＝36 小時；finalAngel 指定剩 N 分鐘
     if (S.teenPending) { S.teenPending = null; S.teenDrawn = true; hideTeenDraw(); }
     S.sleeping = false; S.sick = false; S.cold = false; S.sickKind = ""; S.sickSince = 0;
     S.poops = 0; S.poopDue = 0; S.poopQueue = 0; // 便便與蒼蠅一起清掉，天使乾乾淨淨
@@ -5147,14 +5155,18 @@
     if (typeof stopPlayClock === "function") stopPlayClock();
     beep(659, 0.16); setTimeout(function () { beep(880, 0.22); }, 200);
     fx("star", 12); fx("heart", 6);
-    var away = Date.now() - atMs > 10 * 60000;
+    readyAnnounced = angelReady(); // finalAngel 重新指定分鐘數時，到期提醒重新武裝
+    var away = cause !== "final" && Date.now() - atMs > 10 * 60000;
     if (angelReady()) {
-      readyAnnounced = true;
       say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了，現在在星光裡等你。準備好了，就最後一次摸摸牠，牠會化成星塵飛向星星，留下一顆蛋給你。", true);
+    } else if (cause === "final") {
+      // 隱藏指令的執行確認：分鐘數是輸入者自己定的，照實講方便測試
+      var mins = Math.max(1, Math.round((angelDeadline() - Date.now()) / 60000));
+      say(S.name + " 化成小天使了。謝謝你一直陪著牠，還能陪你 " + mins + " 分鐘，摸摸牠、跟牠說說話吧。", true);
     } else if (cause === "age") {
-      say((away ? "你不在的時候，" : "") + S.name + " 陪你走過了好多好日子，化成小天使了。" + angelStayText(atMs + ANGEL_MS - Date.now()), true);
+      say((away ? "你不在的時候，" : "") + S.name + " 陪你走過了好多好日子，化成小天使了。" + angelStayText(angelDeadline() - Date.now()), true);
     } else {
-      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了。牠說謝謝你一直陪著牠，" + angelStayText(atMs + ANGEL_MS - Date.now()), true);
+      say((away ? "你不在的時候，" : "") + S.name + " 化成小天使了。牠說謝謝你一直陪著牠，" + angelStayText(angelDeadline() - Date.now()), true);
     }
     render(); save();
   }
@@ -6369,6 +6381,7 @@
      全部只換台詞與特效，不動玩法數值、不懲罰缺席，
      驚喜是隱藏發現，不加刻意按鈕（比照陪睡安撫）。 */
   var lastRareLine = -1, lastPrefAt = 0, memPending = "", hiddenAt = 0;
+  var lastEventLineAt = 0, eventLineIdx = 0, eventIdleWait = 0; // 重要記事提醒（v85）
   function isMilestone(n) { return n === 10 || n === 50 || (n > 0 && n % 100 === 0); } // 10／50／100／200…
   // 計一次互動，回傳這是第幾次、是不是第一次、是不是里程碑
   function memCount(key) {
@@ -6513,6 +6526,15 @@
       return say(pending, false, true);
     }
     if (showAnniversary()) return;
+    // 重要記事（v85）：一般狀態偶爾主動提醒記事與倒數（不含隱藏指令
+    // finalAngel，判定在 eventIdleLine）；急需照顧的狀態已在上方先講，
+    // 這裡只在沒事的時候插話。冷卻與頻率見 eventIdleLine。
+    var evLine = eventIdleLine();
+    if (evLine) {
+      idleMood = "happy"; idleMoodUntil = Date.now() + 6200;
+      render();
+      return say(evLine, false, true);
+    }
     // 老年日常：步調慢一點，溫暖平常
     if (ageDays() >= 11 && Math.random() < 0.35) {
       var oldLines = [
@@ -9523,17 +9545,68 @@
     if (line) $("classPetLine").textContent = line;
     if (anim) gamePetAnim($("classPetImg"), anim);
   }
-  function nearestEventLine() {
-    var best = null;
-    S.classroom.events.forEach(function (e) {
-      if (!e.text.trim() || !e.date || !e.countdown) return;
-      var d = eventDays(e.date);
-      if (d >= 0 && (!best || d < best.days)) best = { text: e.text.trim(), days: d };
+  /* 隱藏指令（v85）：重要記事文字剛好是 finalAngel（或 AngelCountdown）
+     ＋一個日期，按完成就立刻化成天使，「還剩 N 天」變成天使還能陪
+     N 分鐘，執行後指令記事清掉、不留痕跡（執行點在記事編輯的完成）。
+     指令本身永遠不進對話框、不上記事卡；只有編輯列裡看得到，
+     方便還沒執行時改日期或刪除。 */
+  function isFinalAngelText(text) {
+    var t = (text || "").trim().toLowerCase();
+    return t === "finalangel" || t === "angelcountdown";
+  }
+  function visibleEvents() {
+    return S.classroom.events.filter(function (e) {
+      return (e.text.trim() || e.date) && !isFinalAngelText(e.text);
     });
-    if (!best) return "歡迎來到百寶箱！開箱愉快~~~";
-    return best.days === 0
-      ? "就是今天！" + best.text + "！"
-      : best.text + "，還剩 " + best.days + " 天！";
+  }
+  function eventSpeechLine(e) {
+    var label = e.text.trim() || "重要記事";
+    var days = e.date ? eventDays(e.date) : null;
+    if (days !== null && e.countdown) {
+      if (days > 0) return label + "，還剩 " + days + " 天！";
+      if (days === 0) return "就是今天！" + label + "！";
+      return label + "，已經過 " + (-days) + " 天了。";
+    }
+    if (days !== null) { // 倒數未啟用：只講日期，不算天數，尊重開關
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.date);
+      if (m) return label + "，日期是 " + m[1] + "/" + m[2] + "/" + m[3] + "。";
+    }
+    return "記得喔：" + label + (/[。！？!?]$/.test(label) ? "" : "。");
+  }
+  /* 講記事的優先序：未來的倒數（近的先）→ 沒倒數的記事 → 已過去的（近的先） */
+  function eventSpeechList() {
+    function rank(e) {
+      var d = e.date && e.countdown ? eventDays(e.date) : null;
+      return d === null ? 1 : d >= 0 ? 0 : 2;
+    }
+    return visibleEvents().slice().sort(function (a, b) {
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra === 1) return 0;
+      var da = eventDays(a.date), db = eventDays(b.date);
+      return ra === 0 ? da - db : db - da;
+    });
+  }
+  /* 一般狀態的記事提醒：冷卻 45 秒、約四成機率插話，連續 6 次閒置
+     沒提就必提一次；多筆記事輪流講（最近的倒數排第一）。
+     百寶箱開著時不消耗提醒——主畫面對話框被蓋住，講了也看不到。 */
+  function eventIdleLine() {
+    if (typeof clsState !== "undefined" && clsState.open) return "";
+    var list = eventSpeechList();
+    if (!list.length) return "";
+    var now = Date.now();
+    if (now - lastEventLineAt < 45000) return "";
+    eventIdleWait++;
+    if (eventIdleWait < 6 && Math.random() >= 0.4) return "";
+    eventIdleWait = 0; lastEventLineAt = now;
+    var e = list[eventLineIdx % list.length];
+    eventLineIdx++;
+    return eventSpeechLine(e);
+  }
+  function nearestEventLine() {
+    var list = eventSpeechList();
+    if (!list.length) return "歡迎來到百寶箱！開箱愉快~~~";
+    return eventSpeechLine(list[0]);
   }
   function openClassroom() {
     closeSheets();
@@ -9718,7 +9791,7 @@
   function renderEvents() {
     var box = $("eventsList");
     box.innerHTML = "";
-    var evs = S.classroom.events.filter(function (e) { return e.text.trim() || e.date; });
+    var evs = visibleEvents(); // 隱藏指令 finalAngel 不上記事卡
     if (!evs.length) {
       var empty = document.createElement("div");
       empty.className = "event-empty";
@@ -9954,9 +10027,33 @@
         .map(function (r) {
           return { text: r.text.slice(0, 120), date: r.date || "", countdown: r.countdown };
         });
+      /* 隱藏指令 finalAngel（v85）：有日期就立刻執行——還剩 N 天
+         ＝天使還能陪 N 分鐘（今天/過去的日期＝0 分鐘，立刻等最後
+         一碰；上限 36 小時）。執行後指令記事全清掉、其他記事保留，
+         並直接回寵物畫面看牠化成天使。已經是天使也能再執行，
+         等於重新指定剩餘分鐘。蛋階段或沒日期不執行，只在百寶箱
+         對話框淡淡提醒缺什麼，不講出指令本身。 */
+      var cmd = null;
+      kept.forEach(function (r) {
+        if (!cmd && isFinalAngelText(r.text) && r.date && eventDays(r.date) !== null) cmd = r;
+      });
+      if (cmd && S.hatched) {
+        var rest = kept.filter(function (r) { return !isFinalAngelText(r.text); });
+        S.classroom.events = rest.length ? rest : [{ text: "", date: "", countdown: true }];
+        var mins = clamp(eventDays(cmd.date), 0, ANGEL_MS / 60000);
+        eventLineIdx = 0;
+        save();
+        closeClassroom(); /* 回舞台，化成天使的那一刻要看得到 */
+        becomeAngel("final", Date.now(), Date.now() + mins * 60000);
+        return;
+      }
       S.classroom.events = kept.length ? kept : [{ text: "", date: "", countdown: true }];
       save(); renderEvents(); eventsPetPlay(); /* 卡片置中位置變了，寵立刻換到空白區 */
-      clsReact("happy", nearestEventLine(), "gp-bounce");
+      eventLineIdx = 0; /* 記事改過了，主畫面從最近的倒數開始講 */
+      if (cmd) clsReact("normal", "蛋還沒孵化，先孵出來再說。", "gp-bounce");
+      else if (kept.some(function (r) { return isFinalAngelText(r.text); }))
+        clsReact("normal", "還差一個日期喔。", "gp-bounce");
+      else clsReact("happy", nearestEventLine(), "gp-bounce");
     });
   });
 
