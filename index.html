@@ -815,7 +815,7 @@
   #petImg.angel {
     max-height: 90%; max-width: 92%; --stage-sx: 1; --stage-sy: 1;
     animation: angelfloat 3.6s ease-in-out infinite;
-    /* v89 到期等最後一碰：透明度逐漸降到 70%，render 每 5 秒給新目標值，
+    /* v90 到期等最後一碰：透明度逐漸降到 50%，render 每 5 秒給新目標值，
        這條 transition 把步進抹成連續淡出 */
     transition: max-height .8s ease, filter .5s ease, opacity 5.2s linear;
     filter: drop-shadow(0 0 26px rgba(255,217,102,.55)) drop-shadow(0 14px 22px rgba(20,4,55,.4));
@@ -830,7 +830,7 @@
     position: absolute; z-index: 0; display: none; pointer-events: none;
     transform: translate(-50%, -50%);
     animation: angelfloatc 3.6s ease-in-out infinite;
-    transition: opacity 5.2s linear; /* 跟寵圖一起淡到 70%（v89） */
+    transition: opacity 5.2s linear; /* 跟寵圖一起淡到 50%（v90） */
     filter: drop-shadow(0 6px 16px rgba(255,217,102,.35)) drop-shadow(0 10px 18px rgba(20,4,55,.35));
   }
   .angel-wings svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -4447,7 +4447,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v89", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v90", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -6054,11 +6054,11 @@
       + (st === "adult" && S.form === "star" && !S.sick && !S.dead ? " form-star" : "")
       + (st === "adult" && S.form === "lazy" && !S.sick && !S.dead ? " form-lazy" : "");
     // 天使透明度：陪伴期系統疊加版 .82、專屬/預設天使圖 .95；
-    // 到期等最後一碰（v89）從陪伴期透明度用 60 秒逐漸降到 .70 後停住，
-    // 依到期時刻計算，離線已到期很久才回來直接是 .70，不重播淡出。
+    // 到期等最後一碰（v90）從陪伴期透明度用 60 秒逐漸降到 .50 後停住，
+    // 依到期時刻計算，離線已到期很久才回來直接是 .50，不重播淡出。
     var angelBase = customAngel || defFace ? .95 : .82, angelOpacity = angelBase;
     if (S.dead && angelReady())
-      angelOpacity = angelBase - (angelBase - .70) *
+      angelOpacity = angelBase - (angelBase - .50) *
         Math.min(1, (Date.now() - angelDeadline()) / 60000);
     img.style.opacity = S.dead ? angelOpacity.toFixed(3) : "1";
     img.style.transform = ""; // 天使上飄由 .angel 動畫負責，inline transform 會被動畫蓋掉
@@ -7124,11 +7124,13 @@
     render(); saveSoon();
   }
 
-  /* ---------- 最後一碰：星塵飛散（v88 華麗版） ----------
-     天使滿 36 小時後，摸牠的那一下就是最後一碰：先一圈光暈綻放，
-     星塵從腳邊往上逐層化開、向外飛散，帶旋渦與上升氣流捲向星空，
-     高速粒子拖出流光，約 4.6 秒散盡後留下蛋（下一代），名字、
-     圖片、表情包、窩、主題、百寶箱與記憶都傳承保留。
+  /* ---------- 最後一碰：星塵螺旋飛散（v90） ----------
+     天使滿 36 小時後，摸牠的那一下就是最後一碰：星塵先沿三條
+     旋臂繞著身體螺旋擴散（內快外慢、半徑加速張開），核心亮粒
+     先一步爆散，隨後整團帶著切線慣性往外飛散、被上升氣流捲向
+     星空，高速粒子拖出流光，約 4.6 秒散盡後留下蛋（下一代），
+     名字、圖片、表情包、窩、主題、百寶箱與記憶都傳承保留。
+     只演星塵本身，不疊星星/愛心圖形特效。
      reduced-motion 改少量柔和短淡出。 */
   function stardustRgb(hex) {
     var n = parseInt(hex.slice(1), 16);
@@ -7174,42 +7176,66 @@
     var rx = pw * 0.44, ry = ph * 0.48;
     var parts = [], i;
     function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-    function spawn(radMin, radMax, speedMin, speedMax, delay, lifeMin, lifeMax, big, angIn) {
-      var ang = angIn == null ? Math.random() * Math.PI * 2 : angIn;
-      var rad = radMin + Math.sqrt(Math.random()) * (radMax - radMin);
-      var x = cx + Math.cos(ang) * rx * rad;
-      var y = cy + Math.sin(ang) * ry * rad;
-      var speed = speedMin + Math.random() * (speedMax - speedMin);
-      var swirl = 16 + Math.random() * 44; // 切線分量：整體同向旋捲
+    function partR(big) {
       var tier = Math.random();
+      return big ? 2.6 + Math.random() * 3.4 :
+        tier < 0.68 ? 0.7 + Math.random() * 1.1 :
+        tier < 0.94 ? 1.9 + Math.random() * 1.7 : 3.8 + Math.random() * 3;
+    }
+    /* 螺旋粒子（v90）：先沿三條旋臂繞著中心擴散——內圈轉得快、
+       外圈拖在後面，整體像銀河一樣旋開；螺旋期滿才轉成自由飛散，
+       帶著切線慣性往外爆開、再被上升氣流捲向星空。
+       位置在螺旋期用極座標（ang/rad，橢圓縮放貼合身體）即時算，
+       飛散瞬間把切線＋徑向速度換算成 vx/vy 交給自由物理。 */
+    function spawnSpiral(rad0, delay, spiralDur, burstMin, burstMax, big) {
+      var arm = Math.floor(Math.random() * 3);
+      // 七成粒子落在旋臂上（角度隨半徑往後拖＝尾隨旋臂），三成均勻填滿身體
+      var ang0 = Math.random() < 0.72
+        ? arm * (Math.PI * 2 / 3) - rad0 * 2.25 + (Math.random() * 2 - 1) * (0.1 + rad0 * 0.16)
+        : Math.random() * Math.PI * 2;
       parts.push({
-        x: x, y: y,
-        vx: Math.cos(ang) * speed - Math.sin(ang) * swirl,
-        vy: Math.sin(ang) * speed * 0.72 + Math.cos(ang) * swirl * 0.4 -
-            (36 + Math.random() * 76), // 上升氣流
-        r: big ? 2.6 + Math.random() * 3.4 :
-           tier < 0.68 ? 0.7 + Math.random() * 1.1 :
-           tier < 0.94 ? 1.9 + Math.random() * 1.7 : 3.8 + Math.random() * 3,
+        spiral: true, scattered: false,
+        ang: ang0, rad: rad0,
+        omega: (2.05 + Math.random() * 0.7) * (1.18 - rad0 * 0.38),
+        grow: 0.34 + Math.random() * 0.28 + rad0 * 0.06,
+        spiralDur: spiralDur,
+        burst: burstMin + Math.random() * (burstMax - burstMin),
+        x: cx + Math.cos(ang0) * rx * rad0,
+        y: cy + Math.sin(ang0) * ry * rad0,
+        vx: 0, vy: 0,
+        r: partR(big),
         phase: Math.random() * Math.PI * 2,
         delay: delay,
-        life: lifeMin + Math.random() * (lifeMax - lifeMin),
+        life: spiralDur + 1.9 + Math.random() * 1.05,
         color: pick(colors)
       });
     }
     if (reduced) {
-      for (i = 0; i < 40; i++)
-        spawn(0, 1, 6, 34, Math.random() * 0.3, 0.9, 1.35, false);
-    } else {
-      // 主體：從腳邊往上逐層化開（delay 依出生高度），邊緣粒子飛得更遠
-      for (i = 0; i < 430; i++) {
-        var ang0 = Math.random() * Math.PI * 2, rad0 = Math.sqrt(Math.random());
-        var frac = (Math.sin(ang0) * rad0 + 1) / 2; // 0＝頭頂、1＝腳邊
-        spawn(rad0, rad0, 18 + rad0 * 30, 52 + rad0 * 72,
-              (1 - frac) * 0.95 + Math.random() * 0.3, 2, 3.7, false, ang0);
+      for (i = 0; i < 40; i++) {
+        var angR = Math.random() * Math.PI * 2, radR = Math.sqrt(Math.random());
+        var spdR = 6 + Math.random() * 28;
+        parts.push({
+          spiral: false, scattered: true,
+          x: cx + Math.cos(angR) * rx * radR,
+          y: cy + Math.sin(angR) * ry * radR,
+          vx: Math.cos(angR) * spdR, vy: Math.sin(angR) * spdR * 0.72 - 24,
+          r: partR(false), phase: Math.random() * Math.PI * 2,
+          delay: Math.random() * 0.3, life: 0.9 + Math.random() * 0.45,
+          color: pick(colors)
+        });
       }
-      // 第二波：中心光環爆散，較大較亮、飛得最快
+    } else {
+      // 主體：由內而外依序化開（delay 依半徑），先螺旋擴散約 1.4–1.9 秒，
+      // 外圍粒子爆散速度更快，飛散後拖出流光
+      for (i = 0; i < 460; i++) {
+        var rad0 = Math.sqrt(Math.random());
+        spawnSpiral(rad0, rad0 * 0.45 + Math.random() * 0.25,
+          1.4 + Math.random() * 0.5, 78 + rad0 * 74, 138 + rad0 * 96, false);
+      }
+      // 核心亮粒：較大較亮、螺旋期較短，先一步從中心爆散成飛散高潮
       for (i = 0; i < 72; i++)
-        spawn(0.08, 0.34, 118, 212, 0.5 + Math.random() * 0.28, 1.6, 2.6, true);
+        spawnSpiral(0.05 + Math.random() * 0.27, 0.15 + Math.random() * 0.28,
+          1.08 + Math.random() * 0.34, 186, 302, true);
     }
     var bloomRgb = stardustRgb(colors[4]); // 金色光暈
     var t0 = performance.now(), last = t0;
@@ -7218,18 +7244,20 @@
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
-      // 開場光暈綻放：由身體中心擴散、漸隱
-      if (!reduced && t < 1.5) {
-        var bk = t / 1.5, br = pw * (0.32 + 0.85 * (1 - Math.pow(1 - bk, 3)));
-        var ba = 0.34 * Math.sin(Math.min(1, bk * 1.15) * Math.PI);
-        var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, br);
+      // 螺旋中心隨演出緩緩上飄，整團星塵往星空去
+      var cyNow = cy - 30 * Math.min(1, t / 2.6);
+      // 開場光暈：跟著螺旋一起擴散、漸隱
+      if (!reduced && t < 1.9) {
+        var bk = t / 1.9, br = pw * (0.3 + 1.08 * (1 - Math.pow(1 - bk, 3)));
+        var ba = 0.3 * Math.sin(Math.min(1, bk * 1.12) * Math.PI);
+        var bg = ctx.createRadialGradient(cx, cyNow, 0, cx, cyNow, br);
         bg.addColorStop(0, "rgba(255,255,255," + ba + ")");
         bg.addColorStop(0.45, "rgba(" + bloomRgb[0] + "," + bloomRgb[1] + "," +
                                bloomRgb[2] + "," + ba * 0.55 + ")");
         bg.addColorStop(1, "rgba(" + bloomRgb[0] + "," + bloomRgb[1] + "," +
                             bloomRgb[2] + ",0)");
         ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(cx, cy, br, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cyNow, br, 0, Math.PI * 2); ctx.fill();
       }
       var alive = false;
       parts.forEach(function (p) {
@@ -7238,20 +7266,45 @@
         if (lt > p.life) return;
         alive = true;
         var k = lt / p.life;
-        // 上升氣流隨時間增強，星塵先飛散、再被捲向星空
-        p.vy -= (24 + 66 * k) * dt;
-        p.vx += Math.sin(t * 2.3 + p.phase) * 16 * dt;
-        p.vx *= 1 - 0.32 * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        if (p.spiral && !p.scattered) {
+          var sk = Math.min(1, lt / p.spiralDur);
+          // 角速度隨半徑變大而放慢（內快外慢，旋臂越捲越開）；
+          // 半徑先緩後急擴張，螺旋末段明顯加速往外甩
+          var angRate = p.omega / (0.55 + p.rad);
+          var radRate = p.grow * (0.32 + 1.65 * sk * sk);
+          p.ang += angRate * dt;
+          p.rad += radRate * dt;
+          p.x = cx + Math.cos(p.ang) * rx * p.rad;
+          p.y = cyNow + Math.sin(p.ang) * ry * p.rad;
+          // 切線＋徑向合成速度，供流光拖尾與飛散換算
+          p.vx = -Math.sin(p.ang) * rx * p.rad * angRate +
+                 Math.cos(p.ang) * rx * radRate;
+          p.vy = Math.cos(p.ang) * ry * p.rad * angRate +
+                 Math.sin(p.ang) * ry * radRate;
+          if (lt >= p.spiralDur) {
+            // 螺旋期滿：保留部分切線慣性，疊加徑向爆散＋上升，轉自由飛散
+            p.scattered = true;
+            p.vx = p.vx * 0.52 + Math.cos(p.ang) * p.burst;
+            p.vy = p.vy * 0.52 + Math.sin(p.ang) * p.burst * 0.78 -
+                   (52 + Math.random() * 82);
+          }
+        } else {
+          // 飛散：上升氣流隨時間增強，星塵被捲向星空
+          p.vy -= (30 + 84 * k) * dt;
+          p.vx += Math.sin(t * 2.3 + p.phase) * 16 * dt;
+          p.vx *= 1 - 0.3 * dt;
+          p.vy *= 1 - 0.1 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+        }
         var fade = Math.min(1, lt / 0.16) *
-                   (k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45);
+                   (k < 0.62 ? 1 : 1 - (k - 0.62) / 0.38);
         var alpha = fade * (0.72 + 0.28 * Math.sin(t * 7 + p.phase * 3));
         if (alpha <= 0.01) return;
         var sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-        // 高速粒子拖出流光尾
-        if (sp > 108) {
-          ctx.globalAlpha = alpha * 0.5;
+        // 高速粒子拖出流光尾（螺旋期沿切線、飛散期沿飛行方向）
+        if (sp > 104) {
+          ctx.globalAlpha = alpha * 0.46;
           ctx.strokeStyle = p.color;
           ctx.lineWidth = Math.max(0.7, p.r * 0.75);
           ctx.lineCap = "round";
@@ -7289,7 +7342,6 @@
     setTimeout(function () { beep(880, 0.2); }, 260);
     setTimeout(function () { beep(1175, 0.28); }, 540);
     setTimeout(function () { beep(1568, 0.36); }, 880);
-    fx("star", 14); fx("heart", 6);
     $("screen").classList.add("scattering");
     stardustBurst(reduced);
     setTimeout(finishScatter, reduced ? 1500 : 4600);
@@ -13807,7 +13859,7 @@
     var gap = now - lastTick;
     lastTick = now;
     if (S.dead && angelReady() && !readyAnnounced) {
-      // 天使到期當下換成「在星空中望著你⋯」，透明度開始往 70% 淡（v89）
+      // 天使到期當下換成「在星空中望著你⋯」，透明度開始往 50% 淡（v90）
       readyAnnounced = true;
       fx("star", 8);
       say(angelLine(), true);
