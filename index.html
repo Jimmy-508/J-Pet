@@ -1150,7 +1150,6 @@
   .btn.ghost { background: rgba(255,255,255,.10); }
   .btn.danger { background: linear-gradient(180deg, #fb7185, #e11d48); }
   .sheet .note { font-size: 11.5px; color: var(--ink-muted); line-height: 1.55; margin: 10px 2px 0; text-wrap: pretty; }
-  #faceUsage, #versionInfo { text-align: justify; text-justify: inter-character; }
   .sheet .stack { display: flex; flex-direction: column; gap: 9px; }
   .sheet .stack .btn { width: 100%; min-height: 46px; }
 
@@ -4438,7 +4437,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v82", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v83", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
