@@ -1,4 +1,4 @@
-/* 電子Muse寵（GitHub Pages 版）預設青少年表情包：藍翔／蘭妮／藍諾各 11 張。
+/* 電子寵（GitHub Pages 版）預設青少年表情包：藍翔／蘭妮／藍諾各 11 張。
    v76 起從 index.html 拆出，避免單檔超過 GitHub 推送大小上限；
    index.html 主程式啟動時用這張對照表把 assets 路徑換成 data URI。
    Muse 版不讀這個檔，直接讀 assets/。新增預設包時把圖加進這裡，
