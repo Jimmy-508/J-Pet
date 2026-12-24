@@ -4441,13 +4441,13 @@
   </div>
 </main>
 
-<!-- GitHub 版：藍翔／蘭妮／藍諾表情包 data URI（見主程式 PET_FACE_DATA 說明） -->
+<!-- GitHub 版：藍翔／蘭妮／藍諾／Nova 表情包 data URI（見主程式 PET_FACE_DATA 說明） -->
 <script src="packs.js"></script>
 <script>
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v91", APP_UPDATED = "2026-12-18"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v92", APP_UPDATED = "2026-12-24"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -4465,14 +4465,22 @@
   var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
   /* ---------- 二代少年鎖定（v74，v77 改鎖到成年）----------
-     第二代以後轉少年抽牌定案：抽中預設寵（Jolly／藍翔／蘭妮／藍諾），
+     第二代以後轉少年抽牌定案：抽中預設寵（Jolly／藍翔／蘭妮／藍諾／Nova），
      少年期間不可上傳自訂圖／表情包換成玩家寵，也不能刪圖或換回
      別的預設包；成年後解鎖，開放自訂上傳（之前上傳的圖都保留，
      成年後可整包換回）。沒長到成年就化成天使的，鎖定到這一世結束。
      抽中玩家寵則照常可自訂。
      teenSpecies 記抽牌定案、定案後永不覆寫，鎖定只看它＋階段——
      抽中玩家寵的人自願換回預設電子寵只是暫時顯示，不會被誤鎖。 */
-  var PRESET_SPECIES = ["jolly", "lanxiang", "lanni", "lannuo"];
+  var PRESET_SPECIES = ["jolly", "lanxiang", "lanni", "lannuo", "nova"];
+  /* 隱藏指令 setX（v92）：重要記事輸入 setNova／setXiang／setLanny／
+     setRhino＋日期，「還剩 N 天」＝N 分鐘後把目前的寵換成該預設寵
+     （今天/過去＝立刻換）。Jolly 不做指令，預設寵太容易。指令判定
+     在百寶箱段（isCommandText），對照表放這裡是因為存檔消毒清
+     指令列時就要用到，必須比消毒先定義。 */
+  var SET_PET_COMMANDS = {
+    setnova: "nova", setxiang: "lanxiang", setlanny: "lanni", setrhino: "lannuo"
+  };
   function presetDrawnSpecies() {
     if (!S || S.generation < 2 || !S.teenDrawn) return "";
     return PRESET_SPECIES.indexOf(S.teenSpecies) >= 0 ? S.teenSpecies : "";
@@ -4489,21 +4497,27 @@
     return !!presetDrawnSpecies() && stage() === "adult" &&
       PRESET_SPECIES.indexOf(S.species) >= 0;
   }
-  /* 「換回預設電子寵」回到抽中那隻（v78）：藍氏維持藍氏、Jolly 維持
-     Jolly，不全變 Jolly；抽中玩家寵或第一代的，預設電子寵就是 Jolly。 */
+  /* 「換回預設電子寵」回到抽中那隻（v78）：藍氏維持藍氏、Nova 維持
+     Nova、Jolly 維持 Jolly，不全變 Jolly；抽中玩家寵或第一代的，
+     預設電子寵就是 Jolly（第一代用 set 指令換的預設寵不算抽中）。 */
   function defaultPresetSpecies() { return presetDrawnSpecies() || "jolly"; }
   /* 目前用預設包、之前上傳的圖還留著：可整包換回自己的寵（不刪圖）。
-     少年鎖定期間由 presetLockedSpecies 先擋下，不會走到這裡。 */
+     少年鎖定期間由 presetLockedSpecies 先擋下，不會走到這裡。
+     第一代用 set 指令換成預設寵的也一樣，上傳圖不被清掉。 */
   function canRestoreCustomPet() {
-    return S.generation >= 2 && S.teenDrawn &&
-      PRESET_SPECIES.indexOf(S.species) >= 0 && hasCustomPet();
+    return PRESET_SPECIES.indexOf(S.species) >= 0 && hasCustomPet() &&
+      (S.generation < 2 || S.teenDrawn);
   }
   function presetLockMessage() {
     var key = presetLockedSpecies();
     var name = key === "lanxiang" ? "藍翔" : key === "lanni" ? "蘭妮" :
-      key === "lannuo" ? "藍諾" : "Jolly";
+      key === "lannuo" ? "藍諾" : key === "nova" ? "Nova" : "Jolly";
     var stored = (S.custom && S.img) || Object.keys(S.faces || {}).length;
-    return "少年抽中了" + name + "，少年期間就陪牠這樣長大吧。表情包先鎖定，成年後就能換自己的電子寵" +
+    // 小寶寶就定案的是 set 指令換的（v92），文案不講抽牌、只講陪牠長大
+    var head = stage() === "baby"
+      ? name + " 還小，先陪牠這樣長大吧。"
+      : "少年抽中了" + name + "，少年期間就陪牠這樣長大吧。";
+    return head + "表情包先鎖定，成年後就能換自己的電子寵" +
       (stored ? "；你上傳的圖都還留著，不會消失。" : "。");
   }
 
@@ -4573,10 +4587,11 @@
       lifeDeadline: 0, angelSince: 0, angelUntil: 0, deathCause: "", immuneUntil: 0,
       speedRate: 1, // 隱藏指令 speedup 的流速倍率（v86，1＝正常、上限 100；星塵/重孵時清空失效）
       levelUpAt: 0, levelUpTo: 0, // 隱藏指令 levelup（v91）：到期時刻與目標階段（1 小寶寶／2 少年／3 成年）；指令記事下後即清，只留這兩個隱藏欄位
+      setPetAt: 0, setPetSpecies: "", // 隱藏指令 setNova 等（v92）：到期時刻與目標預設寵；指令記事下後即清，只留這兩個隱藏欄位，星塵/重孵清空
       unlockedRank: 1, // 陪玩解鎖進度（1 小寶寶／2 少年／3 成年），跨世代繼承、重啟不重新解鎖
       stageFloor: 0, // 已達到的成長階段保底（v73，0＝未定，舊存檔遷移時照成長值補）；進化過不倒退
       // 二代寵（v68，隱藏機制）：species 目前的表情包身分
-      // （"" 第一代舊制／xingkong 星空小寶寶／jolly・lanxiang・lanni・lannuo 預設包／player 玩家上傳）；
+      // （"" 第一代舊制／xingkong 星空小寶寶／jolly・lanxiang・lanni・lannuo・nova 預設包／player 玩家上傳）；
       // teenDrawn 少年抽牌是否已抽過（只抽一次）；teenPending 抽牌進行中狀態（重載可續）；
       // teenSpecies 抽牌定案的身分（v74 起定案後不覆寫：預設寵少年鎖定、
       // 成年解鎖，player 可自訂）；eggPattern 蛋殼紋路（0 經典／1–5 隨機）
@@ -4806,6 +4821,13 @@
     ? S.levelUpAt : 0;
   if ([1, 2, 3].indexOf(S.levelUpTo) < 0) S.levelUpTo = 0;
   if (!S.levelUpAt || !S.levelUpTo || S.dead) { S.levelUpAt = 0; S.levelUpTo = 0; }
+  // set 指令待換寵（v92）：欄位壞掉就取消，不留半套狀態；天使期到期
+  // 照換天使包，所以不因 dead 取消（跟 levelup 不同）
+  S.setPetAt = typeof S.setPetAt === "number" && isFinite(S.setPetAt) && S.setPetAt > 0
+    ? S.setPetAt : 0;
+  if (["lanxiang", "lanni", "lannuo", "nova"].indexOf(S.setPetSpecies) < 0)
+    S.setPetSpecies = "";
+  if (!S.setPetAt || !S.setPetSpecies) { S.setPetAt = 0; S.setPetSpecies = ""; }
   if (["age", "sick", "final"].indexOf(S.deathCause) < 0) S.deathCause = "";
   if (["cold", "old", "weak"].indexOf(S.sickKind) < 0) S.sickKind = S.cold ? "cold" : "";
   if (S.hatched && !S.dead && !S.lifeDeadline) {
@@ -4830,13 +4852,13 @@
   // 二代寵欄位消毒與舊存檔遷移（v68）：欄位壞掉一律退回安全值；
   // 第二代以後還在蛋/小寶寶的舊存檔直接接上星空小寶寶＋隨機蛋紋，
   // 已是少年/成年/天使的維持原本模樣、不補抽（抽牌只在轉少年那一次）。
-  if (["", "xingkong", "jolly", "lanxiang", "lanni", "lannuo", "player"].indexOf(S.species) < 0) S.species = "";
-  if (["", "jolly", "lanxiang", "lanni", "lannuo", "player"].indexOf(S.teenSpecies) < 0) S.teenSpecies = "";
+  if (["", "xingkong", "jolly", "lanxiang", "lanni", "lannuo", "nova", "player"].indexOf(S.species) < 0) S.species = "";
+  if (["", "jolly", "lanxiang", "lanni", "lannuo", "nova", "player"].indexOf(S.teenSpecies) < 0) S.teenSpecies = "";
   S.teenDrawn = S.teenDrawn === true;
   S.eggPattern = typeof S.eggPattern === "number" && isFinite(S.eggPattern)
     ? clamp(Math.floor(S.eggPattern), 0, 5) : 0;
   if (!S.teenPending || typeof S.teenPending !== "object" || Array.isArray(S.teenPending) ||
-      ["jolly", "lanxiang", "lanni", "lannuo"].indexOf(S.teenPending.mystery) < 0)
+      ["jolly", "lanxiang", "lanni", "lannuo", "nova"].indexOf(S.teenPending.mystery) < 0)
     S.teenPending = null;
   else S.teenPending = {
     mystery: S.teenPending.mystery,
@@ -5389,6 +5411,43 @@
     render(); save();
     return true;
   }
+  /* 隱藏指令 setNova／setXiang／setLanny／setRhino（v92）：把目前的
+     寵換成該預設寵，名字不變、上傳圖保留不刪。身分定案跟少年抽中
+     預設寵同一套：teenSpecies 記成該寵、teenDrawn 定案——第二代
+     小寶寶換了就不再抽牌，少年期間鎖定、成年解鎖，「換回預設電子
+     寵」回到該寵；第一代只換外觀、不鎖定（第一代自訂自由照舊，
+     換回預設是 Jolly）。蛋階段不執行（記事下指令時就擋）；天使期
+     照換天使包；少年抽牌未定案時到期，直接定案變身、抽牌取消。
+     到期時刻是真實時間，speedup 不影響它（同 levelup）。 */
+  function applySetPet(key, announce) {
+    if (PRESET_SPECIES.indexOf(key) < 0 || !S.hatched) return false;
+    S.species = key;
+    S.teenSpecies = key;
+    S.teenDrawn = true;
+    if (S.teenPending) { S.teenPending = null; hideTeenDraw(); }
+    preloadPack(key);
+    if (!S.dead && !S.sleeping) setTransient("happy", 2600);
+    render(); save();
+    if (announce) {
+      var line = S.name + " 變成 " + PET_PACKS[key].name + " 了！";
+      fx("star", 14); fx("heart", 8);
+      beep(1046, 0.14);
+      setTimeout(function () { beep(1318, 0.14); }, 150);
+      setTimeout(function () { beep(1568, 0.2); }, 300);
+      if (typeof clsState !== "undefined" && clsState.open)
+        clsReact(S.dead ? "angel" : S.sleeping ? "sleep" : "happy", line, "gp-bounce");
+      else say(line);
+    }
+    return true;
+  }
+  function checkSetPet() {
+    if (!S.setPetAt || !S.setPetSpecies) return false;
+    if (Date.now() < S.setPetAt) return false;
+    var key = S.setPetSpecies;
+    S.setPetAt = 0; S.setPetSpecies = "";
+    if (!S.hatched) { save(); return false; } // 星塵/重孵本來就會清空，這裡保險
+    return applySetPet(key, true);
+  }
 
   /* ---------- 關燈星空（canvas）：真實銀河模型 ----------
      亮燈是乾淨的主題色背景，關燈才出現夜空。一條斜向銀河帶貫穿畫面：
@@ -5852,7 +5911,7 @@
   }
   /* 預設表情包（每包 11 張：平常＋9 狀態＋天使，順序同 MOOD_DEFS）。
      第一代沒上傳自訂圖時是 Jolly；第二代小寶寶統一星空，轉少年抽牌
-     定案後是 Jolly／藍翔／蘭妮／藍諾其中一包，或玩家自己的上傳圖。
+     定案後是 Jolly／藍翔／蘭妮／藍諾／Nova 其中一包，或玩家自己的上傳圖。
      同一時間只用一包，絕不混包：預設包生效時玩家上傳圖只存著不顯示，
      玩家包生效時缺的狀態用主圖＋演出補，不混進預設臉。
      v74 鎖定、v77 改鎖到成年：抽中預設包少年期間不可上傳換玩家包
@@ -5887,10 +5946,22 @@
       sick: "assets/lannuo-sick.webp", exercise: "assets/lannuo-exercise.webp", dirty: "assets/lannuo-dirty.webp",
       sleep: "assets/lannuo-sleep.webp", eat: "assets/lannuo-eat.webp", tired: "assets/lannuo-tired.webp",
       sad: "assets/lannuo-sad.webp", angel: "assets/lannuo-angel.webp"
+    } },
+    nova:     { name: "Nova",   faces: {
+      normal: "assets/nova-normal.webp", happy: "assets/nova-happy.webp", angry: "assets/nova-angry.webp",
+      sick: "assets/nova-sick.webp", exercise: "assets/nova-exercise.webp", dirty: "assets/nova-dirty.webp",
+      sleep: "assets/nova-sleep.webp", eat: "assets/nova-eat.webp", tired: "assets/nova-tired.webp",
+      sad: "assets/nova-sad.webp", angel: "assets/nova-angel.webp"
     } }
   };
+  /* 預載一包 11 張：set 指令排定/到期變身時不閃圖，狀態切換也順 */
+  function preloadPack(key) {
+    var pack = PET_PACKS[key];
+    if (!pack) return;
+    MOOD_DEFS.forEach(function (d) { var pre = new Image(); pre.src = pack.faces[d[0]]; });
+  }
   var DEFAULT_FACES = PET_PACKS.jolly.faces;
-  /* GitHub 版圖片交付（v76）：藍翔／蘭妮／藍諾三包拆到同目錄 packs.js
+  /* GitHub 版圖片交付（v76）：藍翔／蘭妮／藍諾／Nova 四包拆到同目錄 packs.js
      （window.PET_FACE_DATA：assets 路徑 → data URI，在主程式前載入），
      避免 index.html 單檔超過 GitHub 推送大小上限；啟動時把對照到的
      路徑換成 data URI，下游全部照常。Muse 版沒有 packs.js、沒有
@@ -9782,7 +9853,7 @@
     if (line) $("classPetLine").textContent = line;
     if (anim) gamePetAnim($("classPetImg"), anim);
   }
-  /* 隱藏指令（v85 finalAngel、v86 speedup、v91 levelup）：重要記事
+  /* 隱藏指令（v85 finalAngel、v86 speedup、v91 levelup、v92 set 換寵）：重要記事
      文字剛好是指令字＋一個日期，按完成就執行，指令記事當下清除、
      不留痕跡（執行點在記事編輯的完成）。所有指令型記事在一般狀態
      一律不讀：不上記事卡、不進對話框、不進閒置提醒；編輯列裡也
@@ -9794,7 +9865,10 @@
      S.speedRate，終身有效到星塵散去才清空；重新下 speedup 換
      倍率，下今天（或過去）的日期恢復正常流速。
      levelup：「還剩 N 天」＝N 分鐘後進下一階段（蛋→小寶寶→少年
-     →成年），到期只補成長門檻、不動年齡與壽命（見 checkLevelUp）。 */
+     →成年），到期只補成長門檻、不動年齡與壽命（見 checkLevelUp）。
+     setNova／setXiang／setLanny／setRhino：「還剩 N 天」＝N 分鐘後
+     把目前的寵換成 Nova／藍翔／蘭妮／藍諾（今天/過去＝立刻換；
+     蛋階段不執行；重新下 set 指令換目標與時刻，見 applySetPet）。 */
   function isFinalAngelText(text) {
     var t = (text || "").trim().toLowerCase();
     return t === "finalangel" || t === "angelcountdown";
@@ -9805,8 +9879,12 @@
   function isLevelupText(text) {
     return (text || "").trim().toLowerCase() === "levelup";
   }
+  function setPetCommandSpecies(text) {
+    return SET_PET_COMMANDS[(text || "").trim().toLowerCase()] || "";
+  }
   function isCommandText(text) {
-    return isFinalAngelText(text) || isSpeedupText(text) || isLevelupText(text);
+    return isFinalAngelText(text) || isSpeedupText(text) || isLevelupText(text) ||
+      !!setPetCommandSpecies(text);
   }
   function visibleEvents() {
     return S.classroom.events.filter(function (e) {
@@ -10281,18 +10359,22 @@
         .map(function (r) {
           return { text: r.text.slice(0, 120), date: r.date || "", countdown: r.countdown };
         });
-      /* 隱藏指令（v91）：所有指令型記事按完成當下就執行並清除，
-         不留在記事裡、不留痕跡；同型指令只取第一筆，其餘一併清掉。
-         缺日期的指令也清掉，只淡淡提醒缺什麼、不講出指令本身。
+      /* 隱藏指令（v91，v92 加 set 換寵）：所有指令型記事按完成當下
+         就執行並清除，不留在記事裡、不留痕跡；同型指令只取第一筆
+         （set 四種算同型），其餘一併清掉。缺日期的指令也清掉，只
+         淡淡提醒缺什麼、不講出指令本身。
          speedup：還剩 N 天＝N 倍速（上限 100、今天/過去＝1 倍正常），
          倍率快照進 S.speedRate；levelup：還剩 N 天＝N 分鐘後進下一
-         階段（成年/天使沒有下一階段）；finalAngel：還剩 N 天＝天使
-         還能陪 N 分鐘（上限 36 小時，蛋階段不執行）。同批下指令時
-         先套倍率與待進化，finalAngel 最後執行並直接回寵物畫面。 */
-      var speedRow = null, levelRow = null, cmd = null;
+         階段（成年/天使沒有下一階段）；setNova 等：還剩 N 天＝N 分鐘
+         後換成該預設寵（今天/過去＝立刻換，蛋階段不執行，重新下
+         指令換目標與時刻）；finalAngel：還剩 N 天＝天使還能陪 N 分鐘
+         （上限 36 小時，蛋階段不執行）。同批下指令時先套倍率、待
+         進化與換寵，finalAngel 最後執行並直接回寵物畫面。 */
+      var speedRow = null, levelRow = null, setRow = null, cmd = null;
       var kept = rowsAll.filter(function (r) {
         if (isSpeedupText(r.text)) { if (!speedRow) speedRow = r; return false; }
         if (isLevelupText(r.text)) { if (!levelRow) levelRow = r; return false; }
+        if (setPetCommandSpecies(r.text)) { if (!setRow) setRow = r; return false; }
         if (isFinalAngelText(r.text)) { if (!cmd) cmd = r; return false; }
         return true;
       });
@@ -10324,9 +10406,31 @@
           else pushMsg(mins + " 分鐘後，" + S.name + " 會進到下一個階段。");
         }
       }
+      var setImmediateKey = "";
+      if (setRow) {
+        var setKey = setPetCommandSpecies(setRow.text);
+        if (!setRow.date || eventDays(setRow.date) === null)
+          pushMsg("還差一個日期喔。");
+        else if (!S.hatched)
+          pushMsg("蛋還沒孵化，先孵出來再說。");
+        else {
+          var setMins = Math.max(0, eventDays(setRow.date));
+          preloadPack(setKey); /* 變身當下不閃圖 */
+          if (setMins === 0) {
+            S.setPetAt = 0; S.setPetSpecies = ""; /* 立刻換，舊排定一併取消 */
+            setImmediateKey = setKey;
+          } else {
+            S.setPetAt = Date.now() + setMins * 60000;
+            S.setPetSpecies = setKey;
+            pushMsg(setMins + " 分鐘後，" + S.name + " 會變成 " +
+              PET_PACKS[setKey].name + "。");
+          }
+        }
+      }
       if (cmd && cmd.date && eventDays(cmd.date) !== null && S.hatched) {
         var angelMins = clamp(eventDays(cmd.date), 0, ANGEL_MS / 60000);
         eventLineIdx = 0;
+        if (setImmediateKey) applySetPet(setImmediateKey, false); /* 先換寵，天使就是新模樣 */
         save();
         closeClassroom(); /* 回舞台，化成天使的那一刻要看得到 */
         becomeAngel("final", Date.now(), Date.now() + angelMins * 60000);
@@ -10336,6 +10440,12 @@
         pushMsg(cmd.date && !S.hatched ? "蛋還沒孵化，先孵出來再說。" : "還差一個日期喔。");
       save(); renderEvents(); eventsPetPlay(); /* 卡片置中位置變了，寵立刻換到空白區 */
       eventLineIdx = 0; /* 記事改過了，主畫面從最近的倒數開始講 */
+      if (setImmediateKey) {
+        closeClassroom(); /* 回舞台，變身的那一刻要看得到 */
+        applySetPet(setImmediateKey, true);
+        if (levelImmediate) checkLevelUp(); /* 同批立刻進化接著演 */
+        return;
+      }
       if (levelImmediate) {
         closeClassroom(); /* 回舞台，進化的那一刻要看得到 */
         checkLevelUp();
@@ -12024,7 +12134,8 @@
     var adultUnlocked = presetAdultUnlocked();
     syncUploadBtn();
     $("restoreBtn").disabled = !!lockKey;
-    if (lockKey) $("restoreBtn").textContent = "少年期間先陪牠長大";
+    if (lockKey) $("restoreBtn").textContent = stage() === "baby"
+      ? "先陪牠長大，成年後解鎖" : "少年期間先陪牠長大";
     else if (canRestoreCustomPet())
       $("restoreBtn").textContent = "換回我上傳的寵";
     var lockNote = lockKey ? presetLockMessage()
@@ -12074,7 +12185,8 @@
     var btn = $("uploadBtn"), lockKey = presetLockedSpecies();
     btn.disabled = !!lockKey || cutout.busy;
     btn.textContent = cutout.busy ? "去背處理中…"
-      : lockKey ? "少年是" + PET_PACKS[lockKey].name + "，成年後解鎖自訂"
+      : lockKey ? (stage() === "baby" ? "小寶寶是" : "少年是") +
+          PET_PACKS[lockKey].name + "，成年後解鎖自訂"
       : "上傳我的電子寵";
   }
   function cancelCutout() {
@@ -12108,7 +12220,9 @@
     // 抽中玩家寵、或抽中預設寵已成年解鎖，再上傳直接換成自己的寵；
     // 抽中預設寵還在少年期間的已被上方鎖定擋下
     var storedOnly = S.generation >= 2 && !S.teenDrawn;
-    if (!storedOnly && S.generation >= 2) S.species = "player";
+    // 第一代用 set 指令換成預設寵的，上傳自己的圖也要真的換成玩家包
+    if (!storedOnly && (S.generation >= 2 ||
+        PRESET_SPECIES.indexOf(S.species) >= 0)) S.species = "player";
     if (!save(true)) {
       S.img = prevImg; S.custom = prevCustom; S.species = prevSpecies;
       if (target && target !== "normal") {
@@ -12525,7 +12639,7 @@
     var babyPreset = S.generation >= 2 && !S.teenDrawn;
     if (!babyPreset && S.generation >= 2 && S.teenDrawn) {
       // 換回預設電子寵（v78）：回到少年抽中那隻——藍氏維持藍氏、
-      // Jolly 維持 Jolly，抽中玩家寵的預設是 Jolly。上傳圖保留不刪，
+      // Nova 維持 Nova、Jolly 維持 Jolly，抽中玩家寵的預設是 Jolly。上傳圖保留不刪，
       // 之後按「換回我上傳的寵」隨時整包換回來；teenSpecies 保留
       // 抽牌定案，不會被鎖定誤傷（v74）
       var key = defaultPresetSpecies();
@@ -12537,8 +12651,10 @@
       afterAction();
       return;
     }
-    // 第一代舊制／二代小寶寶：清除上傳圖，回到預設 Jolly／星空顯示
+    // 第一代舊制／二代小寶寶：清除上傳圖，回到預設 Jolly／星空顯示；
+    // 第一代用 set 指令換成預設寵的也回到 Jolly（species 清空）
     S.img = null; S.custom = false; S.faces = {};
+    if (!babyPreset && PRESET_SPECIES.indexOf(S.species) >= 0) S.species = "";
     closeSheets(); beep(990); fx("heart", 8);
     say(babyPreset
       ? "上傳圖都清除了。"
@@ -12636,7 +12752,8 @@
     var mb = total / 1048576;
     if (lockKey) {
       $("faceUsage").textContent = "目前用預設 " + PET_PACKS[lockKey].name +
-        " 表情包（11 張都在），少年期間鎖定，成年後解鎖。" +
+        " 表情包（11 張都在），" +
+        (stage() === "baby" ? "先陪牠長大，成年後解鎖。" : "少年期間鎖定，成年後解鎖。") +
         (setCount ? "你上傳的 " + setCount + " / 11 張都保留著，成年後就能整包換回來。" :
           "成年後就能自訂自己的電子寵。");
       return;
@@ -13086,7 +13203,7 @@
     S.theme = keepTheme; S.mode = keepMode; S.classroom = keepClassroom;
     // 指令到星塵/重孵就清空失效（v86 speedup、v91 全部指令）：
     // 指令列本來下後即清，這裡再掃一次保險、不傳承給下一代，
-    // 新一代從正常流速開始（speedRate／levelUp 已由 freshState 歸零）
+    // 新一代從正常流速開始（speedRate／levelUp／setPet 已由 freshState 歸零）
     S.classroom.events = (S.classroom.events || []).filter(function (e) {
       return !isCommandText(e.text);
     });
@@ -13181,10 +13298,12 @@
      一張「？」加一張玩家寵卡，先亮牌、蓋牌洗牌、點一張揭曉，
      看清抽中什麼才轉少年；沒上傳不抽、不顯示問號卡，
      直接亮出結果卡揭曉少年模樣。
-     「？」背後是預設寵資料庫，照顧品質（careAvg）加權：養不好
-     Jolly 機率很高（88%），養得好藍翔／蘭妮／藍諾機率較高
-     （Jolly 10%，其餘三隻均分 90%）。未來新增預設寵只要
-     往 MYSTERY_POOL 加一筆權重，可見牌面永遠還是恰好一張問號。
+     「？」背後是預設寵資料庫：Nova 固定 5%（v92，不受照顧品質
+     影響，抽中就正常登場、不多做解釋），其餘 95% 照照顧品質
+     （careAvg）加權分給 Jolly／藍翔／蘭妮／藍諾——養不好 Jolly
+     機率很高，養得好藍氏三隻機率較高（權重比例同 v76 定版）。
+     未來新增預設寵只要往 MYSTERY_POOL 加一筆權重，可見牌面永遠
+     還是恰好一張問號。
      抽牌狀態存 teenPending，中途關閉/重載回來接著抽，不重抽、不跳過。 */
   var MYSTERY_POOL = [
     { key: "jolly",    wPoor: 88, wGood: 10 },
@@ -13193,6 +13312,7 @@
     { key: "lannuo",   wPoor: 4,  wGood: 30 }
   ];
   function drawMysterySpecies() {
+    if (Math.random() < 0.05) return "nova"; // Nova 固定 5%，不吃照顧權重
     // careAvg 35 以下幾乎是養不好、85 以上是養得很好，中間平滑過渡
     var t = clamp((S.careAvg - 35) / 50, 0, 1);
     t = t * t * (3 - 2 * t);
@@ -13886,6 +14006,7 @@
     }
   }
   save();
+  checkSetPet(); // set 換寵離線期間到期：迎接台詞後變身告知，抽牌未定案也直接定案
   // 少年抽牌未定案就關掉過：回來接著抽；離線跨過少年門檻也在此觸發
   if (S.teenPending && !$("teenDraw").classList.contains("show")) showTeenDraw();
   else if (needsTeenDraw()) startTeenDraw(S.unlockedRank < 2);
@@ -13898,7 +14019,9 @@
   } catch (e) { /* 不支援持久保存也不影響遊玩 */ }
   bootGate(); // 首幀 render 完成才開始等解碼＋版面安定，然後一次露臉
 
-  // 預設包先把目前那一包 11 張表情圖預載好，狀態切換時不閃圖
+  // 預設包先把目前那一包 11 張表情圖預載好，狀態切換時不閃圖；
+  // set 換寵排定中的目標包也先預載，到期變身不閃圖
+  if (S.setPetSpecies) preloadPack(S.setPetSpecies);
   if (currentPack()) {
     setTimeout(function () {
       var pack = currentPack();
@@ -13936,11 +14059,13 @@
         var sleepGreet = returnGreeting(gap);
         if (sleepGreet) say(sleepGreet);
       }
+      checkSetPet(); // 睡眠期間 set 換寵到期：醒來變身告知
       save();
       return;
     }
     settle(gap, false);
     checkLevelUp(); // levelup 到期就進下一階段（自然進化先到就取消）
+    checkSetPet(); // set 換寵到期就變身
     recordDay(); // 開著跨午夜，今天也記上
     render();
     if (now - (S.lastSeen || 0) > 15000) save();
@@ -13979,6 +14104,7 @@
         }
         saveSoon();
       } else saveSoon();
+      checkSetPet(); // 背景期間 set 換寵到期：回前景變身告知
     }
   });
   window.addEventListener("beforeunload", save);
