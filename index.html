@@ -1961,7 +1961,9 @@
     background:
       radial-gradient(90% 55% at 50% 26%, color-mix(in srgb, var(--screen-c) 55%, transparent), transparent 78%),
       linear-gradient(180deg, var(--sheet-a), var(--sheet-b));
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    /* v93 效能：拿掉全屏 backdrop-filter blur(14px)——底色 sheet 本來就
+       96–97% 不透明，舞台透上來的不到 4%，拿掉後外觀幾乎無差；但低規
+       觸屏上全屏模糊要跟著背後舞台動畫逐幀重算，是百寶箱各分頁卡頓主因。 */
     touch-action: pan-y; overflow: hidden;
   }
   .classroom.open { display: flex; animation: sheetin .25s ease; }
@@ -2186,7 +2188,10 @@
   .runbar .runner {
     position: absolute; bottom: 13px; left: 0%; width: 48px; height: 48px; object-fit: contain;
     transform: translateX(-50%); pointer-events: none; -webkit-user-drag: none;
-    filter: drop-shadow(0 5px 7px rgba(10,2,34,.45));
+    /* v93 效能：落地影改用元素自身背景的橢圓軟影（畫一次、跟著
+       transform 合成），不用 filter: drop-shadow——跑者全程有 transform
+       動畫，drop-shadow 在低規 GPU 上會逐幀重算整張濾鏡。 */
+    background: radial-gradient(ellipse 62% 20% at 50% 93%, rgba(10,2,34,.42), rgba(10,2,34,0) 70%) no-repeat;
     animation: cls-run .36s ease-in-out infinite alternate;
   }
   @keyframes cls-run {
@@ -2580,7 +2585,9 @@
     background:
       repeating-linear-gradient(90deg, rgba(255,255,255,.26) 0 3px, transparent 3px 27px),
       linear-gradient(90deg, var(--bar-a), var(--bar-b));
-    transition: width .22s linear;
+    /* v93 效能：不做 width transition——寬度本來就每 200ms 更新一小步，
+       transition 會讓漸層量條逐幀重繪；拿掉後每 200ms 才重繪一次，
+       步進小到看不出來（5 分鐘倒數每步 0.07%）。 */
   }
   .eatbar .runner { width: 54px; height: 54px; bottom: 14px; }
   .eatbar .runner.face-left { transform: translateX(-50%) scaleX(-1); }
@@ -2983,7 +2990,14 @@
     width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none;
     --stage-sx: 1; --stage-sy: 1; transform-origin: 50% 92%;
     animation: bob 2.6s ease-in-out infinite;
-    filter: drop-shadow(0 5px 7px rgba(10,2,34,.45));
+    /* v93 效能：同 .runbar .runner，拿掉 drop-shadow 濾鏡，
+       落地影改由外層 .runner-wrap::after 的橢圓軟影負責。 */
+  }
+  .runner-wrap::after {
+    content: ""; position: absolute; left: 50%; bottom: 0; z-index: -1;
+    width: 72%; height: 12px; transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(10,2,34,.42), rgba(10,2,34,0) 68%);
+    pointer-events: none;
   }
   #clockRunner.mood-happy { animation: moodhappy 1.5s ease-in-out infinite; }
   #clockRunner.mood-exercise { animation: moodexercise .62s ease-in-out infinite; }
@@ -4447,7 +4461,7 @@
 (function () {
   "use strict";
   var KEY = "muse-pet-public-v1";
-  var APP_VERSION = "v92", APP_UPDATED = "2026-12-24"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
+  var APP_VERSION = "v93", APP_UPDATED = "2026-12-28"; // 發布新版時同步改這裡（GitHub 版 sw.js 的快取版本也要一起改）
   // 「檢查更新」會帶著時間戳參數重新載入繞過快取；載入後把參數清掉，
   // 並在啟動訊息提示已更新到最新版
   var justUpdated = false;
@@ -10580,8 +10594,13 @@
     var grid = $("drawGrid"), stage = $("drawStage");
     var gr = grid.getBoundingClientRect();
     var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
-    grid.querySelectorAll(".draw-card").forEach(function (card, i) {
-      var r = card.getBoundingClientRect();
+    /* v93 效能：先一次讀完所有牌的位置，再一次寫入位移變數——
+       讀寫交錯會逐張觸發同步版面重算（30 張牌＝30 次），先讀後寫只要 1 次。 */
+    var cards = grid.querySelectorAll(".draw-card");
+    var rects = [];
+    cards.forEach(function (card) { rects.push(card.getBoundingClientRect()); });
+    cards.forEach(function (card, i) {
+      var r = rects[i];
       card.style.setProperty("--gx",
         (cx - (r.left + r.width / 2) + (Math.random() * 26 - 13)).toFixed(0) + "px");
       card.style.setProperty("--gy",
